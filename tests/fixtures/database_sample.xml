@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VirtualDJ_Database Version="2025">
+ <Song FilePath="C:\Music\Anna - Unordered Cues.mp3" FileSize="5789853">
+  <Tags Author="Anna" Title="Unordered Cues" Flag="1" />
+  <Infos SongLength="142.291882" />
+  <Scan Version="801" Bpm="0.461542" Phase="7.466712" Key="Cm" Flag="32768" />
+  <Poi Pos="0.081270" Type="automix" Point="realStart" />
+  <Poi Pos="141.225215" Type="automix" Point="realEnd" />
+  <Poi Pos="96.284694" Num="2" Type="cue" />
+  <Poi Name="Break 1" Pos="77.159184" Type="remix" />
+  <Poi Pos="22.274228" Num="1" Type="cue" />
+  <Poi Pos="37.032474" Num="3" Type="cue" />
+ </Song>
+ <Song FilePath="C:\Music\Single End Cue.mp3">
+  <Tags Remix="lyrics" Flag="1" />
+  <Infos SongLength="182.543673" />
+  <Scan Version="801" Bpm="0.659342" Key="A" Flag="32768" />
+  <Poi Pos="127.083604" Num="1" Type="cue" />
+ </Song>
+ <Song FilePath="C:\Music\Single Start Cue.mp3">
+  <Tags Author="Someone" Title="Start" Flag="1" />
+  <Infos SongLength="199.653878" />
+  <Scan Version="801" Bpm="0.468753" Key="Ebm" Flag="32768" />
+  <Poi Pos="3.338050" Num="2" Type="cue" />
+  <Poi Pos="33.32460" Num="-1" Type="loop" Size="0.031250" Slot="1" />
+ </Song>
+ <Song FilePath="C:\Music\No Cues.ogg">
+  <Tags Author="Bob" Title="No Cues" Flag="1" />
+  <Infos SongLength="199.002688" />
+  <Poi Pos="197.829333" Type="automix" Point="realEnd" />
+ </Song>
+ <Song FilePath="netsearch://sc96313411" Flag="256">
+  <Tags Author="Dusk" Title="Streaming" Flag="1" />
+  <Infos SongLength="432.10" />
+ </Song>
+ <Song FilePath="C:\VirtualDJ\Sampler\MY BANK.bank\Sample.vdjsample" Flag="131072">
+  <Tags Author=" " Title="Sample" Flag="1" />
+  <Infos SongLength="1.875011" />
+ </Song>
+</VirtualDJ_Database>
