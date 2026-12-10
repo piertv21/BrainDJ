@@ -46,6 +46,17 @@ class Track:
     def camelot(self) -> str | None:
         return camelot(self.key)
 
+    @property
+    def search_text(self) -> str:
+        """What BrainDJ types in VirtualDJ's search box to find this track (VirtualDJ matches substrings).
+
+        It is typed as plain key presses (VirtualDJ ignores WM_CHAR text), so: lowercase ASCII letters and
+        digits only, punctuation becomes spaces, words with accented letters are skipped, and 'q' is dropped
+        because a keyboard mapping may bind Q to an action (e.g. an echo effect).
+        """
+        text = "".join(c if c.isalnum() else " " for c in f"{self.artist} {self.title}".lower())
+        return " ".join(w.replace("q", "") for w in text.split() if w.isascii())
+
 
 def camelot(key: str | None) -> str | None:
     """Musical key ("Ebm", "C#", "A") to Camelot notation ("2A", "3B", "11B")."""

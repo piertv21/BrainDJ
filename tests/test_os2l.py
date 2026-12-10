@@ -21,21 +21,23 @@ def test_skips_noise_between_messages():
     assert parser.feed(b',"id":3,"param":0}') == [{"evt": "cmd", "id": 3, "param": 0}]
 
 
-def test_qt_server_receives_messages():
-    from PySide6.QtCore import QCoreApplication, QEventLoop, QTimer
-    from PySide6.QtNetwork import QTcpSocket
+def test_server_receives_messages_and_survives_handler_errors():
+    import socket
+    import threading
 
-    from braindj.vdj.os2l import _make_server
+    from braindj.vdj.os2l import Os2lServer
 
-    app = QCoreApplication.instance() or QCoreApplication([])
-    server = _make_server()(port=7799)
-    got, loop = [], QEventLoop()
-    server.message.connect(lambda m: (got.append(m), loop.quit()))
-    client = QTcpSocket()
-    client.connectToHost("127.0.0.1", 7799)
-    assert client.waitForConnected(2000)
-    client.write(b'{"evt":"cmd","id":9,"param":50.0}')
-    QTimer.singleShot(2000, loop.quit)
-    loop.exec()
+    got, done = [], threading.Event()
+
+    def on_message(m):
+        if m["id"] == 1:
+            raise RuntimeError("handler bug")
+        got.append(m)
+        done.set()
+
+    server = Os2lServer(on_message, port=7799)
+    with socket.create_connection(("127.0.0.1", 7799)) as client:
+        client.sendall(b'{"evt":"cmd","id":1,"param":0}{"evt":"cmd","id":9,"param":50.0}')
+        assert done.wait(2)
+    server.close()
     assert got == [{"evt": "cmd", "id": 9, "param": 50.0}]
-    client.close()

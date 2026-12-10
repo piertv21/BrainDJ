@@ -2,7 +2,7 @@ from pathlib import Path
 
 import pytest
 
-from braindj.library import camelot, load_library, search
+from braindj.library import Track, camelot, load_library, search
 
 LIB = load_library(Path(__file__).parent / "fixtures" / "database_sample.xml")
 
@@ -57,3 +57,8 @@ def test_search_matches_all_words():
     assert [t.title for t in search(LIB, "anna cues")] == ["Unordered Cues"]
     assert len(search(LIB, "cue")) == 4
     assert search(LIB, "zzz") == []
+
+
+def test_search_text_strips_punctuation_and_q():
+    t = Track("x.mp3", "Qué Bonito (feat. Ana) - Remix", "Quevedo", 100.0, None, None, (), None)
+    assert t.search_text == "uevedo bonito feat ana remix"

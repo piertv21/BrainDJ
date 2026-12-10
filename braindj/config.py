@@ -13,7 +13,7 @@ AHK_EXE = Path(r"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe")
 AHK_BRIDGE_SCRIPT = Path(__file__).resolve().parent.parent / "ahk" / "vdj_bridge.ahk"
 
 DATA_DIR = LOCALAPPDATA / "BrainDJ"
-NEXT_M3U = DATA_DIR / "next.m3u"
 
 OS2L_PORT = 7700
 KEY_INTERVAL_S = 0.03  # minimum gap between two keystrokes sent to VirtualDJ
+SEARCH_SETTLE_S = 1.2  # VirtualDJ needs time to refresh the browser after typing a search

@@ -5,7 +5,6 @@ import queue
 import subprocess
 import threading
 import time
-from pathlib import Path
 
 from braindj import config
 from braindj.vdj.shortcuts import SHORTCUTS
@@ -18,7 +17,7 @@ class AhkBridge:
 
     def __init__(self, target: str = config.VDJ_WINDOW):
         self._target = target
-        self._queue: queue.Queue[str | None] = queue.Queue()
+        self._queue: queue.Queue[tuple[str, str, float] | None] = queue.Queue()  # (label, AHK keys, pause after)
         self._proc: subprocess.Popen | None = None
         self._thread = threading.Thread(target=self._run, name="ahk-bridge", daemon=True)
         self._thread.start()
@@ -26,13 +25,16 @@ class AhkBridge:
     def send(self, name: str) -> None:
         if name not in SHORTCUTS:
             raise KeyError(f"unknown VirtualDJ command: {name}")
-        self._queue.put(name)
+        self._queue.put((name, SHORTCUTS[name].ahk, config.KEY_INTERVAL_S))
 
-    def load_track(self, deck: int, path: str) -> None:
-        """Points next.m3u at `path`, then asks VirtualDJ to load it on `deck`."""
-        config.NEXT_M3U.parent.mkdir(parents=True, exist_ok=True)
-        # UTF-8 without BOM, one path per line: the same format as VirtualDJ's own history .m3u files.
-        config.NEXT_M3U.write_text(path + "\n", encoding="utf-8")
+    def load_track(self, deck: int, search_text: str) -> None:
+        """Types `search_text` in VirtualDJ's search box, then loads the first result on `deck`.
+
+        VirtualDJ has no keyboard-reachable "load this path" (browser_gotofolder ignores .m3u files), so the
+        caller must check the loaded song (telemetry length) against the library.
+        """
+        self._queue.put(("search", "{Escape}", config.KEY_INTERVAL_S))  # unmapped keys go to the search box
+        self._queue.put(("search", search_text, config.SEARCH_SETTLE_S))  # plain keys: no AHK specials in it
         self.send(f"d{deck}.load")
 
     def wait_idle(self) -> None:
@@ -59,8 +61,8 @@ class AhkBridge:
         return self._proc.stdout.readline().strip()
 
     def _run(self) -> None:
-        while (name := self._queue.get()) is not None:
-            keys = SHORTCUTS[name].ahk
+        while (item := self._queue.get()) is not None:
+            name, keys, pause = item
             try:
                 try:
                     reply = self._type(keys)
@@ -78,7 +80,7 @@ class AhkBridge:
                 self._proc = None
             finally:
                 self._queue.task_done()
-            time.sleep(config.KEY_INTERVAL_S)
+            time.sleep(pause)
 
 
 def main() -> None:
@@ -94,10 +96,14 @@ def main() -> None:
         return
     bridge = AhkBridge()
     if args.load:
+        from braindj.library import load_library
+
         deck, path = args.load
-        if not Path(path).exists():
-            parser.error(f"file non trovato: {path}")
-        bridge.load_track(int(deck), path)
+        track = load_library(config.VDJ_DATABASE).get(path)
+        if track is None:
+            parser.error(f"brano non presente nel database di VirtualDJ: {path}")
+        print(f"cerco: {track.search_text}")
+        bridge.load_track(int(deck), track.search_text)
     for name in args.commands:
         bridge.send(name)
     bridge.wait_idle()

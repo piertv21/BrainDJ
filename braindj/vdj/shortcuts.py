@@ -8,8 +8,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from xml.sax.saxutils import escape
 
-from braindj.config import NEXT_M3U
-
 
 @dataclass(frozen=True)
 class Shortcut:
@@ -42,18 +40,26 @@ EFFECTS = (  # (command suffix, VirtualDJ effect name)
     ("cut", "Cut"),
 )
 
-# os2l_cmd id -> (deck or 0 for global, field, VDJScript query). Sent every 100 ms by telemetry.start.
-TELEMETRY = (
-    (1, 1, "position", "deck 1 get_position"),
-    (2, 2, "position", "deck 2 get_position"),
-    (3, 1, "playing", "deck 1 play"),
-    (4, 2, "playing", "deck 2 play"),
+# os2l_cmd id -> (deck or 0 for global, field, VDJScript query). VirtualDJ sends param = value x 100 with about
+# 6 significant digits, and drains only ~20 messages/s (the excess queues up and lags), so the fast loop carries
+# just the positions; play state is derived from the position moving.
+TELEMETRY_SCALE = 100
+TELEMETRY_FAST_MS = 200
+TELEMETRY_SLOW_MS = 1500
+TELEMETRY_FAST = (
+    (1, 1, "elapsed_ms", "deck 1 get_time 'elapsed' 'absolute'"),
+    (2, 2, "elapsed_ms", "deck 2 get_time 'elapsed' 'absolute'"),
+)
+TELEMETRY_SLOW = (
+    (3, 1, "position", "deck 1 get_position"),
+    (4, 2, "position", "deck 2 get_position"),
     (5, 1, "length", "deck 1 get_songlength"),
     (6, 2, "length", "deck 2 get_songlength"),
     (7, 1, "bpm", "deck 1 get_bpm"),
     (8, 2, "bpm", "deck 2 get_bpm"),
     (9, 0, "crossfader", "crossfader"),
 )
+TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW
 
 
 def _stems(n: int, levels: dict[str, int]) -> str:
@@ -67,8 +73,7 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
         ("play", "P", f"{d} play", "Play"),
         ("pause", "O", f"{d} pause", "Pausa"),
         ("play_sync", "I", f"{d} play_sync", "Play sincronizzato all'altro deck"),
-        ("load", "L", f"browser_gotofolder '{NEXT_M3U}' & browser_scroll 'top' & {d} load",
-         "Carica il brano scelto da BrainDJ (next.m3u)"),
+        ("load", "L", f"browser_scroll 'top' & {d} load", "Carica il primo risultato della ricerca"),
         ("goto_start", "0", f"{d} goto_start", "Vai all'inizio del brano"),
     ]
     cmds += [(f"goto_cue{k}", str(k), f"{d} goto_cue {k}", f"Vai alla cue {k}") for k in range(1, 9)]
@@ -108,13 +113,18 @@ def _build() -> dict[str, Shortcut]:
     for n, prefix in ((1, "CTRL+SHIFT+"), (2, "CTRL+ALT+SHIFT+")):
         items += [Shortcut(f"d{n}.{s}", prefix + key, action, f"Deck {'AB'[n - 1]} · {label}")
                   for s, key, action, label in _deck_commands(n)]
-    telemetry = "repeat_stop 'bdj_tel' & repeat_start 'bdj_tel' 100ms & " + " & ".join(
-        f"os2l_cmd {i} `{query}`" for i, _, _, query in TELEMETRY)
+    def telemetry(name: str, ms: int, fields) -> str:
+        return f"repeat_stop '{name}' & repeat_start '{name}' {ms}ms & " + " & ".join(
+            f"os2l_cmd {i} `{query}`" for i, _, _, query in fields)
+
     items += [
         Shortcut("xf.center", "CTRL+F1", "crossfader 50%", "Crossfader al centro"),
         Shortcut("xf.up", "CTRL+F2", "crossfader +5%", "Crossfader +5% (verso destra)"),
         Shortcut("xf.down", "CTRL+F3", "crossfader -5%", "Crossfader -5% (verso sinistra)"),
-        Shortcut("telemetry.start", "CTRL+F5", telemetry, "Avvia la telemetria OS2L verso BrainDJ"),
+        Shortcut("telemetry.fast", "CTRL+F5", telemetry("bdj_fast", TELEMETRY_FAST_MS, TELEMETRY_FAST),
+                 "Telemetria OS2L veloce (posizioni)"),
+        Shortcut("telemetry.slow", "CTRL+F6", telemetry("bdj_slow", TELEMETRY_SLOW_MS, TELEMETRY_SLOW),
+                 "Telemetria OS2L lenta (durata, BPM, crossfader)"),
         # Already in an existing mapper (KEYBOARD - La mia mappatura).
         Shortcut("xf.left", "ALT+LEFT", "crossfader -100%", "Crossfader tutto a sinistra", True),
         Shortcut("xf.right", "ALT+RIGHT", "crossfader +100%", "Crossfader tutto a destra", True),
@@ -150,7 +160,8 @@ def render_doc() -> str:
         "",
         "1. Chiudi VirtualDJ.",
         "2. Fai una copia di `%LOCALAPPDATA%\\VirtualDJ\\Mappers\\KEYBOARD - La mia mappatura.xml`.",
-        "3. Apri il file e incolla il blocco XML in fondo a questa pagina subito prima di `</mapper>`.",
+        "3. Apri il file, cancella le righe con `name=\"BDJ ` di una versione precedente e incolla il blocco "
+        "XML in fondo a questa pagina subito prima di `</mapper>`.",
         "4. Riapri VirtualDJ e controlla in Impostazioni → Controller → KEYBOARD che compaiano.",
         "",
         "In alternativa puoi crearle a mano dalla stessa schermata, premendo la combinazione e incollando "
