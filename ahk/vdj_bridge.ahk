@@ -1,5 +1,6 @@
 #Requires AutoHotkey v2.0
 #NoTrayIcon
+#SingleInstance Off  ; each BrainDJ process owns one bridge; it exits on stdin EOF. Force cannot close a bridge blocked in ReadLine and shows a dialog.
 ; BrainDJ -> VirtualDJ bridge. Reads one AutoHotkey key string per line on stdin (e.g. "^+p"),
 ; sends it to the VirtualDJ window without activating it, answers "ok" or "err <message>" on stdout.
 ; Usage: AutoHotkey64.exe vdj_bridge.ahk [WinTitle]   (default: ahk_exe virtualdj.exe)

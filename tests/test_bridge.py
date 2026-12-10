@@ -25,3 +25,22 @@ def test_rejects_unknown_command():
     with pytest.raises(KeyError):
         bridge.send("d3.play")
     bridge.close()
+
+
+def test_two_bridges_run_side_by_side_without_dialog(caplog):
+    # A second instance of the same script must not raise AutoHotkey's "replace running script?" dialog,
+    # which would block both bridges.
+    import threading
+
+    first = AhkBridge(target="ahk_exe braindj-no-such-window.exe")
+    second = AhkBridge(target="ahk_exe braindj-no-such-window.exe")
+    with caplog.at_level(logging.ERROR, logger="braindj.vdj"):
+        for b in (first, second, first):
+            b.send("d1.play")
+            waiter = threading.Thread(target=b.wait_idle, daemon=True)
+            waiter.start()
+            waiter.join(5)
+            assert not waiter.is_alive(), "bridge blocked (AutoHotkey dialog?)"
+    first.close()
+    second.close()
+    assert [r.getMessage().endswith("Target window not found.") for r in caplog.records] == [True] * 3

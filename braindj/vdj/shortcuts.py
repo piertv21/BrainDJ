@@ -15,7 +15,6 @@ class Shortcut:
     combo: str  # VirtualDJ mapper notation, e.g. "CTRL+SHIFT+P"
     action: str  # VDJScript
     label: str  # Italian, for the doc
-    existing: bool = False  # already in an existing mapper, nothing to add
 
     @property
     def ahk(self) -> str:
@@ -63,7 +62,8 @@ TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW
 
 
 def _stems(n: int, levels: dict[str, int]) -> str:
-    return " & ".join(f"deck {n} stem '{s}' {levels.get(s, 100)}%" for s in STEMS)
+    # The stem verb works like an EQ knob: 50% is the normal level, 0% removes the stem, 100% boosts it.
+    return " & ".join(f"deck {n} stem '{s}' {levels.get(s, 50)}%" for s in STEMS)
 
 
 def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
@@ -105,6 +105,13 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
     cmds += [(f"fx_{suffix}", f"F{5 + i}", f"{d} effect_active 1 '{fx}' on", f"Effetto {fx} on (slot 1)")
              for i, (suffix, fx) in enumerate(EFFECTS)]
     cmds.append(("fx_off", "F12", f"{d} effect_disable_all", "Spegne tutti gli effetti"))
+    # F13-F16 exist in VirtualDJ and AutoHotkey but not on the keyboard: no clash with manual use.
+    cmds += [
+        ("sync", "F13", f"{d} sync", "Sync BPM all'altro deck"),
+        ("pitch_up", "F14", f"{d} pitch +0.2%", "Pitch +0,2%"),
+        ("pitch_down", "F15", f"{d} pitch -0.2%", "Pitch -0,2%"),
+        ("pitch_reset", "F16", f"{d} pitch_reset", "Pitch originale"),
+    ]
     return cmds
 
 
@@ -125,17 +132,8 @@ def _build() -> dict[str, Shortcut]:
                  "Telemetria OS2L veloce (posizioni)"),
         Shortcut("telemetry.slow", "CTRL+F6", telemetry("bdj_slow", TELEMETRY_SLOW_MS, TELEMETRY_SLOW),
                  "Telemetria OS2L lenta (durata, BPM, crossfader)"),
-        # Already in an existing mapper (KEYBOARD - La mia mappatura).
-        Shortcut("xf.left", "ALT+LEFT", "crossfader -100%", "Crossfader tutto a sinistra", True),
-        Shortcut("xf.right", "ALT+RIGHT", "crossfader +100%", "Crossfader tutto a destra", True),
-        Shortcut("d1.sync", "ALT+Q", "deck left sync", "Deck A · Sync", True),
-        Shortcut("d2.sync", "ALT+W", "deck right sync", "Deck B · Sync", True),
-        Shortcut("d1.pitch_down", "ALT+R", "deck left pitch -0.2%", "Deck A · Pitch -0,2%", True),
-        Shortcut("d1.pitch_up", "ALT+T", "deck left pitch +0.2%", "Deck A · Pitch +0,2%", True),
-        Shortcut("d2.pitch_down", "ALT+P", "deck right pitch -0.2%", "Deck B · Pitch -0,2%", True),
-        Shortcut("d2.pitch_up", "ALT+è", "deck right pitch +0.2%", "Deck B · Pitch +0,2%", True),
-        Shortcut("d1.pitch_reset", "ALT+Y", "deck left pitch_reset", "Deck A · Pitch reset", True),
-        Shortcut("d2.pitch_reset", "ALT++", "deck right pitch_reset", "Deck B · Pitch reset", True),
+        Shortcut("xf.left", "CTRL+F7", "crossfader 0%", "Crossfader tutto a sinistra"),
+        Shortcut("xf.right", "CTRL+F8", "crossfader 100%", "Crossfader tutto a destra"),
     ]
     return {s.name: s for s in items}
 
@@ -146,15 +144,15 @@ DOC_PATH = Path(__file__).resolve().parents[2] / "docs" / "virtualdj-shortcuts.m
 
 
 def render_doc() -> str:
-    new = [s for s in SHORTCUTS.values() if not s.existing]
-    old = [s for s in SHORTCUTS.values() if s.existing]
+    new = list(SHORTCUTS.values())
     lines = [
         "# Shortcut di VirtualDJ per BrainDJ",
         "",
         "<!-- Generato da `python -m braindj.vdj.shortcuts`: non modificare a mano. -->",
         "",
         f"BrainDJ comanda VirtualDJ premendo queste shortcut tramite AutoHotkey. "
-        f"Vanno aggiunte **{len(new)}** shortcut nuove; altre **{len(old)}** sono già nel tuo mapper.",
+        f"Sono **{len(new)}**, tutte con il nome `BDJ ...`. Non usa le tue shortcut con ALT: due combinazioni "
+        f"ALT inviate di seguito bloccano i comandi CTRL di VirtualDJ.",
         "",
         "## Come aggiungerle",
         "",
@@ -162,7 +160,10 @@ def render_doc() -> str:
         "2. Fai una copia di `%LOCALAPPDATA%\\VirtualDJ\\Mappers\\KEYBOARD - La mia mappatura.xml`.",
         "3. Apri il file, cancella le righe con `name=\"BDJ ` di una versione precedente e incolla il blocco "
         "XML in fondo a questa pagina subito prima di `</mapper>`.",
-        "4. Riapri VirtualDJ e controlla in Impostazioni → Controller → KEYBOARD che compaiano.",
+        "4. Cancella anche le righe `<map value=\"ALT\" action=\"keyboard_shortcuts\" .../>` e `RIGHT ALT`: "
+        "quell'overlay si apre con l'ALT delle shortcut del deck B e trasforma i tasti successivi in azioni "
+        "ALT (play, stop, pitch).",
+        "5. Riapri VirtualDJ e controlla in Impostazioni → Controller → KEYBOARD che compaiano.",
         "",
         "In alternativa puoi crearle a mano dalla stessa schermata, premendo la combinazione e incollando "
         "l'azione.",
@@ -170,20 +171,13 @@ def render_doc() -> str:
         "Per la telemetria imposta anche, in Impostazioni → Opzioni, `os2lDirectIp` = "
         "`127.0.0.1:7700`.",
         "",
-        "## Shortcut da aggiungere",
+        "## Shortcut",
         "",
         "| Shortcut | Azione VDJScript | Uso |",
         "|---|---|---|",
     ]
     lines += [f"| `{s.combo}` | `` {s.action} `` | {s.label} |" for s in new]
-    lines += [
-        "",
-        "## Già presenti nel tuo mapper (non aggiungere)",
-        "",
-        "| Shortcut | Azione VDJScript | Uso |",
-        "|---|---|---|",
-    ]
-    lines += [f"| `{s.combo}` | `` {s.action} `` | {s.label} |" for s in old]
+
     lines += ["", "## Blocco XML da incollare", "", "```xml"]
     lines += [
         f'\t<map value="{escape(s.combo)}" action="{escape(s.action, {chr(39): "&apos;", chr(34): "&quot;"})}" '
@@ -196,4 +190,4 @@ def render_doc() -> str:
 
 if __name__ == "__main__":
     DOC_PATH.write_text(render_doc(), encoding="utf-8", newline="\n")
-    print(f"Scritto {DOC_PATH} ({sum(not s.existing for s in SHORTCUTS.values())} shortcut nuove)")
+    print(f"Scritto {DOC_PATH} ({len(SHORTCUTS)} shortcut)")

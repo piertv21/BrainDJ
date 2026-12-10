@@ -17,6 +17,7 @@ def test_ahk_conversion():
     assert Shortcut("a", "ALT+LEFT", "", "").ahk == "!{Left}"
     assert Shortcut("a", "ALT++", "", "").ahk == "!{+}"
     assert Shortcut("a", "CTRL+SHIFT+0", "", "").ahk == "^+0"
+    assert Shortcut("a", "CTRL+SHIFT+F13", "", "").ahk == "^+{F13}"
 
 
 def test_every_deck_command_exists_for_both_decks():
@@ -29,11 +30,21 @@ def test_every_deck_command_exists_for_both_decks():
 def test_consistent_with_user_mapper():
     mapped = {m.get("value"): m.get("action") for m in ET.parse(VDJ_USER_MAPPER).getroot().iter("map")}
     for s in SHORTCUTS.values():
-        if s.existing:
-            assert mapped.get(s.combo) == s.action, s.name
-        else:
-            # Either not added yet, or added from our doc with the same action.
-            assert mapped.get(s.combo) in (None, s.action), s.name
+        # Either not added yet, or added from our doc with the same action.
+        assert mapped.get(s.combo) in (None, s.action), s.name
+
+
+@pytest.mark.skipif(not VDJ_USER_MAPPER.exists(), reason="VirtualDJ mapper not found")
+def test_alt_key_does_not_open_keyboard_overlay():
+    # Deck B combos press ALT; if ALT alone opens VirtualDJ's keyboard_shortcuts overlay, the following keys
+    # become ALT actions (play, stop, pitch).
+    maps = ET.parse(VDJ_USER_MAPPER).getroot().iter("map")
+    assert not [m.get("value") for m in maps if m.get("action") == "keyboard_shortcuts"]
+
+
+def test_no_plain_alt_combos():
+    # Two ALT+key presses in a row lock VirtualDJ's CTRL shortcuts; CTRL+ALT+SHIFT is fine.
+    assert not [s.name for s in SHORTCUTS.values() if s.combo.startswith("ALT+")]
 
 
 def test_doc_is_up_to_date():

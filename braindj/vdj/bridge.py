@@ -66,7 +66,9 @@ class AhkBridge:
             try:
                 try:
                     reply = self._type(keys)
-                except OSError:  # AutoHotkey died: respawn once
+                except OSError:
+                    reply = ""
+                if not reply:  # AutoHotkey died (e.g. replaced by a newer bridge): respawn once; commands are idempotent
                     self._proc = None
                     reply = self._type(keys)
                 if reply == "ok":
