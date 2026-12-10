@@ -26,6 +26,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.ctl = ctl
         self.setWindowTitle("BrainDJ")
+        self.setWindowFlag(Qt.WindowStaysOnTopHint)  # stays visible over VirtualDJ while the user works there
         self.resize(1500, 1000)
         self.decks = {1: DeckCard("A"), 2: DeckCard("B")}
         self.editors = {1: TransitionEditor(), 2: TransitionEditor()}
@@ -188,11 +189,13 @@ class MainWindow(QMainWindow):
             card.show_view(track, e.position(n, now), d.length, d.bpm, playing, countdown, mark, on_air)
 
         self._refresh_editors(entries, lib)
-        key = (tuple(id(x) for x in entries), e.index, id(lib), len(ctl.all_profiles()))
+        on_air = e.index if e.state is not State.IDLE else None
+        key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), e.index, on_air, id(lib),
+               len(ctl.all_profiles()), ctl.session.default_profile)
         if key != self._setlist_key and not self.setlist.dragging():  # a rebuild would cut the drag
             self._setlist_key = key
             labels = {p.id: p.label for p in ctl.all_profiles().values()}
-            self.setlist.refresh(entries, lib, e.index, labels)
+            self.setlist.refresh(entries, lib, e.index, labels, ctl.session.default_profile, on_air)
             self.search.set_used({x.path for x in entries})
 
     def _refresh_editors(self, entries, lib) -> None:

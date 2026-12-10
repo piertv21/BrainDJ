@@ -4,7 +4,7 @@ import sys
 import threading
 import time
 
-from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtWidgets import QApplication
 
 from braindj import config, storage
@@ -190,6 +190,7 @@ def main() -> None:
     from braindj.vdj.bridge import AhkBridge
 
     app = QApplication(sys.argv)
+    app.setEffectEnabled(Qt.UI_AnimateTooltip, False)  # the roll-in animation showed tooltips as an empty box first
     setup_logging()
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise

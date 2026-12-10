@@ -79,7 +79,7 @@ class SetlistView(QFrame):
         self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
         for col, w in ((GRIP, 44), (NUM, 32), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
             self.table.setColumnWidth(col, w)
-        play = QPushButton("▶  Avvia scaletta")
+        play = self.play = QPushButton("▶  Avvia scaletta")
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
         play.setToolTip("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)")
@@ -114,7 +114,9 @@ class SetlistView(QFrame):
         r = self.table.currentIndex().row()
         return r if r >= 0 else None
 
-    def refresh(self, entries: list[Entry], lib: dict[str, library.Track], current: int, labels: dict[str, str]) -> None:
+    def refresh(self, entries: list[Entry], lib: dict[str, library.Track], current: int, labels: dict[str, str],
+                default_profile: str = "", on_air: int | None = None) -> None:
+        """`on_air` is the row BrainDJ is playing: it cannot be removed (the engine would lose its place)."""
         keep = next((i for i, e in enumerate(entries) if id(e) == self._follow), self.selected_row())
         self._follow = None
         self._entries, self._rebuilding = list(entries), True
@@ -122,7 +124,8 @@ class SetlistView(QFrame):
         grip = icons.icon("grip", theme.tok("muted"), 22, COVER)
         for i, e in enumerate(entries):
             t = lib.get(e.path)
-            mix = labels.get(e.transition.profile, "Personalizzata") if e.transition and i < len(entries) - 1 else ""
+            profile = e.transition.profile if e.transition else default_profile  # no transition yet = the default one
+            mix = labels.get(profile, "Personalizzata") if i < len(entries) - 1 else ""
             cols = ["", str(i + 1), t.title if t else f"(non trovato) {e.path}", t.artist if t else "",
                     fmt_time(t.length) if t else "", f"{t.bpm:.0f}" if t and t.bpm else "", mix, ""]
             items = [QStandardItem(c) for c in cols]
@@ -136,18 +139,20 @@ class SetlistView(QFrame):
                 if not t:
                     it.setForeground(QBrush(QColor(theme.tok("bad"))))
             self.model.appendRow(items)
-            self.table.setIndexWidget(self.model.index(i, TRASH), self._trash_button(id(e)))
+            self.table.setIndexWidget(self.model.index(i, TRASH), self._trash_button(id(e), i == on_air))
         self._rebuilding = False
+        self.play.setEnabled(bool(entries))
         if keep is not None and keep < len(entries):
             self.table.selectRow(keep)
 
-    def _trash_button(self, entry_id: int) -> QToolButton:
+    def _trash_button(self, entry_id: int, locked: bool) -> QToolButton:
         b = QToolButton()
+        b.setEnabled(not locked)
         b.setObjectName("icon")
         b.setProperty("trash", True)
         b.setIcon(icons.icon("trash", theme.tok("muted"), 20))
         b.setIconSize(QSize(20, 20))
-        b.setToolTip("Rimuovi dalla scaletta")
+        b.setAccessibleName("In onda: non si può togliere" if locked else "Rimuovi dalla scaletta")  # no tooltip: it popped up on every hover
         b.setCursor(Qt.PointingHandCursor)
         b.clicked.connect(lambda: self._remove(entry_id))
         return b

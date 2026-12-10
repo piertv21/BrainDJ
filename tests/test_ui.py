@@ -146,3 +146,21 @@ def test_clear_setlist_asks_first(window, monkeypatch):
     e.tick(now + 1)
     window.refresh()
     assert window.setlist.model.rowCount() == 0
+
+
+def test_setlist_locks_the_row_on_air_and_shows_the_default_mix(window):
+    from braindj.engine import State
+    from braindj.ui import setlist as S
+    e = window.ctl.engine
+    window.refresh()
+    labels = {p.id: p.label for p in window.ctl.all_profiles().values()}
+    assert window.setlist.model.item(1, S.MIX).text() == labels[window.ctl.session.default_profile]
+    assert window.setlist.table.indexWidget(window.setlist.model.index(0, S.TRASH)).isEnabled()
+    e.state, e.index = State.PLAYING, 1
+    window.refresh()
+    assert not window.setlist.table.indexWidget(window.setlist.model.index(1, S.TRASH)).isEnabled()
+    assert window.setlist.table.indexWidget(window.setlist.model.index(0, S.TRASH)).isEnabled()
+    e.state = State.IDLE
+    window.ctl.set_setlist([])
+    window.refresh()
+    assert not window.setlist.play.isEnabled()
