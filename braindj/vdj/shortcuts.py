@@ -184,5 +184,5 @@ def render_doc() -> str:
 
 
 if __name__ == "__main__":
-    DOC_PATH.write_text(render_doc(), encoding="utf-8")
+    DOC_PATH.write_text(render_doc(), encoding="utf-8", newline="\n")
     print(f"Scritto {DOC_PATH} ({sum(not s.existing for s in SHORTCUTS.values())} shortcut nuove)")
