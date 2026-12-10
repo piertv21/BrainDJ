@@ -75,3 +75,11 @@ def test_cover_is_found_by_artist_and_title(tmp_path, monkeypatch):
     assert library.cover_path(track("Rihanna", "Rude Boy")) is None
     monkeypatch.setattr(library.config, "VDJ_COVERS", tmp_path / "missing")
     assert library.cover_path(track("katy perry", "Roar")) is None
+
+
+def test_match_playlist_finds_plausible_tracks_and_reports_the_rest():
+    text = "# my party\n1. ANNA - Unordered cues\n\nBob – No Cues (Official Video)\nNobody - Nothing Here\n"
+    found, missing = library.match_playlist(LIB, text)
+    assert [Path(p).name for p in found] == ["Anna - Unordered Cues.mp3", "No Cues.ogg"]
+    assert missing == ["Nobody - Nothing Here"]
+    assert library.best_match(LIB, track("Single End").path) is track("Single End")  # a full path matches exactly

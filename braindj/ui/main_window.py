@@ -1,9 +1,13 @@
 """Main window: top bar, two decks, two transition editors, setlist and library search."""
 import time
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSplitter, QToolButton,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
+                               QSplitter, QToolButton, QVBoxLayout, QWidget)
+
+from braindj import library
+from braindj.model import Entry
 
 from braindj.engine import State, transition_start
 from braindj.ui import theme
@@ -86,6 +90,7 @@ class MainWindow(QMainWindow):
         self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
         self.setlist.reordered.connect(ctl.set_setlist)
         self.setlist.play_requested.connect(ctl.play_setlist)
+        self.setlist.import_requested.connect(self._import_playlist)
         self.setlist.remove_requested.connect(ctl.remove_rows)
         for n, card in self.decks.items():
             card.play_clicked.connect(lambda n=n: ctl.deck_command(n, "play"))
@@ -104,6 +109,25 @@ class MainWindow(QMainWindow):
     def closeEvent(self, ev):
         self.ctl.close()
         super().closeEvent(ev)
+
+    def _import_playlist(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Importa playlist", "", "Testo (*.txt);;Tutti i file (*)")
+        if not path:
+            return
+        raw = Path(path).read_bytes()
+        try:
+            text = raw.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            text = raw.decode("cp1252", errors="replace")  # Notepad's old default on Italian Windows
+        found, missing = library.match_playlist(self.ctl.engine.library, text)
+        if found:
+            self.ctl.set_setlist(self.ctl.session.setlist + [Entry(p) for p in found])
+        msg = f"Aggiunte {len(found)} canzoni alla scaletta."
+        if missing:
+            msg += f"\n\nNon trovate nella libreria ({len(missing)}):\n" + "\n".join(f"• {m}" for m in missing)
+            QMessageBox.warning(self, "Importa playlist", msg)
+        else:
+            QMessageBox.information(self, "Importa playlist", msg)
 
     # ---- theme ----
     def _toggle_theme(self) -> None:

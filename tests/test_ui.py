@@ -110,3 +110,21 @@ def test_clicking_a_library_track_appends_it(window):
     path = window.ctl.session.setlist[0].path
     window.search.add.emit(path)
     assert [e.path for e in window.ctl.session.setlist][-1] == path and len(window.ctl.session.setlist) == 4
+
+
+def test_import_playlist_appends_matches_and_reports_missing(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    txt = tmp_path / "party.txt"
+    txt.write_text("Bob - No Cues\nNobody - Nothing\n", encoding="cp1252")
+    shown = []
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(txt), ""))
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: shown.append(a[2]))
+    window._import_playlist()
+    assert window.ctl.session.setlist[-1].path.endswith("No Cues.ogg") and len(window.ctl.session.setlist) == 4
+    assert "Nobody - Nothing" in shown[0]
+
+
+def test_empty_search_lists_nothing(window):
+    assert window.search.list.count() == 0
+    window.search.box.setText("anna")
+    assert window.search.list.count() == 1

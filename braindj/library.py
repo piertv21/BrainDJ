@@ -1,5 +1,8 @@
 """Reads VirtualDJ's database.xml (read-only): local tracks, their cue points, BPM and key."""
+import re
+import unicodedata
 import xml.etree.ElementTree as ET
+from difflib import SequenceMatcher
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -120,6 +123,48 @@ def search(tracks: dict[str, Track], query: str, limit: int = 50) -> list[Track]
     hits = [t for t in tracks.values()
             if all(w in f"{t.title} {t.artist} {Path(t.path).name}".lower() for w in words)]
     return sorted(hits, key=lambda t: (t.artist.lower(), t.title.lower()))[:limit]
+
+
+def _words(text: str) -> list[str]:
+    """Lowercase words without accents or punctuation: "Città (feat. X)" -> ["citta", "feat", "x"]."""
+    text = unicodedata.normalize("NFKD", text).encode("ascii", "ignore").decode().lower()
+    return re.findall(r"[a-z0-9]+", text)
+
+
+_LINE_NOISE = re.compile(r"^\s*(\d+\s*[.)\-]\s+|[-*•]\s*)")  # "12. ", "3) ", "- " before a song
+
+
+def best_match(tracks: dict[str, Track], query: str) -> Track | None:
+    """The most plausible track for a line like "Artist - Title": most of its words must be in the track's
+    title, artist or file name; ties go to the closest "artist title" text. None if nothing is plausible."""
+    if query.strip() in tracks:
+        return tracks[query.strip()]
+    q = _words(_LINE_NOISE.sub("", query))
+    if not q:
+        return None
+    qs, text = set(q), " ".join(q)
+    best, best_score = None, 0.0
+    for t in tracks.values():
+        hay = set(_words(f"{t.title} {t.artist} {Path(t.path).stem}"))
+        hit = len(qs & hay) / len(qs)
+        if hit < 0.6:
+            continue
+        score = hit + 0.5 * SequenceMatcher(None, text, " ".join(_words(f"{t.artist} {t.title}"))).ratio()
+        if score > best_score:
+            best, best_score = t, score
+    return best
+
+
+def match_playlist(tracks: dict[str, Track], text: str) -> tuple[list[str], list[str]]:
+    """(paths found, lines not found) for a text file with one song per line; blank and "#" lines are skipped."""
+    found, missing = [], []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        t = best_match(tracks, line)
+        found.append(t.path) if t else missing.append(line)
+    return found, missing
 
 
 _cover_index: tuple[Path, float, dict[str, Path]] | None = None  # (folder, its mtime, lowercase file name -> path)

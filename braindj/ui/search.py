@@ -48,11 +48,12 @@ class SearchPanel(QFrame):
 
     def _refresh(self) -> None:
         self.list.clear()
-        hits = library.search(self._lib, self.box.text())
+        hits = library.search(self._lib, self.box.text()) if self.box.text().strip() else []
         for t in hits:
             bpm = f"{t.bpm:.0f}" if t.bpm else "–"
             text = f"{'✓ ' if t.path in self._used else ''}{t.title}\n{t.artist or '–'} · {bpm} BPM · {len(t.cues)} cue"
             item = QListWidgetItem(QIcon(icons.cover(t, 40, 8)), text)
             item.setData(Qt.UserRole, t.path)
             self.list.addItem(item)
-        self.count.setText(f"{len(hits)} brani (max 50) su {len(self._lib)}")
+        self.count.setText(f"{len(hits)} brani (max 50) su {len(self._lib)}" if self.box.text().strip()
+                           else f"Scrivi per cercare fra {len(self._lib)} brani")
