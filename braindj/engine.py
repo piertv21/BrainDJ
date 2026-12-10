@@ -16,6 +16,7 @@ from .profiles import BUILTIN
 LENGTH_TOLERANCE_S = 1.0  # VirtualDJ reports the song length in whole seconds
 SYNC_MAX_RATIO = 1.1  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple: do not sync
 PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
+SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0
 
 
@@ -99,6 +100,16 @@ class Engine:
         self.auto = auto
         self._sched, self._job, self.state = [], None, State.IDLE
         self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
+
+    def start(self, index: int) -> None:
+        """Play button: go Automatic and start the setlist from `index` (if something already plays, resume it)."""
+        self.auto = True
+        self._sched, self._job, self.alarm, self.state = [], None, None, State.IDLE
+        self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
+        self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
+
+    def _inaudible(self, n: int) -> bool:
+        return self.xf is not None and (self.xf >= 100 - SILENT_XF_PCT if n == 1 else self.xf <= SILENT_XF_PCT)
 
     def clear_alarm(self) -> None:
         self.alarm = None
@@ -235,14 +246,20 @@ class Engine:
     def _playing(self, now, out) -> None:
         nxt = self._track(self.index + 1)
         other = 3 - self.cur_deck
-        if (self.state is State.PLAYING and nxt and not self._job and not self.alarm
-                and self.decks[other].seen and not self.decks[other].playing
+        od = self.decks[other]
+        if (self.state is State.PLAYING and nxt and not self._job and not self.alarm and od.seen
                 and now - self._pause_t > PRELOAD_HOLD_S):
-            tr = self.transition(self.index)
-            out.append(Load(other, nxt.search_text))
-            self._job = _Job(other, nxt, tr.incoming_cue, "preload", now)
-            self.state = State.PRELOADING
-            self.log(f"Precarico «{nxt.title}» sul Deck {'AB'[other - 1]}")
+            if not od.playing:
+                tr = self.transition(self.index)
+                out += [f"d{other}.reset", Load(other, nxt.search_text)]  # reset: the new song must not inherit EQ/fx
+                self._job = _Job(other, nxt, tr.incoming_cue, "preload", now)
+                self.state = State.PRELOADING
+                self.log(f"Precarico «{nxt.title}» sul Deck {'AB'[other - 1]}")
+            elif self._inaudible(other):
+                # The old song was left playing by the transition; it is silent now, and VirtualDJ cannot load onto it.
+                out.append(f"d{other}.pause")
+                self._pause_t = now
+                self.log(f"Deck {'AB'[other - 1]} è fuori dal mix: lo fermo per caricare il brano successivo")
         d = self.decks[self.cur_deck]
         if not nxt or not d.playing:
             return
@@ -278,8 +295,7 @@ class Engine:
             out.append(self._sched.pop(0)[1])
         if self._sched or now < self._end:
             return
-        o = self.cur_deck
-        out += [f"d{o}.pause", f"d{o}.reset"]
+        o = self.cur_deck  # the outgoing deck keeps playing unless the transition has a "pause outgoing" block
         self._pause_t = now
         self.index += 1
         self.cur_deck = 3 - o

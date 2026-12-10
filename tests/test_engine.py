@@ -101,7 +101,7 @@ def test_auto_plays_the_whole_setlist():
     sim.engine.set_auto(True)
     sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)
     cmds = names(sim)
-    assert cmds[:5] == ["d1.reset", "d1.goto_cue1", "xf.left", "d1.play", "d2.goto_cue1"]
+    assert cmds[:6] == ["d1.reset", "d1.goto_cue1", "xf.left", "d1.play", "d2.reset", "d2.goto_cue1"]
     assert "d2.play_sync" in cmds and "d1.pause" in cmds and "d2.pause" not in cmds[:cmds.index("d1.pause")]
     assert sim.engine.cur_deck == 1 and sim.xf == 0  # two swaps: back on deck 1, crossfader on its side
     loads = [c for _, c in sim.sent if isinstance(c, Load)]
@@ -226,3 +226,48 @@ def test_every_profile_runs_to_the_end():
         sim = Sim([a, b, c], [entry(a, pid), entry(b, pid), Entry(c.path)])
         sim.engine.set_auto(True)
         sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)
+
+
+def custom_entry(t, blocks):
+    return Entry(t.path, Transition(CueRef("end_cue"), CueRef("start_cue"), "custom", blocks))
+
+
+def test_outgoing_song_keeps_playing_when_still_audible():
+    from braindj.blocks import Block
+    a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
+    blocks = [Block("crossfader", {"to": "outgoing"}), Block("play_incoming", {"sync": True}),
+              Block("crossfader", {"to": "center"}, "over", 1)]  # ends with both songs audible
+    sim = Sim([a, b, c], [custom_entry(a, blocks), entry(b), Entry(c.path)])
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1 and sim.engine.state is State.PLAYING)
+    sim.run(5)
+    assert sim.playing[1] and "d1.pause" not in names(sim)  # not stopped by the transition
+    assert not any(isinstance(c, Load) and c.deck == 1 and t > 20 for t, c in sim.sent)  # and nothing loads onto it
+
+
+def test_silenced_outgoing_song_is_paused_before_the_next_load():
+    sim, _ = three_songs()  # quick mix ends with the crossfader fully on the incoming side
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1 and sim.engine.state is State.PLAYING)
+    sim.run(3)
+    cmds = names(sim)
+    assert "d1.pause" in cmds and any("fuori dal mix" in m for m in sim.logs)
+    assert cmds.index("d1.pause") < max(i for i, c in enumerate(cmds) if c == "d1.reset")
+
+
+def test_pause_outgoing_block_stops_it_and_frees_the_deck():
+    from braindj.blocks import Block
+    a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
+    blocks = [Block("crossfader", {"to": "outgoing"}), Block("play_incoming", {"sync": True}),
+              Block("crossfader", {"to": "incoming"}, "over", 1), Block("pause_outgoing", {}, "after", 1)]
+    sim = Sim([a, b, c], [custom_entry(a, blocks), entry(b), Entry(c.path)])
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1 and sim.engine.state is State.READY)
+    assert not any("fuori dal mix" in m for m in sim.logs)  # the block did it, not the engine's fallback
+
+
+def test_start_plays_from_the_given_entry():
+    sim, (a, b, c) = three_songs()
+    sim.engine.start(1)
+    sim.run(until=lambda: sim.engine.state is State.PLAYING)
+    assert sim.engine.auto and sim.engine.index == 1 and sim.loaded[1] is b
