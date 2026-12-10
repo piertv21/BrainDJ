@@ -61,3 +61,12 @@ def test_profile_durations():
     assert BUILTIN["classic_mix"].duration_s == 8
     assert BUILTIN["quick_mix"].duration_s == 2
     assert len(BUILTIN) == 7
+
+
+def test_vox_and_mel_behave_like_eq_bands():
+    levels = {}
+    assert expand(Block("eq", {"deck": "incoming", "band": "vocal", "pct": 0}), 1, levels) == [(0, "d2.eq_vocal_0")]
+    out = expand(Block("eq", {"deck": "outgoing", "band": "melody", "pct": 50}, "over", 1), 1, {"d1.eq_melody": 0})
+    assert [c for _, c in out] == ["d1.eq_melody_up"] * 10
+    assert SHORTCUTS["d1.eq_vocal_0"].action == "deck 1 stem 'Vocal' 0%"
+    assert SHORTCUTS["d2.eq_melody_down"].action == "deck 2 stem 'Instru' -5%"

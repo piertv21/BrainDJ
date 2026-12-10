@@ -12,7 +12,8 @@ STEP = {"xf": 5.0, "eq": 5.0, "filter": 5.0, "pitch": 0.2}
 DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "no_bass": "stems_nobass",
                "reset": "stems_reset"}
-BANDS = ("low", "mid", "high")
+BANDS = ("low", "mid", "high", "vocal", "melody")  # vocal/melody = the Vocal and Instru stems as EQ knobs
+BAND_LABEL = {"low": "bassi", "mid": "medi", "high": "alti", "vocal": "voce (Vox)", "melody": "melodia (Mel)"}
 
 
 @dataclass(frozen=True)
@@ -146,7 +147,7 @@ def describe(b: Block, out_deck: int) -> str:
     if b.type == "bass_swap":
         return f"Scambia bassi (Deck {o} → {i})"
     if b.type == "eq":
-        return f"EQ {p['band']} deck {d} al {p['pct']:g}%"
+        return f"EQ {BAND_LABEL[p['band']]} deck {d} al {p['pct']:g}%"
     if b.type == "filter":
         return f"Filtro deck {d} al {p['pct']:g}%"
     if b.type == "pitch":

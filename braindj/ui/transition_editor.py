@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFr
                                QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QSpinBox, QToolButton,
                                QVBoxLayout, QWidget)
 
-from braindj.blocks import BLOCKS, Block, describe, duration
+from braindj.blocks import BAND_LABEL, BLOCKS, Block, describe, duration
 from braindj.engine import transition_start
 from braindj.library import Track
 from braindj.model import CueRef, Entry, Transition
@@ -32,7 +32,7 @@ FIELDS = {
                                                    ("incoming", f"verso {i}")])],
     "play_incoming": [("sync", "choice", lambda o, i: [(True, "con sync"), (False, "senza sync")])],
     "sync": [("deck", "choice", _deck)],
-    "eq": [("deck", "choice", _deck), ("band", "choice", lambda o, i: [("low", "bassi"), ("mid", "medi"), ("high", "alti")]),
+    "eq": [("deck", "choice", _deck), ("band", "choice", lambda o, i: [(k, v) for k, v in BAND_LABEL.items()]),
            ("pct", "spin", (0, 100, 5, "%"))],
     "filter": [("deck", "choice", _deck), ("pct", "spin", (0, 100, 5, "%"))],
     "stems": [("deck", "choice", _deck), ("mode", "choice", lambda o, i: [

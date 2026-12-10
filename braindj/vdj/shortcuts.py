@@ -81,11 +81,18 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
                  f"{d} eq_low 50% & {d} eq_mid 50% & {d} eq_high 50% & {d} filter 50% & "
                  f"{d} effect_disable_all & {d} loop_exit & {d} key 0 & " + _stems(n, {}),
                  "Reset completo del deck (EQ, filtro, effetti, loop, key, stem)"))
-    for band, keys, name in (("low", "ZXCV", "bassi"), ("mid", "ASDF", "medi"), ("high", "QWER", "alti")):
+    # Vox and Mel are stem levels that behave like EQ knobs ("Mel" is VirtualDJ's Instru stem, as on its Melody pad).
+    # Letters and digits are all taken, so they use F17-F24 (no clash with manual use).
+    for band, keys, name, verb in (
+        ("low", ["Z", "X", "C", "V"], "bassi", "eq_low"), ("mid", ["A", "S", "D", "F"], "medi", "eq_mid"),
+        ("high", ["Q", "W", "E", "R"], "alti", "eq_high"),
+        ("vocal", ["F17", "F18", "F19", "F20"], "voce (Vox)", "stem 'Vocal'"),
+        ("melody", ["F21", "F22", "F23", "F24"], "melodia (Mel)", "stem 'Instru'"),
+    ):
         for (suffix, value, what), key in zip(
             (("0", "0%", "kill"), ("50", "50%", "neutro"), ("up", "+5%", "+5%"), ("down", "-5%", "-5%")), keys
         ):
-            cmds.append((f"eq_{band}_{suffix}", key, f"{d} eq_{band} {value}", f"EQ {name}: {what}"))
+            cmds.append((f"eq_{band}_{suffix}", key, f"{d} {verb} {value}", f"EQ {name}: {what}"))
     cmds += [
         ("filter_50", "T", f"{d} filter 50%", "Filtro off (50%)"),
         ("filter_up", "Y", f"{d} filter +5%", "Filtro +5% (verso passa-alto)"),
