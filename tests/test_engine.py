@@ -1,0 +1,228 @@
+"""Engine simulation: a fake VirtualDJ (virtual clock, positions, loads) drives the engine through tick()."""
+import pytest
+
+from braindj.engine import Engine, Load, State
+from braindj.library import Cue, Track
+from braindj.model import CueRef, Entry, Session, Transition
+from braindj.profiles import BUILTIN
+
+TICK = 0.025
+
+
+def track(name, length=40.0, bpm=120.0, cues=((1, 2.0), (2, 30.0))):
+    return Track(f"C:\\{name}.mp3", name, "artist", length, bpm, None, tuple(Cue(n, p) for n, p in cues), None)
+
+
+def entry(t, profile="quick_mix", **start):
+    tr = Transition(CueRef("end_cue", **start), CueRef("start_cue"), profile, BUILTIN[profile].copy_blocks())
+    return Entry(t.path, tr)
+
+
+class Sim:
+    """Minimal VirtualDJ: executes the command names the engine returns and reports telemetry back."""
+
+    def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5):
+        self.tracks = {t.search_text: t for t in tracks}
+        self.library = {t.path: t for t in tracks}
+        self.logs, self.sent, self.now, self.xf = [], [], 0.0, 50.0
+        self.engine = Engine(Session(setlist=entries), self.library, log=self.logs.append)
+        self.pos, self.playing, self.loaded = {1: 0.0, 2: 0.0}, {1: False, 2: False}, {1: None, 2: None}
+        self.pending, self.wrong_load, self.load_delay = [], wrong_load, load_delay
+        self.telemetry_on = True
+        self._fast = self._slow = 0.0
+
+    def apply(self, cmd):
+        self.sent.append((round(self.now, 3), cmd))
+        if isinstance(cmd, Load):
+            assert not self.playing[cmd.deck], "load onto a playing deck"
+            t = self.wrong_load or self.tracks[cmd.search_text]
+            self.pending.append((self.now + self.load_delay, cmd.deck, t))
+            return
+        if cmd.startswith("telemetry."):
+            self.telemetry_on = True
+            return
+        if cmd.startswith("xf."):
+            self.xf = {"left": 0, "center": 50, "right": 100}.get(cmd[3:], self.xf)
+            self.xf = min(100, max(0, self.xf + {"up": 5, "down": -5}.get(cmd[3:], 0)))
+            return
+        deck, verb = int(cmd[1]), cmd[3:]
+        if verb in ("play", "play_sync"):
+            self.playing[deck] = True
+        elif verb == "pause":
+            self.playing[deck] = False
+        elif verb == "goto_start":
+            self.pos[deck] = 0.0
+        elif verb.startswith("goto_cue"):
+            self.pos[deck] = dict(self.loaded[deck].cues and [(c.num, c.pos) for c in self.loaded[deck].cues])[int(verb[8:])]
+
+    def step(self):
+        self.now += TICK
+        for n in (1, 2):
+            if self.playing[n]:
+                self.pos[n] += TICK
+        for item in [p for p in self.pending if p[0] <= self.now]:
+            self.pending.remove(item)
+            _, deck, t = item
+            self.loaded[deck], self.pos[deck] = t, 0.0
+        e = self.engine
+        if self.telemetry_on and self.now >= self._fast:
+            self._fast += 0.2
+            for n in (1, 2):
+                e.on_sample(self.now, n, "elapsed_ms", self.pos[n] * 1000)
+        if self.telemetry_on and self.now >= self._slow:
+            self._slow += 1.5
+            for n in (1, 2):
+                t = self.loaded[n]
+                e.on_sample(self.now, n, "length", int(t.length) if t else 0)
+                e.on_sample(self.now, n, "bpm", t.bpm if t else 120.0)
+            e.on_sample(self.now, 0, "crossfader", self.xf / 100)
+        for cmd in e.tick(self.now):
+            self.apply(cmd)
+
+    def run(self, seconds=None, until=None, limit=300.0):
+        end = self.now + (seconds if seconds is not None else limit)
+        while self.now < end and not (until and until()):
+            self.step()
+        if until:
+            assert until(), f"condition not reached; state={self.engine.state}, logs={self.logs[-5:]}"
+
+
+def three_songs(**kw):
+    a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
+    return Sim([a, b, c], [entry(a), entry(b), Entry(c.path)], **kw), (a, b, c)
+
+
+def names(sim):
+    return [c for _, c in sim.sent if isinstance(c, str)]
+
+
+def test_auto_plays_the_whole_setlist():
+    sim, _ = three_songs()
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)
+    cmds = names(sim)
+    assert cmds[:5] == ["d1.reset", "d1.goto_cue1", "xf.left", "d1.play", "d2.goto_cue1"]
+    assert "d2.play_sync" in cmds and "d1.pause" in cmds and "d2.pause" not in cmds[:cmds.index("d1.pause")]
+    assert sim.engine.cur_deck == 1 and sim.xf == 0  # two swaps: back on deck 1, crossfader on its side
+    loads = [c for _, c in sim.sent if isinstance(c, Load)]
+    assert [(l.deck, l.search_text) for l in loads] == [(1, "artist alpha one"), (2, "artist bravo two"),
+                                                         (2, "artist charlie three")][:1] + [
+        (2, "artist bravo two"), (1, "artist charlie three")]
+
+
+def test_transition_starts_at_the_end_cue():
+    sim, _ = three_songs()
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.TRANSITION)
+    # first track starts at its cue 1 (2 s) and the end cue is at 30 s
+    assert sim.pos[1] == pytest.approx(30.0, abs=0.3)
+
+
+def test_ramp_is_spread_over_time():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    t0 = sim.now
+    sim.run(until=lambda: e.state is State.PLAYING and e.index == 1)
+    ups = [t - t0 for t, c in sim.sent if c == "xf.up" and t >= t0 - 0.1]
+    assert len(ups) == 20 and ups[0] < 0.2 and ups[-1] == pytest.approx(2.0, abs=0.1)
+
+
+def test_manual_sends_nothing_even_mid_ramp():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    sim.run(0.5)
+    e.set_auto(False)
+    n = len(sim.sent)
+    sim.run(5)
+    assert len(sim.sent) == n
+
+
+def test_manual_from_the_start_sends_nothing():
+    sim, _ = three_songs()
+    sim.run(5)
+    assert sim.sent == []
+
+
+def test_seek_is_logged_and_countdown_follows():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.READY)
+    before = e.countdown(sim.now)
+    sim.pos[1] += 10
+    sim.run(0.5)
+    assert any("Seek rilevato su Deck A (+10.0s)" in m for m in sim.logs)
+    assert e.countdown(sim.now) == pytest.approx(before - 10.5, abs=0.5)
+
+
+def test_seek_past_the_start_fires_immediately():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.READY)
+    sim.pos[1] = 31.0
+    sim.run(until=lambda: e.state is State.TRANSITION, limit=1)
+
+
+def test_wrong_song_loaded_raises_alarm_and_never_mixes():
+    sim, (a, b, c) = three_songs()
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.PRELOADING)
+    sim.wrong_load = track("other", length=99.0)
+    sim.pending.clear()
+    sim.pending.append((sim.now + 1, 2, sim.wrong_load))
+    sim.run(until=lambda: sim.engine.alarm is not None)
+    assert sum(isinstance(c, Load) and c.deck == 2 for _, c in sim.sent) == 2  # one retry
+    sim.run(40)
+    assert "d2.play_sync" not in names(sim) and sim.engine.index == 0
+    assert any("Mix non avviato" in m for m in sim.logs)
+
+
+def test_returning_to_auto_finds_the_current_track():
+    a, b, c = track("alpha one"), track("bravo two", length=50.0), track("charlie three", length=60.0)
+    sim = Sim([a, b, c], [entry(a), entry(b), Entry(c.path)])
+    e = sim.engine
+    # by hand: track b plays on deck 2, crossfader on the right
+    sim.loaded[2], sim.xf, sim.playing[2], sim.pos[2] = b, 100.0, True, 10.0
+    e.session.index = 0
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is not State.IDLE)
+    assert (e.index, e.cur_deck) == (1, 2)
+    assert any("ipotesi" in m for m in sim.logs)
+
+
+def test_never_syncs_incompatible_bpm():
+    a, b = track("alpha one", bpm=130.0), track("bravo two", bpm=90.0)
+    sim = Sim([a, b], [entry(a), Entry(b.path)])
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1)
+    assert "d2.play" in names(sim) and "d2.play_sync" not in names(sim)
+    assert any("niente sync" in m for m in sim.logs)
+
+
+def test_silent_telemetry_is_restarted():
+    sim, _ = three_songs()
+    sim.telemetry_on = False
+    sim.engine.set_auto(True)
+    sim.run(3)
+    assert names(sim)[:2] == ["telemetry.fast", "telemetry.slow"]
+    sim.run(2)  # VirtualDJ answered the restart: telemetry flows, the deck loads
+    assert any(isinstance(c, Load) for _, c in sim.sent)
+
+
+def test_missing_end_cue_starts_before_the_end():
+    a, b = track("alpha one", cues=()), track("bravo two")
+    e = Engine(Session(setlist=[entry(a), Entry(b.path)]), {a.path: a, b.path: b})
+    assert e._start_at(0) == pytest.approx(38.0)  # length 40 minus the 2 s quick mix
+
+
+def test_every_profile_runs_to_the_end():
+    for pid in BUILTIN:
+        a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
+        sim = Sim([a, b, c], [entry(a, pid), entry(b, pid), Entry(c.path)])
+        sim.engine.set_auto(True)
+        sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)

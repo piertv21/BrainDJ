@@ -19,4 +19,8 @@ LOG_PATH = DATA_DIR / "braindj.log"
 
 OS2L_PORT = 7700
 KEY_INTERVAL_S = 0.03  # minimum gap between two keystrokes sent to VirtualDJ
-SEARCH_SETTLE_S = 1.2  # VirtualDJ needs time to refresh the browser after typing a search
+SEEK_THRESHOLD_S = 0.75  # a position sample this far from the extrapolated one is a seek
+LATENCY_LEAD_S = 0.05  # fire the transition this much early to cover keystroke latency
+LOAD_TIMEOUT_S = 10.0  # wait for the loaded song's length in telemetry, then retry once, then alarm
+TELEMETRY_STALE_S = 2.0  # no position sample for this long: ask VirtualDJ to restart the telemetry loops
+SEARCH_SETTLE_S = 1.2 # VirtualDJ needs time to refresh the browser after typing a search

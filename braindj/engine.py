@@ -1,0 +1,325 @@
+"""TransitionEngine: plays the setlist and runs the transitions (pure logic, no Qt, no I/O).
+
+The caller feeds telemetry with `on_sample` and calls `tick(now)` every ~25 ms. `tick` returns what to send
+to VirtualDJ: command names (str, see vdj/shortcuts.py) and `Load` requests (for AhkBridge.load_track).
+In Manual mode nothing is returned, but telemetry keeps updating the state.
+"""
+from dataclasses import dataclass
+from enum import Enum
+
+from . import config
+from .blocks import Block, expand
+from .library import Cue, Track
+from .model import CueRef, Session, Transition
+from .profiles import BUILTIN
+
+LENGTH_TOLERANCE_S = 1.0  # VirtualDJ reports the song length in whole seconds
+SYNC_MAX_RATIO = 1.1  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple: do not sync
+PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
+RESTART_TELEMETRY_EVERY_S = 5.0
+
+
+class State(Enum):
+    IDLE = "idle"
+    PLAYING = "playing"
+    PRELOADING = "preloading"
+    READY = "ready"
+    TRANSITION = "transition"
+
+
+@dataclass(frozen=True)
+class Load:
+    deck: int
+    search_text: str
+
+
+@dataclass
+class _Deck:
+    pos: float | None = None  # seconds, last sample
+    t: float = 0.0  # when that sample arrived
+    playing: bool = False  # derived: the position is moving
+    length: float = 0.0
+    length_t: float = -1.0
+    bpm: float | None = None
+    seen: bool = False
+
+    def est(self, now: float, ratio: float) -> float | None:
+        if self.pos is None:
+            return None
+        return self.pos + (now - self.t) * ratio if self.playing else self.pos
+
+
+@dataclass
+class _Job:
+    deck: int
+    track: Track
+    cue: CueRef
+    purpose: str  # "start" | "preload"
+    sent_t: float
+    attempt: int = 1
+
+
+class Engine:
+    def __init__(self, session: Session, library: dict[str, Track], log=None):
+        self.session, self.library = session, library
+        self.log = log or (lambda msg: None)
+        self.auto = False
+        self.state = State.IDLE
+        self.index = session.index
+        self.cur_deck = session.deck
+        self.alarm: str | None = None
+        self.xf: float | None = None  # crossfader %, 0 = left
+        self.decks = {1: _Deck(), 2: _Deck()}
+        self._job: _Job | None = None
+        self._sched: list[tuple[float, str]] = []
+        self._end = 0.0
+        self._missed: int | None = None
+        self._pause_t = float("-inf")
+        self._t0: float | None = None
+        self._last_fast: float | None = None
+        self._last_restart = float("-inf")
+
+    # ---- control ----
+    def set_auto(self, auto: bool) -> None:
+        """Manual stops every send at once, ramps included. Back to Automatic re-discovers what is playing."""
+        if auto == self.auto:
+            return
+        self.auto = auto
+        self._sched, self._job, self.state = [], None, State.IDLE
+        self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
+
+    def clear_alarm(self) -> None:
+        self.alarm = None
+
+    def on_setlist_changed(self) -> None:
+        """The next track may have changed: drop a preloaded/loading next track (its deck is not playing)."""
+        if self.state in (State.PRELOADING, State.READY):
+            self._job, self.state = None, State.PLAYING
+
+    def countdown(self, now: float) -> float | None:
+        """Seconds until the next transition starts, or None."""
+        if self.state in (State.IDLE, State.TRANSITION) or self._track(self.index + 1) is None:
+            return None
+        d = self.decks[self.cur_deck]
+        est = d.est(now, self._ratio(self.cur_deck))
+        return None if est is None else max((self._start_at(self.index) - est) / self._ratio(self.cur_deck), 0.0)
+
+    # ---- telemetry (values already divided by TELEMETRY_SCALE) ----
+    def on_sample(self, now: float, deck: int, field: str, value: float) -> None:
+        d = self.decks.get(deck)
+        if field == "crossfader":
+            self.xf = value * 100
+        elif field == "length":
+            d.length, d.length_t = value, now
+        elif field == "bpm":
+            d.bpm = value
+        elif field == "elapsed_ms":
+            self._position(now, deck, d, value / 1000)
+
+    def _position(self, now: float, n: int, d: _Deck, pos: float) -> None:
+        self._last_fast = now
+        if d.pos is not None:
+            est = d.est(now, self._ratio(n))
+            if abs(pos - d.pos) < 0.01:
+                d.playing = False
+            elif abs(pos - est) > config.SEEK_THRESHOLD_S:
+                self.log(f"Seek rilevato su Deck {'AB'[n - 1]} ({pos - est:+.1f}s)")
+            else:
+                d.playing = True
+        d.seen = d.seen or d.pos is not None  # play state is known from the second sample on
+        d.pos, d.t = pos, now
+
+    # ---- main loop ----
+    def tick(self, now: float) -> list:
+        out: list = []
+        if self._t0 is None:
+            self._t0 = now
+        if not self.auto:
+            return out
+        self._watch_telemetry(now, out)
+        if self.state is State.IDLE:
+            self._idle(now, out)
+        elif self.state is State.TRANSITION:
+            self._run_transition(now, out)
+        else:
+            self._service_job(now, out)
+            self._playing(now, out)
+        return out
+
+    def _watch_telemetry(self, now, out) -> None:
+        last = self._last_fast if self._last_fast is not None else self._t0
+        if now - last > config.TELEMETRY_STALE_S and now - self._last_restart > RESTART_TELEMETRY_EVERY_S:
+            if self._last_restart == float("-inf"):
+                self.log("Telemetria assente: la riavvio")
+            self._last_restart = now
+            out += ["telemetry.fast", "telemetry.slow"]
+
+    def _idle(self, now, out) -> None:
+        if not (self.decks[1].seen and self.decks[2].seen):
+            return
+        if self._job:
+            self._service_job(now, out)
+            return
+        playing = [n for n in (1, 2) if self.decks[n].playing]
+        if playing:
+            self._resync(playing)
+        elif self.session.setlist and not self.alarm:
+            self.index = min(max(self.index, 0), len(self.session.setlist) - 1)
+            self.cur_deck = 1
+            track = self._track(self.index)
+            if track is None:
+                self._raise(f"Brano non trovato nella libreria: {self.session.setlist[self.index].path}")
+                return
+            self.log(f"Avvio: carico «{track.title}» sul Deck A")
+            out += ["d1.reset", Load(1, track.search_text)]
+            self._job = _Job(1, track, CueRef("start_cue"), "start", now)
+
+    def _resync(self, playing: list[int]) -> None:
+        if len(playing) == 2:  # both playing: the deck the crossfader opens toward is the current one
+            xf = 50.0 if self.xf is None else self.xf
+            deck = 1 if 100 - xf >= xf else 2
+        else:
+            deck = playing[0]
+        self.cur_deck = deck
+        length = self.decks[deck].length
+        cands = [i for i, e in enumerate(self.session.setlist)
+                 if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
+        if cands:
+            self.index = min(cands, key=lambda i: abs(i - self.index))
+        self.state = State.PLAYING
+        self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda, brano n. {self.index + 1} (ipotesi dalla durata)")
+
+    def _service_job(self, now, out) -> None:
+        j = self._job
+        if j is None:
+            return
+        d = self.decks[j.deck]
+        if d.playing:  # never touch a playing deck: somebody started it by hand
+            self._job, self.state = None, (State.PLAYING if j.purpose == "preload" else State.IDLE)
+            self.log(f"Deck {'AB'[j.deck - 1]} è in play: caricamento annullato")
+        elif abs(d.length - j.track.length) <= LENGTH_TOLERANCE_S and d.length_t > j.sent_t:
+            out.append(self._goto(j.deck, j.track, j.cue))
+            self._job = None
+            if j.purpose == "start":
+                out += ["xf.left" if j.deck == 1 else "xf.right", f"d{j.deck}.play"]
+                self.state = State.PLAYING
+            else:
+                self.state = State.READY
+            self.log(f"Caricato «{j.track.title}» sul Deck {'AB'[j.deck - 1]}")
+        elif now - j.sent_t > config.LOAD_TIMEOUT_S:
+            if j.attempt == 1:
+                self.log(f"Brano non confermato dalla telemetria: riprovo «{j.track.title}»")
+                out.append(Load(j.deck, j.track.search_text))
+                j.sent_t, j.attempt = now, 2
+            else:
+                self._job = None
+                self.state = State.PLAYING if j.purpose == "preload" else State.IDLE
+                self._raise(f"Caricamento fallito: «{j.track.title}» sul Deck {'AB'[j.deck - 1]}")
+
+    def _raise(self, msg: str) -> None:
+        self.alarm = msg
+        self.log("ALLARME: " + msg)
+
+    def _playing(self, now, out) -> None:
+        nxt = self._track(self.index + 1)
+        other = 3 - self.cur_deck
+        if (self.state is State.PLAYING and nxt and not self._job and not self.alarm
+                and self.decks[other].seen and not self.decks[other].playing
+                and now - self._pause_t > PRELOAD_HOLD_S):
+            tr = self._transition(self.index)
+            out.append(Load(other, nxt.search_text))
+            self._job = _Job(other, nxt, tr.incoming_cue, "preload", now)
+            self.state = State.PRELOADING
+            self.log(f"Precarico «{nxt.title}» sul Deck {'AB'[other - 1]}")
+        d = self.decks[self.cur_deck]
+        if not nxt or not d.playing:
+            return
+        ratio = self._ratio(self.cur_deck)
+        start = self._start_at(self.index)
+        est = d.est(now, ratio)
+        if est < start - 1:
+            self._missed = None
+        if (start - est) / ratio > config.LATENCY_LEAD_S or self._missed == self.index:
+            return
+        if self.state is not State.READY:
+            self._missed = self.index
+            self.log("Mix non avviato: il prossimo brano non è pronto, il brano corrente continua")
+            return
+        self._begin_transition(now, out)
+
+    def _begin_transition(self, now, out) -> None:
+        tr, o = self._transition(self.index), self.cur_deck
+        blocks = self._with_safe_sync(tr.blocks)
+        levels = {} if self.xf is None else {"xf": self.xf}
+        self._sched, t = [], now
+        for b in blocks:
+            self._sched += [(t + off, cmd) for off, cmd in expand(b, o, levels)]
+            t += b.seconds
+        self._sched.sort(key=lambda x: x[0])
+        self._end = t
+        self.state = State.TRANSITION
+        self.log(f"Transizione da Deck {'AB'[o - 1]} ({tr.profile}, {t - now:.1f}s)")
+        self._run_transition(now, out)
+
+    def _run_transition(self, now, out) -> None:
+        while self._sched and self._sched[0][0] <= now:
+            out.append(self._sched.pop(0)[1])
+        if self._sched or now < self._end:
+            return
+        o = self.cur_deck
+        out += [f"d{o}.pause", f"d{o}.reset"]
+        self._pause_t = now
+        self.index += 1
+        self.cur_deck = 3 - o
+        self.state = State.PLAYING
+        self.log(f"Transizione finita: ora in onda il brano n. {self.index + 1} sul Deck {'AB'[self.cur_deck - 1]}")
+
+    # ---- helpers ----
+    def _with_safe_sync(self, blocks: list[Block]) -> list[Block]:
+        a, b = self._track(self.index), self._track(self.index + 1)
+        ok = bool(a and b and a.bpm and b.bpm and max(a.bpm, b.bpm) / min(a.bpm, b.bpm) <= SYNC_MAX_RATIO)
+        if ok:
+            return blocks
+        if any(x.type == "sync" or x.params.get("sync") for x in blocks):
+            self.log("BPM non compatibili: niente sync")
+        return [Block(x.type, {**x.params, "sync": False}, x.timing, x.seconds) for x in blocks if x.type != "sync"]
+
+    def _track(self, i: int) -> Track | None:
+        if 0 <= i < len(self.session.setlist):
+            return self.library.get(self.session.setlist[i].path)
+        return None
+
+    def _transition(self, i: int) -> Transition:
+        tr = self.session.setlist[i].transition
+        return tr or Transition(CueRef("end_cue"), CueRef("start_cue"), self.session.default_profile,
+                                BUILTIN[self.session.default_profile].copy_blocks())
+
+    def _ratio(self, n: int) -> float:
+        """Playback speed vs the original tempo (for extrapolating the position)."""
+        track = self._track(self.index if n == self.cur_deck else self.index + 1)
+        bpm = self.decks[n].bpm
+        r = bpm / track.bpm if track and track.bpm and bpm else 1.0
+        return r if 0.5 < r < 2 else 1.0
+
+    @staticmethod
+    def _cue(track: Track, ref: CueRef) -> Cue | None:
+        for c in track.cues:
+            if c.num == ref.cue_num:
+                return c
+        return track.start_cue if ref.ref == "start_cue" else track.end_cue
+
+    def _goto(self, deck: int, track: Track, ref: CueRef) -> str:
+        cue = self._cue(track, ref)
+        return f"d{deck}.goto_cue{cue.num}" if cue else f"d{deck}.goto_start"
+
+    def _start_at(self, i: int) -> float:
+        """Seconds into track i where its outgoing transition starts."""
+        tr, track = self._transition(i), self._track(i)
+        cue = self._cue(track, tr.start)
+        if cue:
+            pos = cue.pos + tr.start.offset_s
+        elif tr.start.cue_num is not None and tr.start.start_at_s is not None:
+            pos = tr.start.start_at_s  # the cue was removed in VirtualDJ: keep the saved time
+        else:
+            pos = (track.real_end or track.length) - tr.duration_s + tr.start.offset_s
+        return max(pos, 0.0)
