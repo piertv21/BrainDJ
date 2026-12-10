@@ -18,6 +18,7 @@ SYNC_MAX_RATIO = 1.1  # beyond this BPM ratio VirtualDJ's sync may pick a tempo 
 PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0
+RESTART_HOLD_S = 1.0  # after "start": time for the paused decks to stop reporting motion
 
 
 class State(Enum):
@@ -91,6 +92,8 @@ class Engine:
         self._t0: float | None = None
         self._last_fast: float | None = None
         self._last_restart = float("-inf")
+        self._restart = False  # start() asked to begin the setlist: stop what plays, then load the entry
+        self._hold_until = float("-inf")  # after those pauses, ignore the last samples that still show motion
 
     # ---- control ----
     def set_auto(self, auto: bool) -> None:
@@ -102,8 +105,9 @@ class Engine:
         self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
 
     def start(self, index: int) -> None:
-        """Play button: go Automatic and start the setlist from `index` (if something already plays, resume it)."""
+        """Play button: go Automatic and start the setlist at `index`; whatever is playing is paused first."""
         self.auto = True
+        self._restart = True
         self._sched, self._job, self.alarm, self.state = [], None, None, State.IDLE
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
@@ -179,6 +183,18 @@ class Engine:
 
     def _idle(self, now, out) -> None:
         if not (self.decks[1].seen and self.decks[2].seen):
+            return
+        if self._restart:
+            self._restart = False
+            stop = [f"d{n}.pause" for n in (1, 2) if self.decks[n].playing]
+            if stop:
+                for n in (1, 2):
+                    self.decks[n].playing = False
+                out += stop
+                self._hold_until = now + RESTART_HOLD_S
+                self.log("Avvio della scaletta: metto in pausa i deck in play")
+                return
+        if now < self._hold_until:
             return
         if self._job:
             self._service_job(now, out)

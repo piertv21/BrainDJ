@@ -271,3 +271,15 @@ def test_start_plays_from_the_given_entry():
     sim.engine.start(1)
     sim.run(until=lambda: sim.engine.state is State.PLAYING)
     assert sim.engine.auto and sim.engine.index == 1 and sim.loaded[1] is b
+
+
+def test_start_pauses_what_plays_and_begins_with_the_first_song():
+    a, b, c = track("alpha one"), track("bravo two"), track("charlie three", length=50.0)  # lengths tell them apart
+    sim = Sim([a, b, c], [entry(a), entry(b), Entry(c.path)])
+    sim.loaded[2], sim.pos[2], sim.playing[2] = c, 10.0, True  # somebody is playing the third song on deck B
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.PLAYING)
+    assert sim.engine.index == 2
+    sim.engine.start(0)
+    sim.run(until=lambda: sim.engine.state is State.PLAYING and sim.loaded[1] is a and sim.playing[1])
+    assert sim.engine.index == 0 and not sim.playing[2] and "d2.pause" in names(sim)
