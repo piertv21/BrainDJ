@@ -90,4 +90,49 @@ def test_online_search_options(tmp_path):
     s.write_text("<settings><o><searchInOnlineCatalogs>yes</searchInOnlineCatalogs>"
                  "<searchInContentUnlimited>no</searchInContentUnlimited></o></settings>", encoding="utf-8")
     assert library.online_search_options(s) == ["searchInOnlineCatalogs"]
+    s.write_text("<settings><searchInContentUnlimited>yes</searchInContentUnlimited></settings>", encoding="utf-8")
+    assert library.online_search_options(s) == []
     assert library.online_search_options(tmp_path / "missing.xml") == []
+
+
+JPEG = b"\xff\xd8\xff\xe0fake-jpeg"
+
+
+def _atom(kind, body):
+    return (8 + len(body)).to_bytes(4, "big") + kind + body
+
+
+def _ogg_page(payload, seq):
+    segs = [255] * (len(payload) // 255) + [len(payload) % 255]
+    return b"OggS\x00\x00" + bytes(20) + bytes([len(segs)]) + bytes(segs) + payload
+
+
+def test_embedded_covers(tmp_path):
+    import base64
+    frame = b"\x00image/jpeg\x00\x03desc\x00" + JPEG
+    id3 = b"TIT2" + (3).to_bytes(4, "big") + b"\x00\x00\x00ab" + b"APIC" + len(frame).to_bytes(4, "big") + b"\x00\x00" + frame
+    size = bytes((len(id3) >> s) & 0x7F for s in (21, 14, 7, 0))
+    (tmp_path / "a.mp3").write_bytes(b"ID3\x03\x00\x00" + size + id3 + b"\xff\xfbaudio")
+    covr = _atom(b"covr", _atom(b"data", b"\x00\x00\x00\x0d" + bytes(4) + JPEG))
+    (tmp_path / "b.m4a").write_bytes(_atom(b"ftyp", b"M4A ") + _atom(b"mdat", bytes(500)) +
+                                     _atom(b"moov", _atom(b"udta", _atom(b"meta", bytes(4) + _atom(b"ilst", covr)))))
+    pic = (3).to_bytes(4, "big") + (10).to_bytes(4, "big") + b"image/jpeg" + bytes(4) + bytes(16) + \
+        len(JPEG).to_bytes(4, "big") + JPEG
+    field = b"METADATA_BLOCK_PICTURE=" + base64.b64encode(pic)
+    comment = b"\x03vorbis" + (3).to_bytes(4, "little") + b"vdj" + (1).to_bytes(4, "little") + \
+        len(field).to_bytes(4, "little") + field
+    (tmp_path / "c.ogg").write_bytes(_ogg_page(b"\x01vorbis" + bytes(23), 0) + _ogg_page(comment[:300], 1) +
+                                     _ogg_page(comment[300:], 2) + _ogg_page(b"\x05vorbis", 3))
+    (tmp_path / "d.mp3").write_bytes(b"\xff\xfbaudio only")
+    for name in ("a.mp3", "b.m4a", "c.ogg"):
+        assert library.embedded_cover(str(tmp_path / name)) == JPEG, name
+    assert library.embedded_cover(str(tmp_path / "d.mp3")) is None
+
+
+def test_cover_by_words_takes_the_most_specific(tmp_path, monkeypatch):
+    monkeypatch.setattr(library.config, "VDJ_COVERS", tmp_path)
+    for name in ("IT-Umberto Tozzi - Gloria.jpg", "IT- - Gloria.jpg", "IT-Baby K - Playa.jpg"):
+        (tmp_path / name).write_bytes(b"x")
+    t = Track("x.mp3", "Umberto Tozzi - Gloria (Official Audio)_128k", "", 100, None, None, (), None)
+    assert library.cover_path(t).name == "IT-Umberto Tozzi - Gloria.jpg"
+    assert library.cover_path(Track("x.mp3", "Baby", "Justin Bieber", 100, None, None, (), None)) is None

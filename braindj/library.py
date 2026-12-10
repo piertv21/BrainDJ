@@ -167,7 +167,7 @@ def match_playlist(tracks: dict[str, Track], text: str) -> tuple[list[str], list
     return found, missing
 
 
-ONLINE_SEARCH_OPTIONS = ("searchInOnlineCatalogs", "searchInContentUnlimited")
+ONLINE_SEARCH_OPTIONS = ("searchInOnlineCatalogs",)  # searchInContentUnlimited exists in settings.xml but not in the Options page
 
 
 def online_search_options(settings: Path) -> list[str]:
@@ -180,11 +180,11 @@ def online_search_options(settings: Path) -> list[str]:
             if any((e.text or "").strip().lower() == "yes" for e in root.iter(name))]
 
 
-_cover_index: tuple[Path, float, dict[str, Path]] | None = None  # (folder, its mtime, lowercase file name -> path)
+_cover_index: tuple[Path, float, dict[str, Path], list[tuple[frozenset, Path]]] | None = None
+# (folder, its mtime, lowercase file name -> path, (words of "<artist> <title>" in the name, path))
 
 
-def cover_path(track: Track) -> Path | None:
-    """VirtualDJ's cached cover for the track ("IT-<artist> - <title>.jpg"), if there is one."""
+def _covers() -> tuple[dict[str, Path], list[tuple[frozenset, Path]]] | None:
     global _cover_index
     folder = config.VDJ_COVERS
     try:
@@ -192,8 +192,131 @@ def cover_path(track: Track) -> Path | None:
     except OSError:
         return None
     if _cover_index is None or _cover_index[:2] != (folder, mtime):
-        _cover_index = (folder, mtime, {p.name.lower(): p for p in folder.iterdir()})
-    for prefix in ("it", "url"):
-        if p := _cover_index[2].get(f"{prefix}-{track.artist} - {track.title}.jpg".lower()):
+        files = [f for f in folder.iterdir() if f.suffix.lower() in (".jpg", ".png")]
+        words = [(frozenset(_words(f.stem.split("-", 1)[-1])), f) for f in files if "-" in f.stem]
+        _cover_index = (folder, mtime, {f.name.lower(): f for f in files}, [w for w in words if len(w[0]) >= 2])
+    return _cover_index[2:]
+
+
+def cover_path(track: Track, fuzzy: bool = True) -> Path | None:
+    """VirtualDJ's cached cover for the track ("IT-<artist> - <title>.jpg"). Fuzzy: VirtualDJ names the cover after a
+    cleaned-up title ("Gloria (Official Audio)_128k" -> "IT-Umberto Tozzi - Gloria.jpg"), so take the most specific
+    cover whose words all appear in the track's artist and title."""
+    idx = _covers()
+    if idx is None:
+        return None
+    names, words = idx
+    for prefix in ("it", "url", "bi", "go", "dc"):
+        if p := names.get(f"{prefix}-{track.artist} - {track.title}.jpg".lower()):
             return p
+    if not fuzzy:
+        return None
+    mine = set(_words(f"{track.artist} {track.title}"))
+    hits = [(len(w), p) for w, p in words if w <= mine]
+    return max(hits, key=lambda h: h[0])[1] if hits else None
+
+
+_JPEG, _PNG = b"\xff\xd8\xff", b"\x89PNG"
+
+
+def _image_in(data: bytes) -> bytes | None:
+    """The image inside a tag frame: skips encoding, MIME type and description by looking for the image's magic."""
+    starts = [i for i in (data.find(_JPEG), data.find(_PNG)) if i >= 0]
+    return data[min(starts):] if starts else None
+
+
+def _id3_cover(f) -> bytes | None:
+    head = f.read(10)
+    if head[:3] != b"ID3":
+        return None
+    ver, size = head[3], int.from_bytes(bytes(b & 0x7F for b in head[6:10]), "big")  # synchsafe
+    tag, i = f.read(size), 0
+    # shortcut: tags with the unsynchronisation flag or an extended header are skipped (rare); parse them if a cover is missing
+    if head[5] & 0xC0:
+        return None
+    idlen, hlen = (3, 6) if ver == 2 else (4, 10)
+    while i + hlen <= len(tag) and tag[i:i + 1].isalnum():
+        fid = tag[i:i + idlen]
+        raw = tag[i + idlen:i + idlen + (3 if ver == 2 else 4)]
+        n = int.from_bytes(bytes(b & 0x7F for b in raw) if ver == 4 else raw, "big")
+        if fid in (b"APIC", b"PIC"):
+            return _image_in(tag[i + hlen:i + hlen + n])
+        i += hlen + n
     return None
+
+
+def _mp4_cover(f) -> bytes | None:
+    """Walks the atoms to moov (often after the audio in downloaded files), then finds covr/data."""
+    end, pos = f.seek(0, 2), 0
+    while pos + 8 <= end:
+        f.seek(pos)
+        h = f.read(16)
+        n, kind = int.from_bytes(h[:4], "big"), h[4:8]
+        if n == 1:
+            n = int.from_bytes(h[8:16], "big")
+        elif n == 0:
+            n = end - pos
+        if n < 8:
+            return None
+        if kind == b"moov":
+            f.seek(pos)
+            moov = f.read(n)
+            i = moov.find(b"covr")
+            if i < 0 or moov[i + 8:i + 12] != b"data":
+                return None
+            dlen = int.from_bytes(moov[i + 4:i + 8], "big")
+            return moov[i + 20:i + 4 + dlen] or None
+        pos += n
+    return None
+
+
+def _ogg_cover(f) -> bytes | None:
+    """Joins the payload of the first Ogg pages (the comment header may span several) and decodes
+    METADATA_BLOCK_PICTURE (base64 FLAC picture block) or the older COVERART (base64 image)."""
+    import base64
+    buf, data = bytearray(), f.read(8 << 20)
+    i = 0
+    while data[i:i + 4] == b"OggS" and len(buf) < (8 << 20):
+        nseg = data[i + 26]
+        segs = data[i + 27:i + 27 + nseg]
+        start = i + 27 + nseg
+        buf += data[start:start + sum(segs)]
+        i = start + sum(segs)
+        if b"\x05vorbis" in buf:
+            break  # the Vorbis setup header follows the comment header: it is complete
+    low = bytes(buf).lower()
+    for key in (b"metadata_block_picture=", b"coverart="):
+        k = low.find(key)
+        if k < 4:
+            continue
+        n = int.from_bytes(buf[k - 4:k], "little")
+        try:
+            raw = base64.b64decode(bytes(buf[k + len(key):k + n]))
+        except ValueError:
+            return None
+        return _image_in(raw)
+    return None
+
+
+_no_cover: set[str] = set()  # files already read and found without a cover (the bytes are not kept: the UI caches thumbnails)
+
+
+def embedded_cover(path: str) -> bytes | None:
+    """The cover stored inside the audio file (ID3 APIC, MP4 covr, Ogg picture), if any."""
+    reader = {".mp3": _id3_cover, ".m4a": _mp4_cover, ".mp4": _mp4_cover,
+              ".ogg": _ogg_cover, ".opus": _ogg_cover}.get(Path(path).suffix.lower())
+    if not reader or path in _no_cover:
+        return None
+    try:
+        with open(path, "rb") as f:
+            data = reader(f)
+    except (OSError, ValueError, IndexError):
+        data = None
+    if not data:
+        _no_cover.add(path)
+    return data
+
+
+def cover(track: Track) -> Path | bytes | None:
+    """What VirtualDJ shows as the cover: its cache under the exact name, the file's own cover, the cache by words."""
+    return cover_path(track, fuzzy=False) or embedded_cover(track.path) or cover_path(track)

@@ -61,16 +61,20 @@ _covers: dict[tuple, QPixmap] = {}
 
 
 def cover(track, size: int, radius: int = 8) -> QPixmap:
-    """Square thumbnail of the track's VirtualDJ cover, or a neutral placeholder with a note."""
-    path = library.cover_path(track) if track else None
-    key = (str(path), size, radius, theme.current() if path is None else "")
+    """Square thumbnail of the track's cover (VirtualDJ's cache or the file's own), or a placeholder with a note."""
+    key = (track.path if track else None, size, radius, theme.current())
     if key in _covers:
         return _covers[key]
+    src = library.cover(track) if track else None
     pm, p = _canvas(size)
     clip = QPainterPath()
     clip.addRoundedRect(QRectF(0, 0, size, size), radius, radius)
     p.setClipPath(clip)
-    img = QPixmap(str(path)) if path else QPixmap()
+    img = QPixmap()
+    if isinstance(src, bytes):
+        img.loadFromData(src)
+    elif src:
+        img.load(str(src))
     if not img.isNull():
         side = min(img.width(), img.height())  # centered square crop
         p.drawPixmap(QRectF(0, 0, size, size), img, QRectF((img.width() - side) / 2, (img.height() - side) / 2, side, side))
