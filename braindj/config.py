@@ -6,6 +6,7 @@ LOCALAPPDATA = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Lo
 
 VDJ_DIR = LOCALAPPDATA / "VirtualDJ"
 VDJ_DATABASE = VDJ_DIR / "database.xml"
+VDJ_COVERS = VDJ_DIR / "Cache" / "Covers"  # read-only: VirtualDJ's cover cache, "IT-<artist> - <title>.jpg"
 VDJ_USER_MAPPER = VDJ_DIR / "Mappers" / "KEYBOARD - La mia mappatura.xml"
 VDJ_WINDOW = "ahk_exe virtualdj.exe"
 

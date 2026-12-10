@@ -2,6 +2,7 @@ from pathlib import Path
 
 import pytest
 
+from braindj import library
 from braindj.library import Track, camelot, load_library, search
 
 LIB = load_library(Path(__file__).parent / "fixtures" / "database_sample.xml")
@@ -62,3 +63,15 @@ def test_search_matches_all_words():
 def test_search_text_strips_punctuation_and_q():
     t = Track("x.mp3", "Qué Bonito (feat. Ana) - Remix", "Quevedo", 100.0, None, None, (), None)
     assert t.search_text == "uevedo bonito feat ana remix"
+
+
+def test_cover_is_found_by_artist_and_title(tmp_path, monkeypatch):
+    monkeypatch.setattr(library.config, "VDJ_COVERS", tmp_path)
+    (tmp_path / "IT-Katy Perry - Roar.jpg").write_bytes(b"x")
+    (tmp_path / "IT- - No Artist.jpg").write_bytes(b"x")
+    track = lambda artist, title: Track("p", title, artist, 100, None, None, (), None)
+    assert library.cover_path(track("katy perry", "Roar")) == tmp_path / "IT-Katy Perry - Roar.jpg"
+    assert library.cover_path(track("", "No Artist")) == tmp_path / "IT- - No Artist.jpg"
+    assert library.cover_path(track("Rihanna", "Rude Boy")) is None
+    monkeypatch.setattr(library.config, "VDJ_COVERS", tmp_path / "missing")
+    assert library.cover_path(track("katy perry", "Roar")) is None

@@ -3,6 +3,8 @@ import xml.etree.ElementTree as ET
 from dataclasses import dataclass
 from pathlib import Path
 
+from braindj import config
+
 SKIPPED_EXTENSIONS = (".vdjsample",)
 _PITCH_CLASS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
@@ -118,3 +120,22 @@ def search(tracks: dict[str, Track], query: str, limit: int = 50) -> list[Track]
     hits = [t for t in tracks.values()
             if all(w in f"{t.title} {t.artist} {Path(t.path).name}".lower() for w in words)]
     return sorted(hits, key=lambda t: (t.artist.lower(), t.title.lower()))[:limit]
+
+
+_cover_index: tuple[Path, float, dict[str, Path]] | None = None  # (folder, its mtime, lowercase file name -> path)
+
+
+def cover_path(track: Track) -> Path | None:
+    """VirtualDJ's cached cover for the track ("IT-<artist> - <title>.jpg"), if there is one."""
+    global _cover_index
+    folder = config.VDJ_COVERS
+    try:
+        mtime = folder.stat().st_mtime
+    except OSError:
+        return None
+    if _cover_index is None or _cover_index[:2] != (folder, mtime):
+        _cover_index = (folder, mtime, {p.name.lower(): p for p in folder.iterdir()})
+    for prefix in ("it", "url"):
+        if p := _cover_index[2].get(f"{prefix}-{track.artist} - {track.title}.jpg".lower()):
+            return p
+    return None
