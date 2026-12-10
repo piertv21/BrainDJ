@@ -283,3 +283,32 @@ def test_start_pauses_what_plays_and_begins_with_the_first_song():
     sim.engine.start(0)
     sim.run(until=lambda: sim.engine.state is State.PLAYING and sim.loaded[1] is a and sim.playing[1])
     assert sim.engine.index == 0 and not sim.playing[2] and "d2.pause" in names(sim)
+
+
+def test_parallel_blocks_run_at_the_same_time():
+    from braindj.blocks import Block
+    a, b = track("alpha one"), track("bravo two")
+    blocks = [Block("play_incoming", {"sync": False}), Block("crossfader", {"to": "incoming"}, "over", 2),
+              Block("filter", {"deck": "outgoing", "pct": 0}, "over", 2, with_prev=True)]
+    sim = Sim([a, b], [Entry(a.path, Transition(CueRef("end_cue"), CueRef("start_cue"), "custom", blocks)), Entry(b.path)])
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    t0 = sim.now
+    sim.run(until=lambda: e.state is State.PLAYING and e.index == 1)
+    xf = [t - t0 for t, c in sim.sent if c == "xf.up"]
+    filt = [t - t0 for t, c in sim.sent if c == "d1.filter_down"]
+    assert len(xf) == 20 and len(filt) == 10
+    assert filt[0] < 0.3 and filt[-1] == pytest.approx(2.0, abs=0.1) and xf[-1] == pytest.approx(2.0, abs=0.1)
+    assert sim.now - t0 == pytest.approx(2.0, abs=0.1)
+
+
+def test_dropped_sync_hands_its_group_to_the_next_block():
+    from braindj.blocks import Block
+    a, b = track("alpha one", bpm=90), track("bravo two", bpm=130)
+    blocks = [Block("crossfader", {"to": "center"}, seconds=1), Block("sync", {"deck": "incoming"}),
+              Block("play_incoming", {"sync": True}, with_prev=True), Block("pause_outgoing", with_prev=True)]
+    e = Sim([a, b], [Entry(a.path), Entry(b.path)]).engine
+    out = e._with_safe_sync(blocks)
+    assert [(x.type, x.with_prev, x.params.get("sync")) for x in out] == [
+        ("crossfader", False, False), ("play_incoming", False, False), ("pause_outgoing", True, False)]

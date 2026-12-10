@@ -90,3 +90,12 @@ def test_pitch_absolute_uses_coarse_and_fine_steps():
 def test_fx_fade_effects_have_shortcuts():
     for fx in ("hp8", "lp8", "loop_out"):
         assert all(c in SHORTCUTS for _, c in expand(Block("effect", {"deck": "outgoing", "effect": fx}), 2, {}))
+
+
+def test_parallel_blocks_share_a_start_and_the_longest_sets_the_pace():
+    from braindj.blocks import timeline
+    bs = [Block("crossfader", {"to": "incoming"}, "over", 4), Block("filter", {"deck": "outgoing", "pct": 0}, "over", 2,
+          with_prev=True), Block("pause_outgoing", seconds=1), Block("sync", {"deck": "incoming"}, with_prev=True)]
+    assert timeline(bs) == ([0, 0, 4, 4], 5)
+    assert duration(bs) == 5
+    assert timeline([Block("sync", {"deck": "incoming"}, seconds=2, with_prev=True)]) == ([0], 2)  # the first never waits

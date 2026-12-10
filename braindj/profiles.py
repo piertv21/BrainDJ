@@ -25,7 +25,7 @@ class Profile:
     blocks: tuple[Block, ...]
 
     def copy_blocks(self) -> list[Block]:
-        return [Block(b.type, dict(b.params), b.timing, b.seconds) for b in self.blocks]
+        return [b.copy() for b in self.blocks]
 
     @property
     def duration_s(self) -> float:

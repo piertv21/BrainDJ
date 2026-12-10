@@ -1,12 +1,13 @@
 """Transition blocks: types, Italian labels and expansion into VirtualDJ command names (no Qt).
 
 Blocks run in sequence. "after" = wait `seconds`, then act instantly. "over" = ramp for `seconds`
-(rampable types only). Decks are relative ("outgoing"/"incoming") and resolved with the outgoing deck number.
+(rampable types only). A block with `with_prev` starts together with the previous one (e.g. crossfader and filter
+ramps at once); the next sequential block waits for the longest of the group. Decks are relative ("outgoing"/"incoming") and resolved with the outgoing deck number.
 
 `levels` is the engine's view of the knobs (keys "xf", "d1.eq_low", "d2.filter", "d1.pitch", values in %).
 `expand` reads the ramp start from it and writes the new target back; missing keys use DEFAULT_LEVEL.
 """
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 STEP = {"xf": 5.0, "eq": 5.0, "filter": 5.0, "pitch": 0.2}
 PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
@@ -49,6 +50,10 @@ class Block:
     params: dict = field(default_factory=dict)
     timing: str = "after"  # "after" | "over"
     seconds: float = 0.0
+    with_prev: bool = False  # starts together with the previous block instead of after it
+
+    def copy(self) -> "Block":
+        return replace(self, params=dict(self.params))
 
     def __post_init__(self):
         if self.type not in BLOCKS:
@@ -61,8 +66,19 @@ class Block:
             raise ValueError("negative seconds")
 
 
+def timeline(blocks: list[Block]) -> tuple[list[float], float]:
+    """(start offset of each block, total duration)."""
+    starts, group, end = [], 0.0, 0.0
+    for i, b in enumerate(blocks):
+        if not (b.with_prev and i):
+            group = end
+        starts.append(group)
+        end = max(end, group + b.seconds)
+    return starts, end
+
+
 def duration(blocks: list[Block]) -> float:
-    return sum(b.seconds for b in blocks)
+    return timeline(blocks)[1]
 
 
 def _deck(spec: str, out_deck: int) -> int:

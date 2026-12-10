@@ -4,11 +4,11 @@ The caller feeds telemetry with `on_sample` and calls `tick(now)` every ~25 ms. 
 to VirtualDJ: command names (str, see vdj/shortcuts.py) and `Load` requests (for AhkBridge.load_track).
 In Manual mode nothing is returned, but telemetry keeps updating the state.
 """
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum
 
 from . import config
-from .blocks import Block, expand
+from .blocks import Block, expand, timeline
 from .library import Cue, Track
 from .model import CueRef, Session, Transition
 from .profiles import BUILTIN
@@ -296,12 +296,10 @@ class Engine:
         tr, o = self.transition(self.index), self.cur_deck
         blocks = self._with_safe_sync(tr.blocks)
         levels = {} if self.xf is None else {"xf": self.xf}
-        self._sched, t = [], now
-        for b in blocks:
-            self._sched += [(t + off, cmd) for off, cmd in expand(b, o, levels)]
-            t += b.seconds
+        starts, total = timeline(blocks)
+        self._sched = [(now + s + off, cmd) for b, s in zip(blocks, starts) for off, cmd in expand(b, o, levels)]
         self._sched.sort(key=lambda x: x[0])
-        self._end = t
+        self._end = t = now + total
         self.state = State.TRANSITION
         self.log(f"Transizione da Deck {'AB'[o - 1]} ({tr.profile}, {t - now:.1f}s)")
         self._run_transition(now, out)
@@ -326,7 +324,15 @@ class Engine:
             return blocks
         if any(x.type == "sync" or x.params.get("sync") for x in blocks):
             self.log("BPM non compatibili: niente sync")
-        return [Block(x.type, {**x.params, "sync": False}, x.timing, x.seconds) for x in blocks if x.type != "sync"]
+        out, head_dropped = [], False
+        for x in blocks:
+            if x.type == "sync":
+                head_dropped = head_dropped or not x.with_prev
+                continue
+            # the first block that went with a dropped sync now leads its group
+            out.append(replace(x, params={**x.params, "sync": False}, with_prev=x.with_prev and not head_dropped))
+            head_dropped = False
+        return out
 
     def _track(self, i: int) -> Track | None:
         if 0 <= i < len(self.session.setlist):

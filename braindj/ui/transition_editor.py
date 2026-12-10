@@ -66,11 +66,12 @@ def _chip(text: str, kind: str, checkable: bool = False, color: str | None = Non
 
 
 class BlockRow(QWidget):
-    """One block on a single line: handle, name, its parameters, when (dopo/in), seconds, remove."""
+    """One block on a single line: handle, name, its parameters, together-with-previous, when (dopo/in), seconds,
+    remove. A block that starts with the previous one is indented under it."""
     edited = Signal()
     removed = Signal(object)
 
-    def __init__(self, block: Block, out_deck: int):
+    def __init__(self, block: Block, out_deck: int, first: bool = False):
         super().__init__()
         self.block = block
         self.setProperty("blockrow", True)
@@ -82,13 +83,22 @@ class BlockRow(QWidget):
         name = QLabel(BLOCKS[block.type].label)
         name.setStyleSheet(f"color: {theme.CATEGORY[BLOCKS[block.type].category]}; font-weight: 700;")
         lay = QHBoxLayout(self)
-        lay.setContentsMargins(10, 3, 8, 3)
         lay.setSpacing(6)
+        self._lay = lay
         lay.addWidget(grip)
         lay.addWidget(name)
         for key, kind, opts in FIELDS.get(block.type, []):
             lay.addWidget(self._field(key, kind, opts, o, i))
         lay.addStretch()
+        self.together = QToolButton(checkable=True, text="∥ insieme")
+        self.together.setObjectName("together")
+        self.together.setChecked(block.with_prev and not first)
+        self.together.setVisible(not first)
+        self.together.setCursor(Qt.PointingHandCursor)
+        self.together.setToolTip("Parte insieme al blocco sopra invece che dopo (es. crossfader e filtro nello stesso momento)")
+        self.together.toggled.connect(self._together)
+        lay.addWidget(self.together)
+        self._indent()
         self.timing = QComboBox()
         self.timing.addItem("dopo", "after")
         self.timing.setItemData(0, "Aspetta, poi agisce di colpo", Qt.ToolTipRole)
@@ -132,6 +142,14 @@ class BlockRow(QWidget):
 
     def _set(self, key, value) -> None:
         self.block.params[key] = value
+        self.edited.emit()
+
+    def _indent(self) -> None:
+        self._lay.setContentsMargins(34 if self.together.isChecked() else 10, 3, 8, 3)
+
+    def _together(self, on: bool) -> None:
+        self.block.with_prev = on
+        self._indent()
         self.edited.emit()
 
     def _timing(self) -> None:
@@ -262,8 +280,8 @@ class TransitionEditor(QFrame):
     def _rebuild(self) -> None:
         tr = self.entry.transition
         self.list.clear()
-        for b in tr.blocks:
-            row = BlockRow(b, self._out_deck)
+        for k, b in enumerate(tr.blocks):
+            row = BlockRow(b, self._out_deck, first=k == 0)
             row.edited.connect(self._edited)
             row.removed.connect(self._remove)
             item = QListWidgetItem()
@@ -338,6 +356,6 @@ class TransitionEditor(QFrame):
         if ok and name.strip():
             tr = self.entry.transition
             pid = "user_" + "".join(c if c.isalnum() else "_" for c in name.strip().lower())
-            p = Profile(pid, name.strip(), tuple(Block(b.type, dict(b.params), b.timing, b.seconds) for b in tr.blocks))
+            p = Profile(pid, name.strip(), tuple(b.copy() for b in tr.blocks))
             tr.profile = pid
             self.profile_saved.emit(p)
