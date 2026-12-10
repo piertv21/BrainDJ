@@ -29,6 +29,7 @@ class Controller(QObject):
         super().__init__()
         self.session, self.user_profiles, self.bridge = session, user_profiles, bridge
         self.engine = Engine(session, {}, log=logging.getLogger("braindj.engine").info)
+        self._closed = False
         self.connected, self._last_msg, self._last_telemetry = False, float("-inf"), float("-inf")
         self._db_mtime: float | None = None
         self.server = None
@@ -36,7 +37,7 @@ class Controller(QObject):
         self.connection.connect(self._on_connection)
         if serve:
             try:
-                self.server = Os2lServer(self.message.emit, on_connect=lambda: self.connection.emit(True),
+                self.server = Os2lServer(lambda m: None if self._closed else self.message.emit(m), on_connect=lambda: self.connection.emit(True),
                                          on_disconnect=lambda: self.connection.emit(False))
             except OSError as e:
                 log.error("Porta OS2L %d occupata: %s", config.OS2L_PORT, e)
@@ -155,6 +156,7 @@ class Controller(QObject):
         storage.save_session(self.session)
 
     def close(self) -> None:
+        self._closed = True  # the server thread may still deliver a message while Qt tears down
         self._tick.stop()
         self.flush()
         if self.server:
