@@ -1,14 +1,13 @@
-"""Main window: top bar, two decks, two transition editors, setlist, search and log."""
+"""Main window: top bar, two decks, two transition editors, setlist and library search."""
 import time
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSplitter, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QApplication, QHBoxLayout, QLabel, QMainWindow, QPushButton, QSplitter, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from braindj.engine import State, transition_start
 from braindj.ui import theme
 from braindj.ui.deck_card import DeckCard
-from braindj.ui.log_panel import LogPanel
 from braindj.ui.mode_switch import ModeSwitch
 from braindj.ui.search import SearchPanel
 from braindj.ui.setlist import SetlistView
@@ -26,26 +25,27 @@ class MainWindow(QMainWindow):
         self.resize(1500, 1000)
         self.decks = {1: DeckCard("A"), 2: DeckCard("B")}
         self.editors = {1: TransitionEditor(), 2: TransitionEditor()}
-        self.setlist, self.search, self.log = SetlistView(), SearchPanel(), LogPanel()
-        self.log.install()
+        self.setlist, self.search = SetlistView(), SearchPanel()
         self._editor_keys: dict[int, tuple] = {}
         self._setlist_key = None
 
-        title = QLabel("BrainDJ")
-        title.setStyleSheet("font-size: 16pt; font-weight: 800;")
+        self.logo = QLabel()
+        self.logo.setObjectName("logo")
         self.vdj, self.state = QLabel(), QLabel()
         self.state.setProperty("muted", True)
         self.auto = ModeSwitch()
-        self.theme_btn = QPushButton()
+        self.theme_btn = QToolButton()
+        self.theme_btn.setObjectName("ghost")
         top = QHBoxLayout()
-        for w in (title, self.vdj):
+        top.setSpacing(12)
+        for w in (self.logo, self.vdj):
             top.addWidget(w)
         top.addStretch()
         for w in (self.state, self.auto, self.theme_btn):
             top.addWidget(w)
         self.alarm = QLabel()
         self.alarm.setObjectName("alarm")
-        dismiss = QPushButton("Ignora")
+        dismiss = QPushButton("Ignora")  # the alarm bar is the only place engine problems show up
         self.alarm_bar = QWidget()
         bar = QHBoxLayout(self.alarm_bar)
         bar.setContentsMargins(0, 0, 0, 0)
@@ -63,16 +63,18 @@ class MainWindow(QMainWindow):
         tl.addLayout(decks)
         tl.addLayout(editors, 1)
         bottom = QSplitter(Qt.Horizontal)
-        for w in (self.setlist, self.search, self.log):
+        for w in (self.setlist, self.search):
             bottom.addWidget(w)
-        bottom.setSizes([600, 450, 450])
+        bottom.setSizes([850, 600])
         split = QSplitter(Qt.Vertical)
         split.addWidget(top_part)
         split.addWidget(bottom)
-        split.setSizes([650, 300])
+        split.setSizes([640, 340])
         root = QWidget()
         root.setObjectName("root")
         lay = QVBoxLayout(root)
+        lay.setContentsMargins(18, 14, 18, 18)
+        lay.setSpacing(12)
         lay.addLayout(top)
         lay.addWidget(self.alarm_bar)
         lay.addWidget(split, 1)
@@ -85,6 +87,9 @@ class MainWindow(QMainWindow):
         self.setlist.reordered.connect(ctl.set_setlist)
         self.setlist.play_requested.connect(ctl.play_setlist)
         self.setlist.remove_requested.connect(ctl.remove_rows)
+        for n, card in self.decks.items():
+            card.play_clicked.connect(lambda n=n: ctl.deck_command(n, "play"))
+            card.pause_clicked.connect(lambda n=n: ctl.deck_command(n, "pause"))
         for ed in self.editors.values():
             ed.changed.connect(ctl.transition_edited)
             ed.profile_saved.connect(ctl.save_profile)
@@ -108,7 +113,10 @@ class MainWindow(QMainWindow):
 
     def _apply_theme(self, name: str) -> None:
         QApplication.instance().setStyleSheet(theme.stylesheet(name))
-        self.theme_btn.setText("Modalità chiara" if name == "dark" else "Modalità scura")
+        self.theme_btn.setText("☀" if name == "dark" else "☾")
+        self.theme_btn.setToolTip("Passa al tema chiaro" if name == "dark" else "Passa al tema scuro")
+        self.logo.setText(f'Brain<span style="color:{theme.tok("accent")}">DJ</span>')
+        self._setlist_key = None  # the row icons are drawn in the theme colors
         for w in self.findChildren(QWidget):
             w.update()
 

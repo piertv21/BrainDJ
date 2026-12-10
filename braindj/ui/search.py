@@ -1,23 +1,37 @@
 """Library search: a click adds the track to the setlist."""
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout, QWidget
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QIcon
+from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
 from braindj import library
+from braindj.ui import icons
 
 
-class SearchPanel(QWidget):
+class SearchPanel(QFrame):
     add = Signal(str)  # track path
 
     def __init__(self):
         super().__init__()
+        self.setObjectName("card")
         self._lib: dict[str, library.Track] = {}
         self._used: set[str] = set()
-        self.box = QLineEdit(placeholderText="Cerca titolo, artista o file…")
+        title = QLabel("Libreria")
+        title.setObjectName("section")
+        hint = QLabel("Clicca un brano per aggiungerlo alla scaletta")
+        hint.setProperty("muted", True)
+        self.box = QLineEdit(placeholderText="Cerca titolo, artista o file…", clearButtonEnabled=True)
         self.list = QListWidget()
+        self.list.setObjectName("library")
+        self.list.setIconSize(QSize(40, 40))
+        self.list.setSpacing(1)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setTextElideMode(Qt.ElideRight)
         self.count = QLabel()
         self.count.setProperty("muted", True)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.addWidget(title)
+        lay.addWidget(hint)
         lay.addWidget(self.box)
         lay.addWidget(self.list, 1)
         lay.addWidget(self.count)
@@ -37,8 +51,8 @@ class SearchPanel(QWidget):
         hits = library.search(self._lib, self.box.text())
         for t in hits:
             bpm = f"{t.bpm:.0f}" if t.bpm else "–"
-            text = f"{'✓ ' if t.path in self._used else ''}{t.title} · {t.artist or '–'} · {bpm} BPM · {len(t.cues)} cue"
-            item = QListWidgetItem(text)
+            text = f"{'✓ ' if t.path in self._used else ''}{t.title}\n{t.artist or '–'} · {bpm} BPM · {len(t.cues)} cue"
+            item = QListWidgetItem(QIcon(icons.cover(t, 40, 8)), text)
             item.setData(Qt.UserRole, t.path)
             self.list.addItem(item)
         self.count.setText(f"{len(hits)} brani (max 50) su {len(self._lib)}")

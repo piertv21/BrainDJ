@@ -126,6 +126,10 @@ class Controller(QObject):
         self.session.auto_mode = auto
         self.save_soon()
 
+    def deck_command(self, deck: int, action: str) -> None:
+        """Play/Pause buttons of a deck card. A click is the user acting, so it is sent in Manual mode too."""
+        self._send(f"d{deck}.{action}")
+
     def play_setlist(self, row: int) -> None:
         """Play button of the setlist card: Automatic mode, starting from `row` (-1: where the engine is)."""
         self.engine.start(self.engine.index if row < 0 else row)
@@ -171,12 +175,22 @@ class Controller(QObject):
             self.bridge.close()
 
 
+def setup_logging() -> None:
+    """The `braindj` loggers write to braindj.log (there is no log view in the window)."""
+    root = logging.getLogger("braindj")
+    root.setLevel(logging.INFO)
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    fh = logging.FileHandler(config.LOG_PATH, encoding="utf-8")
+    fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
+    root.addHandler(fh)
+
+
 def main() -> None:
     from braindj.ui.main_window import MainWindow
     from braindj.vdj.bridge import AhkBridge
 
     app = QApplication(sys.argv)
-    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    setup_logging()
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise
     ctl = Controller(session, storage.load_profiles(), AhkBridge())

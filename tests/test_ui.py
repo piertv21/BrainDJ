@@ -6,6 +6,7 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
+from PySide6.QtCore import QEvent
 from PySide6.QtWidgets import QApplication
 
 from braindj import config, storage
@@ -32,6 +33,8 @@ def window(tmp_path, monkeypatch):
     yield win
     ctl._tick.stop()
     win.timer.stop()
+    win.deleteLater()  # the app-wide style sheet is re-applied to every live window: do not let them pile up
+    app.sendPostedEvents(None, QEvent.DeferredDelete)
 
 
 def test_window_builds_and_lists_the_setlist(window):
@@ -89,3 +92,20 @@ def test_play_button_starts_the_setlist_from_the_selected_row(window):
     assert e.auto and e.index == 2 and window.ctl.session.auto_mode
     window.refresh()
     assert window.auto.isChecked()
+
+
+def test_deck_buttons_send_play_and_pause(window):
+    sent = []
+    window.ctl._send = sent.append
+    window.decks[1].play_btn.click()
+    window.decks[2].pause_btn.click()
+    assert sent == ["d1.play", "d2.pause"]
+
+
+def test_trash_button_removes_that_song(window):
+    from PySide6.QtWidgets import QToolButton
+    window.refresh()
+    before = list(window.ctl.session.setlist)
+    window.setlist.table.indexWidget(window.setlist.model.index(1, 7)).click()
+    assert window.ctl.session.setlist == [before[0], before[2]]
+    assert not hasattr(window, "log")

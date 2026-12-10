@@ -1,10 +1,12 @@
-"""One deck: disc, title, BPM, times, progress bar with cue markers and the transition countdown."""
-from PySide6.QtCore import QRectF, Qt
+"""One deck: cover, title, BPM, times, progress bar with cue markers, play/pause and the transition countdown."""
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QColor, QPainter, QPen
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
-from braindj.ui import theme
+from braindj.ui import icons, theme
 from braindj.ui.setlist import fmt_time
+
+COVER = 84
 
 
 class ProgressBar(QWidget):
@@ -24,10 +26,10 @@ class ProgressBar(QWidget):
         x = lambda s: 1 + (min(max(s / self.length, 0), 1) * w if self.length else 0)
         p.setPen(Qt.NoPen)
         p.setBrush(QColor(theme.tok("border")))
-        p.drawRoundedRect(QRectF(1, y - 4, w, 8), 4, 4)
+        p.drawRoundedRect(QRectF(1, y - 5, w, 10), 5, 5)
         if self.length:
             p.setBrush(QColor(theme.tok("accent")))
-            p.drawRoundedRect(QRectF(1, y - 4, x(self.pos) - 1, 8), 4, 4)
+            p.drawRoundedRect(QRectF(1, y - 5, x(self.pos) - 1, 10), 5, 5)
             for num, pos in self.cues:
                 p.setPen(QPen(QColor(theme.tok("muted")), 1))
                 p.drawLine(int(x(pos)), int(y - 9), int(x(pos)), int(y + 9))
@@ -53,53 +55,93 @@ def _label(text="", muted=False, mono=False, size=None, bold=False) -> QLabel:
 
 
 class DeckCard(QFrame):
+    play_clicked = Signal()
+    pause_clicked = Signal()
+
     def __init__(self, letter: str):
         super().__init__()
         self.setObjectName("card")
-        disc = QLabel(letter, alignment=Qt.AlignCenter)
-        disc.setObjectName("disc")
-        disc.setFixedSize(56, 56)
-        self.title, self.artist = _label(size=13, bold=True), _label(muted=True)
-        self.bpm = _label("–", mono=True, size=24, bold=True)
-        self.elapsed, self.remaining = _label("0:00", mono=True, size=14), _label("-0:00", mono=True, size=14)
+        self.cover = QLabel()
+        self.cover.setFixedSize(COVER, COVER)
+        self.tag = QLabel(f"DECK {letter}")
+        self.tag.setObjectName("tag")
+        self.title, self.artist = _label(size=14, bold=True), _label(muted=True)
+        self.bpm = _label("–", mono=True, size=26, bold=True)
+        self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
         self.bar = ProgressBar()
-        self.countdown = _label(size=12, bold=True)
+        self.countdown = _label(size=10, bold=True)
+        self.countdown.setMinimumHeight(22)  # always takes its row, so an idle deck lines up with a playing one
         self.countdown.setStyleSheet(f"color: {theme.TOKENS['dark']['warn']};")
         self.key, self.pitch, self.live = QLabel(), QLabel(), QLabel()
         for b in (self.key, self.pitch, self.live):
             b.setProperty("badge", "off")
+        self.play_btn, self.pause_btn = self._round("play", "Play"), self._round("pause", "Pausa")
+        self.play_btn.clicked.connect(self.play_clicked)
+        self.pause_btn.clicked.connect(self.pause_clicked)
+        tags = QHBoxLayout()
+        for w in (self.tag, self.live, self.key, self.pitch):
+            tags.addWidget(w)
+        tags.addStretch()
         names = QVBoxLayout()
+        names.setSpacing(2)
+        names.addLayout(tags)
         names.addWidget(self.title)
         names.addWidget(self.artist)
+        bpm = QVBoxLayout()
+        bpm.setSpacing(0)
+        bpm.addStretch()
+        bpm.addWidget(self.bpm, alignment=Qt.AlignRight)
+        bpm.addWidget(_label("BPM", muted=True), alignment=Qt.AlignRight)
+        bpm.addStretch()
         head = QHBoxLayout()
-        head.addWidget(disc)
+        head.setSpacing(14)
+        head.addWidget(self.cover)
         head.addLayout(names, 1)
-        head.addWidget(self.bpm)
-        head.addWidget(_label("BPM", muted=True))
+        head.addLayout(bpm)
         times = QHBoxLayout()
         times.addWidget(self.elapsed)
         times.addStretch()
-        times.addWidget(self.countdown)
+        times.addWidget(self.pause_btn)
+        times.addWidget(self.play_btn)
         times.addStretch()
         times.addWidget(self.remaining)
-        badges = QHBoxLayout()
-        for b in (self.live, self.key, self.pitch):
-            badges.addWidget(b)
-        badges.addStretch()
         lay = QVBoxLayout(self)
-        for part in (head, self.bar, times, badges):
-            lay.addWidget(part) if isinstance(part, QWidget) else lay.addLayout(part)
+        lay.setContentsMargins(16, 14, 16, 12)
+        lay.addLayout(head)
+        lay.addWidget(self.bar)
+        lay.addLayout(times)
+        lay.addWidget(self.countdown, alignment=Qt.AlignCenter)
+
+    @staticmethod
+    def _round(name: str, tip: str) -> QToolButton:
+        b = QToolButton()
+        b.setObjectName("round")
+        b.setFixedSize(40, 40)
+        b.setIconSize(QSize(20, 20))
+        b.setToolTip(tip)
+        b.setCursor(Qt.PointingHandCursor)
+        b.setProperty("icon_name", name)
+        return b
+
+    def _set_active(self, btn: QToolButton, on: bool) -> None:
+        btn.setProperty("active", on)
+        btn.setIcon(icons.icon(btn.property("icon_name"), "#ffffff" if on else theme.tok("text")))
+        btn.style().unpolish(btn)
+        btn.style().polish(btn)
 
     def show_view(self, track, pos, length, bpm, playing, countdown, mark, on_air: bool) -> None:
         """track may be None (a song that is not in the setlist); pos/length/bpm come from telemetry."""
         self.title.setText(track.title if track else ("Brano sconosciuto" if length else "Deck vuoto"))
         self.artist.setText(track.artist if track else "")
+        self.cover.setPixmap(icons.cover(track, COVER, 12))
         self.bpm.setText(f"{bpm:.1f}" if length and bpm else "–")
         pos = pos or 0.0
         self.elapsed.setText(fmt_time(pos))
         self.remaining.setText("-" + fmt_time(max(length - pos, 0)))
         self.bar.set_state(length, pos, [(c.num, c.pos) for c in track.cues] if track else [], mark)
-        self.countdown.setText("" if countdown is None else f"Inizio transizione tra: {fmt_time(countdown)}")
+        self.countdown.setText("" if countdown is None else f"Inizio transizione tra {fmt_time(countdown)}")
+        self._set_active(self.play_btn, bool(playing))
+        self._set_active(self.pause_btn, not playing and bool(length))
         theme.set_badge(self.live, "IN ONDA" if on_air else ("PLAY" if playing else "STOP"),
                         "ok" if on_air else ("warn" if playing else "off"))
         theme.set_badge(self.key, track.camelot or "key –" if track else "key –", "off")

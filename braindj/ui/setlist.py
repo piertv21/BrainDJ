@@ -1,21 +1,36 @@
-"""Setlist table: drag to reorder, current row highlighted."""
-from PySide6.QtCore import Qt, QTimer, Signal
+"""Setlist table: drag the grip to reorder, trash to remove, current row highlighted."""
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QTableView, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, QPushButton, QStyledItemDelegate,
+                               QTableView, QToolButton, QVBoxLayout)
 
 from braindj import library
 from braindj.model import Entry
+from braindj.ui import icons, theme
 
 ID_ROLE = Qt.UserRole + 1
-HEADERS = ["#", "Titolo", "Artista", "Durata", "BPM", "Mix"]
+CURRENT_ROLE = Qt.UserRole + 2  # True on the cells of the row the engine is on
+HEADERS = ["", "#", "Titolo", "Artista", "Durata", "BPM", "Mix", ""]
+GRIP, NUM, TITLE, ARTIST, LENGTH, BPM, MIX, TRASH = range(8)
+ROW_H, COVER = 56, 40
 
 
 def fmt_time(s: float) -> str:
     return f"{int(s) // 60}:{int(s) % 60:02d}"
 
 
-class SetlistView(QWidget):
+class _RowDelegate(QStyledItemDelegate):
+    """Highlights the current row: a style sheet with `::item` rules ignores the items' own background."""
+
+    def paint(self, painter, option, index):
+        if index.data(CURRENT_ROLE):
+            c = QColor(theme.tok("accent"))
+            c.setAlpha(60)
+            painter.fillRect(option.rect, c)
+        super().paint(painter, option, index)
+
+
+class SetlistView(QFrame):
     reordered = Signal(list)  # new list[Entry]
     remove_requested = Signal(list)  # rows
     selected = Signal(int)
@@ -23,6 +38,7 @@ class SetlistView(QWidget):
 
     def __init__(self):
         super().__init__()
+        self.setObjectName("card")
         self._entries: list[Entry] = []
         self._rebuilding = False
         self.model = QStandardItemModel(0, len(HEADERS))
@@ -36,34 +52,33 @@ class SetlistView(QWidget):
         self.table.setDefaultDropAction(Qt.MoveAction)
         self.table.setDragDropOverwriteMode(False)
         self.table.setDropIndicatorShown(True)
-        self.table.setAlternatingRowColors(True)
+        self.table.setShowGrid(False)
+        self.table.setItemDelegate(_RowDelegate(self.table))
+        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.table.setIconSize(QSize(COVER, COVER))
         self.table.verticalHeader().hide()
-        self.table.horizontalHeader().setStretchLastSection(True)
-        self.table.setColumnWidth(0, 36)
-        self.table.setColumnWidth(1, 240)
-        self.table.setColumnWidth(2, 160)
-        self.table.setColumnWidth(3, 60)
-        self.table.setColumnWidth(4, 50)
-        remove = QPushButton("🗑 Rimuovi")
-        remove.clicked.connect(self._remove)
-        bar = QHBoxLayout()
-        bar.addStretch()
-        bar.addWidget(remove)
+        self.table.verticalHeader().setDefaultSectionSize(ROW_H)
+        self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
+        for col, w in ((GRIP, 44), (NUM, 32), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
+            self.table.setColumnWidth(col, w)
         play = QPushButton("▶  Avvia scaletta")
         play.setObjectName("play")
+        play.setCursor(Qt.PointingHandCursor)
         play.setToolTip("Passa in automatico e fa partire la scaletta dal brano selezionato")
         play.clicked.connect(lambda: self.play_requested.emit(-1 if self.selected_row() is None else self.selected_row()))
         title = QLabel("Scaletta")
-        title.setStyleSheet("font-weight: 700; font-size: 12pt;")
+        title.setObjectName("section")
+        self.hint = QLabel("Trascina ≡ per cambiare l'ordine")
+        self.hint.setProperty("muted", True)
         head = QHBoxLayout()
         head.addWidget(title)
+        head.addWidget(self.hint)
         head.addStretch()
         head.addWidget(play)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(0, 0, 0, 0)
+        lay.setContentsMargins(14, 12, 14, 12)
         lay.addLayout(head)
         lay.addWidget(self.table, 1)
-        lay.addLayout(bar)
         # An internal move is "insert the dropped row, then remove the source row": sync after the removal.
         self.model.rowsRemoved.connect(lambda *_: QTimer.singleShot(0, self._sync_order))
         self.table.selectionModel().currentRowChanged.connect(lambda cur, _: self.selected.emit(cur.row()))
@@ -76,34 +91,51 @@ class SetlistView(QWidget):
         keep = self.selected_row()
         self._entries, self._rebuilding = list(entries), True
         self.model.setRowCount(0)
+        grip = icons.icon("grip", theme.tok("muted"), 22, COVER)
         for i, e in enumerate(entries):
             t = lib.get(e.path)
             mix = labels.get(e.transition.profile, "Personalizzata") if e.transition and i < len(entries) - 1 else ""
-            cols = [str(i + 1), t.title if t else f"(non trovato) {e.path}", t.artist if t else "",
-                    fmt_time(t.length) if t else "", f"{t.bpm:.0f}" if t and t.bpm else "", mix]
+            cols = ["", str(i + 1), t.title if t else f"(non trovato) {e.path}", t.artist if t else "",
+                    fmt_time(t.length) if t else "", f"{t.bpm:.0f}" if t and t.bpm else "", mix, ""]
             items = [QStandardItem(c) for c in cols]
-            items[0].setData(id(e), ID_ROLE)
-            for it in items:
+            items[GRIP].setIcon(grip)
+            items[TITLE].setIcon(icons.cover(t, COVER, 8))
+            items[GRIP].setData(id(e), ID_ROLE)
+            for col, it in enumerate(items):
                 it.setDropEnabled(False)
-                if i == current:
-                    it.setBackground(QBrush(QColor("#554f8cff")))
+                if col in (NUM, LENGTH, BPM):
+                    it.setForeground(QBrush(QColor(theme.tok("muted"))))
+                it.setData(i == current, CURRENT_ROLE)
                 if not t:
-                    it.setForeground(QBrush(QColor("#ef4444")))
+                    it.setForeground(QBrush(QColor(theme.tok("bad"))))
             self.model.appendRow(items)
+            self.table.setIndexWidget(self.model.index(i, TRASH), self._trash_button(id(e)))
         self._rebuilding = False
         if keep is not None and keep < len(entries):
             self.table.selectRow(keep)
+
+    def _trash_button(self, entry_id: int) -> QToolButton:
+        b = QToolButton()
+        b.setObjectName("icon")
+        b.setProperty("trash", True)
+        b.setIcon(icons.icon("trash", theme.tok("muted"), 20))
+        b.setIconSize(QSize(20, 20))
+        b.setToolTip("Rimuovi dalla scaletta")
+        b.setCursor(Qt.PointingHandCursor)
+        b.clicked.connect(lambda: self._remove(entry_id))
+        return b
 
     def _sync_order(self) -> None:
         if self._rebuilding:
             return
         by_id = {id(e): e for e in self._entries}
-        ids = [self.model.item(r, 0).data(ID_ROLE) for r in range(self.model.rowCount())]
+        ids = [self.model.item(r, GRIP).data(ID_ROLE) for r in range(self.model.rowCount())]
         if len(ids) == len(self._entries) and all(i in by_id for i in ids):
             new = [by_id[i] for i in ids]
             if any(a is not b for a, b in zip(new, self._entries)):
                 self.reordered.emit(new)
 
-    def _remove(self) -> None:
-        if (r := self.selected_row()) is not None:
-            self.remove_requested.emit([r])
+    def _remove(self, entry_id: int) -> None:
+        row = next((i for i, e in enumerate(self._entries) if id(e) == entry_id), None)
+        if row is not None:
+            self.remove_requested.emit([row])
