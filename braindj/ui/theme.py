@@ -76,7 +76,7 @@ QToolButton#round[active="true"] {{ background: {t['accent']}; }}
 QToolButton#icon {{ background: transparent; border: none; border-radius: 8px; padding: 4px; }}
 QToolButton#icon:hover {{ background: {t['hover']}; }}
 QToolButton#icon[trash="true"]:hover {{ background: {t['bad']}; }}
-QPushButton[seg="true"] {{ font-weight: 800; font-size: 9pt; letter-spacing: 1px; min-width: 110px; padding: 8px 16px;
+QPushButton[seg="true"] {{ font-weight: 800; font-size: 9pt; letter-spacing: 1px; min-width: 60px; padding: 8px 16px;
     background: {t['panel']}; color: {t['muted']}; border: 1px solid {t['border']}; }}
 QPushButton#segManual {{ border-top-right-radius: 0; border-bottom-right-radius: 0; border-top-left-radius: 18px;
     border-bottom-left-radius: 18px; }}

@@ -1,6 +1,6 @@
-"""Two-segment Manual | Automatic switch: the active side is filled with its color."""
+"""Automix OFF | ON switch (OFF = Manual, ON = Automatic): the active side is filled with its color."""
 from PySide6.QtCore import Signal
-from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QWidget
+from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QLabel, QPushButton, QWidget
 
 
 class ModeSwitch(QWidget):
@@ -8,8 +8,8 @@ class ModeSwitch(QWidget):
 
     def __init__(self):
         super().__init__()
-        self.manual = QPushButton("MANUALE", checkable=True, checked=True)
-        self.auto = QPushButton("AUTOMATICA", checkable=True)
+        self.manual = QPushButton("OFF", checkable=True, checked=True)
+        self.auto = QPushButton("ON", checkable=True)
         self.manual.setObjectName("segManual")
         self.auto.setObjectName("segAuto")
         self.manual.setToolTip("BrainDJ osserva soltanto: non invia nessun comando a VirtualDJ")
@@ -19,6 +19,9 @@ class ModeSwitch(QWidget):
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(0)
+        title = QLabel("Automix")
+        title.setStyleSheet("font-weight: 700; margin-right: 8px;")
+        lay.addWidget(title)
         for b in (self.manual, self.auto):
             b.setProperty("seg", True)
             b.setCursor(b.cursor())
