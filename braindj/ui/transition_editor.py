@@ -1,15 +1,15 @@
-"""Editor of the transition that leaves one track: start cue, incoming cue, profile and draggable blocks."""
+"""Editor of the transition that leaves one track: profile chips, start/incoming cue, draggable block rows, add chips."""
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QInputDialog,
-                               QLabel, QListWidget, QListWidgetItem, QMenu, QPushButton, QSpinBox, QToolButton,
-                               QVBoxLayout, QWidget)
+                               QLabel, QListWidget, QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget)
 
 from braindj.blocks import BAND_LABEL, BLOCKS, Block, describe, duration
 from braindj.engine import transition_start
 from braindj.library import Track
 from braindj.model import CueRef, Entry, Transition
 from braindj.profiles import CUSTOM, Profile
-from braindj.ui import theme
+from braindj.ui import icons, theme
+from braindj.ui.flow import FlowLayout
 from braindj.ui.setlist import fmt_time
 
 DEFAULTS = {
@@ -19,11 +19,10 @@ DEFAULTS = {
     "loop": {"deck": "outgoing", "size": 4}, "key": {"deck": "incoming", "action": "up"},
     "pitch": {"deck": "incoming", "pct": 0.0},
 }
-CATEGORY_TITLE = {"mix": "Mix", "eq": "EQ e filtro", "fx": "Stem, effetti, loop, key, pitch"}
 
 
 def _deck(o, i):
-    return [("outgoing", f"Deck {o} (uscente)"), ("incoming", f"Deck {i} (entrante)")]
+    return [("outgoing", f"{o} · uscente"), ("incoming", f"{i} · entrante")]
 
 
 # type -> [(param, kind, options)]; options is a function (out letter, in letter) -> [(value, label)] or a spin range
@@ -47,7 +46,25 @@ FIELDS = {
 }
 
 
+def _compact(combo: QComboBox, chars: int = 9) -> QComboBox:
+    """Closed combos stay narrow (the text is elided); the popup is as wide as its longest item."""
+    combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+    combo.setMinimumContentsLength(chars)
+    combo.view().setMinimumWidth(combo.view().sizeHintForColumn(0) + 30)
+    return combo
+
+
+def _chip(text: str, kind: str, checkable: bool = False, color: str | None = None) -> QPushButton:
+    b = QPushButton(text, checkable=checkable)
+    b.setProperty("chip", kind)
+    b.setCursor(Qt.PointingHandCursor)
+    if color:
+        b.setStyleSheet(f"QPushButton {{ color: {color}; }}")
+    return b
+
+
 class BlockRow(QWidget):
+    """One block on a single line: handle, name, its parameters, when (dopo/in), seconds, remove."""
     edited = Signal()
     removed = Signal(object)
 
@@ -55,39 +72,41 @@ class BlockRow(QWidget):
         super().__init__()
         self.block = block
         self.setProperty("blockrow", True)
+        self.setProperty("cat", BLOCKS[block.type].category)
+        self.setToolTip(describe(block, out_deck))
         o, i = "AB"[out_deck - 1], "AB"[2 - out_deck]
-        color = theme.CATEGORY[BLOCKS[block.type].category]
-        name = QLabel(f"≡  {BLOCKS[block.type].label}")
-        name.setStyleSheet(f"color: {color}; font-weight: 700;")
-        name.setToolTip(describe(block, out_deck))
-        top = QHBoxLayout()
-        top.addWidget(name)
+        grip = QLabel()
+        grip.setPixmap(icons.icon("grip", theme.tok("muted"), 16).pixmap(16, 16))
+        name = QLabel(BLOCKS[block.type].label)
+        name.setStyleSheet(f"color: {theme.CATEGORY[BLOCKS[block.type].category]}; font-weight: 700;")
+        lay = QHBoxLayout(self)
+        lay.setContentsMargins(10, 3, 8, 3)
+        lay.setSpacing(6)
+        lay.addWidget(grip)
+        lay.addWidget(name)
         for key, kind, opts in FIELDS.get(block.type, []):
-            top.addWidget(self._field(key, kind, opts, o, i))
-        top.addStretch()
-        rm = QToolButton(text="✕")
-        rm.clicked.connect(lambda: self.removed.emit(self.block))
+            lay.addWidget(self._field(key, kind, opts, o, i))
+        lay.addStretch()
         self.timing = QComboBox()
         self.timing.addItem("dopo", "after")
+        self.timing.setItemData(0, "Aspetta, poi agisce di colpo", Qt.ToolTipRole)
         if BLOCKS[block.type].rampable:
             self.timing.addItem("in", "over")
+            self.timing.setItemData(1, "Si sposta gradualmente durante questo tempo", Qt.ToolTipRole)
         self.timing.setCurrentIndex(max(self.timing.findData(block.timing), 0))
-        self.min = QSpinBox(maximum=59, suffix=" min")
-        self.sec = QDoubleSpinBox(maximum=59.5, singleStep=0.5, decimals=1, suffix=" s")
-        self.min.setValue(int(block.seconds // 60))
-        self.sec.setValue(block.seconds % 60)
-        bottom = QHBoxLayout()
-        for w in (self.timing, self.min, self.sec):
-            bottom.addWidget(w)
-        bottom.addStretch()
-        bottom.addWidget(rm)
-        lay = QVBoxLayout(self)
-        lay.setContentsMargins(8, 6, 8, 6)
-        lay.setSpacing(4)
-        lay.addLayout(top)
-        lay.addLayout(bottom)
+        self.timing.setFixedWidth(72)
+        self.sec = QDoubleSpinBox(maximum=3599.5, singleStep=0.5, decimals=1, suffix=" s")
+        self.sec.setValue(block.seconds)
+        self.sec.setFixedWidth(88)
+        rm = QToolButton()
+        rm.setObjectName("icon")
+        rm.setProperty("trash", True)
+        rm.setIcon(icons.icon("trash", theme.tok("muted"), 16))
+        rm.setToolTip("Togli il blocco")
+        rm.clicked.connect(lambda: self.removed.emit(self.block))
+        for w in (self.timing, self.sec, rm):
+            lay.addWidget(w)
         self.timing.currentIndexChanged.connect(self._timing)
-        self.min.valueChanged.connect(self._timing)
         self.sec.valueChanged.connect(self._timing)
         self._rm = rm
 
@@ -97,6 +116,7 @@ class BlockRow(QWidget):
             lo, hi, step, suffix = opts
             w = QDoubleSpinBox(minimum=lo, maximum=hi, singleStep=step, decimals=1 if step < 1 else 0, suffix=suffix)
             w.setValue(float(value if value is not None else 0))
+            w.setFixedWidth(84)
             w.valueChanged.connect(lambda v: self._set(key, v if step < 1 else int(v)))
             return w
         w = QComboBox()
@@ -106,7 +126,7 @@ class BlockRow(QWidget):
             w.addItem(f"{value}", value)
         w.setCurrentIndex(w.findData(value))
         w.currentIndexChanged.connect(lambda _: self._set(key, w.currentData()))
-        return w
+        return _compact(w)
 
     def _set(self, key, value) -> None:
         self.block.params[key] = value
@@ -114,7 +134,7 @@ class BlockRow(QWidget):
 
     def _timing(self) -> None:
         self.block.timing = self.timing.currentData()
-        self.block.seconds = self.min.value() * 60 + self.sec.value()
+        self.block.seconds = self.sec.value()
         self.edited.emit()
 
 
@@ -127,46 +147,56 @@ class TransitionEditor(QFrame):
         self.setObjectName("card")
         self.entry: Entry | None = None
         self._busy = False
+        self._profiles: dict[str, Profile] = {}
+        self._chips: dict[str, QPushButton] = {}
+        self._track: Track | None = None
+        self._out_deck = 1
         self.title = QLabel()
         self.title.setStyleSheet("font-weight: 700;")
-        self.profile = QComboBox()
+        self.total = QLabel()
+        self.total.setStyleSheet("font-weight: 700;")
+        self.chips = QWidget()
+        self.chips.setLayout(FlowLayout(spacing=6))
         self.start_cue, self.offset = QComboBox(), QDoubleSpinBox(minimum=-120, maximum=120, singleStep=0.5, decimals=1, suffix=" s")
         self.in_cue = QComboBox()
+        self.offset.setToolTip("Anticipa (−) o ritarda (+) la partenza rispetto al cue")
         self.starts_at = QLabel()
         self.starts_at.setProperty("muted", True)
         self.list = QListWidget()
         self.list.setDragDropMode(QAbstractItemView.InternalMove)
         self.list.setSpacing(3)
-        self.add_btn = QToolButton(text="+ Aggiungi blocco", popupMode=QToolButton.InstantPopup)
-        self.add_btn.setMenu(self._add_menu())
-        save = QPushButton("Salva come profilo…")
-        save.clicked.connect(self._save_profile)
-        self.total = QLabel()
-        self.total.setStyleSheet("font-weight: 700;")
-        head = QHBoxLayout()
-        for lab, w in (("Profilo", self.profile), ("Parte a", self.start_cue), ("", self.offset), ("Inizia da", self.in_cue)):
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.adders = QWidget()
+        adders = FlowLayout(self.adders, spacing=5)
+        plus = QLabel("Aggiungi")
+        plus.setProperty("muted", True)
+        adders.addWidget(plus)
+        for type_, d in BLOCKS.items():
+            b = _chip(f"+ {d.label}", "add", color=theme.CATEGORY[d.category])
+            b.clicked.connect(lambda _=False, t=type_: self._add(t))
+            adders.addWidget(b)
+        top = QHBoxLayout()
+        top.addWidget(self.title, 1)
+        top.addWidget(self.total)
+        cues = QHBoxLayout()
+        cues.setSpacing(6)
+        for lab, w in (("Parte a", self.start_cue), ("", self.offset), ("Inizia da", self.in_cue)):
             if lab:
-                head.addWidget(QLabel(lab))
-            head.addWidget(w)
-        foot = QHBoxLayout()
-        foot.addWidget(self.add_btn)
-        foot.addWidget(save)
-        foot.addStretch()
-        foot.addWidget(self.total)
+                cues.addWidget(QLabel(lab))
+            cues.addWidget(w)
+        cues.addWidget(self.starts_at, 1)
         lay = QVBoxLayout(self)
-        lay.addWidget(self.title)
-        lay.addLayout(head)
-        lay.addWidget(self.starts_at)
+        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setSpacing(8)
+        lay.addLayout(top)
+        lay.addWidget(self.chips)
+        lay.addLayout(cues)
         lay.addWidget(self.list, 1)
-        lay.addLayout(foot)
-        self.profile.activated.connect(self._pick_profile)
+        lay.addWidget(self.adders)
         self.start_cue.activated.connect(self._start_changed)
         self.offset.valueChanged.connect(self._start_changed)
         self.in_cue.activated.connect(self._incoming_changed)
         self.list.model().rowsMoved.connect(lambda *_: QTimer.singleShot(0, self._reordered))
-        self._profiles: dict[str, Profile] = {}
-        self._track: Track | None = None
-        self._out_deck = 1
 
     # ---- loading an entry ----
     def show_entry(self, entry: Entry | None, track: Track | None, nxt: Track | None, out_deck: int,
@@ -175,10 +205,12 @@ class TransitionEditor(QFrame):
         self.setEnabled(bool(entry and track and nxt))
         if not (entry and track):
             self.title.setText("Nessun brano")
+            self.total.setText("")
             self.list.clear()
             return
         if not nxt:
             self.title.setText(f"«{track.title}» è l'ultimo brano: nessuna transizione")
+            self.total.setText("")
             self.list.clear()
             return
         if entry.transition is None:
@@ -188,16 +220,34 @@ class TransitionEditor(QFrame):
         o, i = "AB"[out_deck - 1], "AB"[2 - out_deck]
         self.title.setText(f"«{track.title}» (Deck {o}) → «{nxt.title}» (Deck {i})")
         self._busy = True
-        self.profile.clear()
-        self.profile.addItem("Personalizzata", CUSTOM)
-        for p in profiles.values():
-            self.profile.addItem(p.label, p.id)
-        self.profile.setCurrentIndex(max(self.profile.findData(tr.profile), 0))
+        self._fill_chips(profiles)
+        self._mark_profile(tr.profile)
         self._fill_cues(self.start_cue, track, "Cue di fine (auto)", tr.start.cue_num)
         self._fill_cues(self.in_cue, nxt, "Cue di inizio (auto)", tr.incoming_cue.cue_num)
         self.offset.setValue(tr.start.offset_s)
         self._busy = False
         self._rebuild()
+
+    def _fill_chips(self, profiles: dict[str, Profile]) -> None:
+        """One chip per profile (click = apply it) plus "Personalizzata" (lit when the blocks were edited)."""
+        flow = self.chips.layout()
+        while flow.count():
+            flow.takeAt(0).widget().deleteLater()
+        self._chips = {}
+        for pid, label in [(p.id, p.label) for p in profiles.values()] + [(CUSTOM, "Personalizzata")]:
+            b = _chip(label, "profile", checkable=True)
+            b.clicked.connect(lambda _=False, pid=pid: self._pick_profile(pid))
+            self._chips[pid] = b
+            flow.addWidget(b)
+        save = _chip("Salva profilo…", "ghost")
+        save.setToolTip("Salva i blocchi di questa transizione come nuovo profilo")
+        save.clicked.connect(self._save_profile)
+        flow.addWidget(save)
+
+    def _mark_profile(self, pid: str) -> None:
+        for key, b in self._chips.items():
+            b.setChecked(key == pid)
+        self._chips[CUSTOM].setVisible(pid == CUSTOM)  # only a state to show, never something to click
 
     @staticmethod
     def _fill_cues(combo: QComboBox, track: Track, auto: str, current) -> None:
@@ -224,13 +274,14 @@ class TransitionEditor(QFrame):
     def _update_totals(self) -> None:
         tr = self.entry.transition
         tr.start.start_at_s = transition_start(self._track, tr)
-        self.total.setText(f"Durata: {fmt_time(duration(tr.blocks))} ({duration(tr.blocks):.1f} s)")
-        self.starts_at.setText(f"La transizione parte a {fmt_time(tr.start.start_at_s)} del brano uscente")
+        self.total.setText(f"Durata {fmt_time(duration(tr.blocks))} ({duration(tr.blocks):.1f} s)")
+        self.starts_at.setText(f"→ parte a {fmt_time(tr.start.start_at_s)}")
+        self.starts_at.setToolTip("Punto del brano uscente in cui inizia la transizione")
 
     # ---- edits ----
     def _custom(self) -> None:
         self.entry.transition.profile = CUSTOM
-        self.profile.setCurrentIndex(self.profile.findData(CUSTOM))
+        self._mark_profile(CUSTOM)
 
     def _edited(self) -> None:
         self._custom()
@@ -249,12 +300,13 @@ class TransitionEditor(QFrame):
         self._rebuild()  # setItemWidget loses the widget on a drag: rebuild from the model
         self.changed.emit(False)
 
-    def _pick_profile(self) -> None:
-        pid = self.profile.currentData()
-        if pid == CUSTOM or pid not in self._profiles:
+    def _pick_profile(self, pid: str) -> None:
+        tr = self.entry.transition if self.entry else None
+        if tr is None or pid == CUSTOM or pid not in self._profiles:
+            self._mark_profile(tr.profile if tr else CUSTOM)  # "Personalizzata" is a state, not something to apply
             return
-        tr = self.entry.transition
         tr.profile, tr.blocks = pid, self._profiles[pid].copy_blocks()
+        self._mark_profile(pid)
         self._rebuild()
         self.changed.emit(False)
 
@@ -270,20 +322,12 @@ class TransitionEditor(QFrame):
         self.entry.transition.incoming_cue.cue_num = self.in_cue.currentData()
         self.changed.emit(True)
 
-    def _add_menu(self) -> QMenu:
-        menu = QMenu(self)
-        for cat, title in CATEGORY_TITLE.items():
-            sub = menu.addMenu(title)
-            for type_, d in BLOCKS.items():
-                if d.category == cat:
-                    sub.addAction(d.label, lambda t=type_: self._add(t))
-        return menu
-
     def _add(self, type_: str) -> None:
         if self.entry and self.entry.transition:
             self.entry.transition.blocks.append(Block(type_, dict(DEFAULTS[type_])))
             self._rebuild()
             self._edited()
+            self.list.scrollToBottom()
 
     def _save_profile(self) -> None:
         if not (self.entry and self.entry.transition):

@@ -6,7 +6,7 @@ from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLay
 from braindj.ui import icons, theme
 from braindj.ui.setlist import fmt_time
 
-COVER = 84
+COVER = 76
 
 
 class ProgressBar(QWidget):
@@ -56,7 +56,7 @@ def _label(text="", muted=False, mono=False, size=None, bold=False) -> QLabel:
 
 class DeckCard(QFrame):
     play_clicked = Signal()
-    pause_clicked = Signal()
+    pause_clicked = Signal()  # one button: it asks for the action that is available now
 
     def __init__(self, letter: str):
         super().__init__()
@@ -70,14 +70,15 @@ class DeckCard(QFrame):
         self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
         self.bar = ProgressBar()
         self.countdown = _label(size=10, bold=True)
-        self.countdown.setMinimumHeight(22)  # always takes its row, so an idle deck lines up with a playing one
+        self.countdown.setMinimumHeight(18)  # always takes its row, so an idle deck lines up with a playing one
         self.countdown.setStyleSheet(f"color: {theme.TOKENS['dark']['warn']};")
         self.key, self.pitch, self.live = QLabel(), QLabel(), QLabel()
         for b in (self.key, self.pitch, self.live):
             b.setProperty("badge", "off")
-        self.play_btn, self.pause_btn = self._round("play", "Play"), self._round("pause", "Pausa")
-        self.play_btn.clicked.connect(self.play_clicked)
-        self.pause_btn.clicked.connect(self.pause_clicked)
+        self.playing = False
+        self.toggle = self._round()
+        self.toggle.clicked.connect(lambda: (self.pause_clicked if self.playing else self.play_clicked).emit())
+        self._set_playing(False)
         tags = QHBoxLayout()
         for w in (self.tag, self.live, self.key, self.pitch):
             tags.addWidget(w)
@@ -101,33 +102,34 @@ class DeckCard(QFrame):
         times = QHBoxLayout()
         times.addWidget(self.elapsed)
         times.addStretch()
-        times.addWidget(self.pause_btn)
-        times.addWidget(self.play_btn)
+        times.addWidget(self.toggle)
         times.addStretch()
         times.addWidget(self.remaining)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 14, 16, 12)
+        lay.setContentsMargins(16, 12, 16, 8)
+        lay.setSpacing(4)
         lay.addLayout(head)
         lay.addWidget(self.bar)
         lay.addLayout(times)
         lay.addWidget(self.countdown, alignment=Qt.AlignCenter)
 
     @staticmethod
-    def _round(name: str, tip: str) -> QToolButton:
+    def _round() -> QToolButton:
         b = QToolButton()
         b.setObjectName("round")
-        b.setFixedSize(40, 40)
-        b.setIconSize(QSize(20, 20))
-        b.setToolTip(tip)
+        b.setFixedSize(44, 44)
+        b.setIconSize(QSize(22, 22))
         b.setCursor(Qt.PointingHandCursor)
-        b.setProperty("icon_name", name)
         return b
 
-    def _set_active(self, btn: QToolButton, on: bool) -> None:
-        btn.setProperty("active", on)
-        btn.setIcon(icons.icon(btn.property("icon_name"), "#ffffff" if on else theme.tok("text")))
-        btn.style().unpolish(btn)
-        btn.style().polish(btn)
+    def _set_playing(self, playing: bool) -> None:
+        """Playing: the button offers Pause (and is highlighted); stopped: it offers Play."""
+        self.playing = playing
+        self.toggle.setIcon(icons.icon("pause" if playing else "play", "#ffffff" if playing else theme.tok("text"), 22))
+        self.toggle.setToolTip("Pausa" if playing else "Play")
+        self.toggle.setProperty("active", playing)
+        self.toggle.style().unpolish(self.toggle)
+        self.toggle.style().polish(self.toggle)
 
     def show_view(self, track, pos, length, bpm, playing, countdown, mark, on_air: bool) -> None:
         """track may be None (a song that is not in the setlist); pos/length/bpm come from telemetry."""
@@ -140,8 +142,8 @@ class DeckCard(QFrame):
         self.remaining.setText("-" + fmt_time(max(length - pos, 0)))
         self.bar.set_state(length, pos, [(c.num, c.pos) for c in track.cues] if track else [], mark)
         self.countdown.setText("" if countdown is None else f"Inizio transizione tra {fmt_time(countdown)}")
-        self._set_active(self.play_btn, bool(playing))
-        self._set_active(self.pause_btn, not playing and bool(length))
+        self._set_playing(bool(playing))
+        self.toggle.setEnabled(bool(length))
         theme.set_badge(self.live, "IN ONDA" if on_air else ("PLAY" if playing else "STOP"),
                         "ok" if on_air else ("warn" if playing else "off"))
         theme.set_badge(self.key, track.camelot or "key –" if track else "key –", "off")

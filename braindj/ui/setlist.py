@@ -1,5 +1,5 @@
 """Setlist table: drag the grip to reorder, trash to remove, current row highlighted."""
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, QPushButton, QStyledItemDelegate,
                                QTableView, QToolButton, QVBoxLayout)
@@ -8,7 +8,6 @@ from braindj import library
 from braindj.model import Entry
 from braindj.ui import icons, theme
 
-ID_ROLE = Qt.UserRole + 1
 CURRENT_ROLE = Qt.UserRole + 2  # True on the cells of the row the engine is on
 HEADERS = ["", "#", "Titolo", "Artista", "Durata", "BPM", "Mix", ""]
 GRIP, NUM, TITLE, ARTIST, LENGTH, BPM, MIX, TRASH = range(8)
@@ -30,20 +29,37 @@ class _RowDelegate(QStyledItemDelegate):
         super().paint(painter, option, index)
 
 
+class _Table(QTableView):
+    """Drops are not applied by Qt: it moves cells inside the model, and a drop on any column but the first
+    scrambles the rows. Instead the drop only reports where, and the setlist rebuilds the table."""
+    moved = Signal(int, int)  # row dragged, row it was dropped before (index in the list before the move)
+
+    def dropEvent(self, ev):
+        rows = self.selectionModel().selectedRows()
+        y, row = ev.position().toPoint().y(), self.rowAt(ev.position().toPoint().y())
+        ev.setDropAction(Qt.IgnoreAction)  # the source must not delete its row: the rebuild does it
+        ev.accept()
+        self.viewport().update()
+        if rows and ev.mimeData().hasFormat(self.model().mimeTypes()[0]):  # a drag of this table's rows
+            below = row >= 0 and y > self.visualRect(self.model().index(row, 0)).center().y()
+            self.moved.emit(rows[0].row(), self.model().rowCount() if row < 0 else row + below)
+
+
 class SetlistView(QFrame):
     reordered = Signal(list)  # new list[Entry]
     remove_requested = Signal(list)  # rows
     selected = Signal(int)
-    play_requested = Signal(int)  # row to start from (the selected one), -1 for the current position
+    play_requested = Signal()  # always from the first song
 
     def __init__(self):
         super().__init__()
         self.setObjectName("card")
         self._entries: list[Entry] = []
         self._rebuilding = False
+        self._follow: int | None = None  # id of an entry that was just moved: keep it selected
         self.model = QStandardItemModel(0, len(HEADERS))
         self.model.setHorizontalHeaderLabels(HEADERS)
-        self.table = QTableView()
+        self.table = _Table()
         self.table.setModel(self.model)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -64,8 +80,8 @@ class SetlistView(QFrame):
         play = QPushButton("▶  Avvia scaletta")
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
-        play.setToolTip("Passa in automatico e fa partire la scaletta dal brano selezionato")
-        play.clicked.connect(lambda: self.play_requested.emit(-1 if self.selected_row() is None else self.selected_row()))
+        play.setToolTip("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)")
+        play.clicked.connect(self.play_requested)
         title = QLabel("Scaletta")
         title.setObjectName("section")
         self.hint = QLabel("Trascina ≡ per cambiare l'ordine")
@@ -79,8 +95,7 @@ class SetlistView(QFrame):
         lay.setContentsMargins(14, 12, 14, 12)
         lay.addLayout(head)
         lay.addWidget(self.table, 1)
-        # An internal move is "insert the dropped row, then remove the source row": sync after the removal.
-        self.model.rowsRemoved.connect(lambda *_: QTimer.singleShot(0, self._sync_order))
+        self.table.moved.connect(self._move)
         self.table.selectionModel().currentRowChanged.connect(lambda cur, _: self.selected.emit(cur.row()))
 
     def selected_row(self) -> int | None:
@@ -88,7 +103,8 @@ class SetlistView(QFrame):
         return r if r >= 0 else None
 
     def refresh(self, entries: list[Entry], lib: dict[str, library.Track], current: int, labels: dict[str, str]) -> None:
-        keep = self.selected_row()
+        keep = next((i for i, e in enumerate(entries) if id(e) == self._follow), self.selected_row())
+        self._follow = None
         self._entries, self._rebuilding = list(entries), True
         self.model.setRowCount(0)
         grip = icons.icon("grip", theme.tok("muted"), 22, COVER)
@@ -100,7 +116,6 @@ class SetlistView(QFrame):
             items = [QStandardItem(c) for c in cols]
             items[GRIP].setIcon(grip)
             items[TITLE].setIcon(icons.cover(t, COVER, 8))
-            items[GRIP].setData(id(e), ID_ROLE)
             for col, it in enumerate(items):
                 it.setDropEnabled(False)
                 if col in (NUM, LENGTH, BPM):
@@ -125,15 +140,16 @@ class SetlistView(QFrame):
         b.clicked.connect(lambda: self._remove(entry_id))
         return b
 
-    def _sync_order(self) -> None:
-        if self._rebuilding:
-            return
-        by_id = {id(e): e for e in self._entries}
-        ids = [self.model.item(r, GRIP).data(ID_ROLE) for r in range(self.model.rowCount())]
-        if len(ids) == len(self._entries) and all(i in by_id for i in ids):
-            new = [by_id[i] for i in ids]
-            if any(a is not b for a, b in zip(new, self._entries)):
-                self.reordered.emit(new)
+    def dragging(self) -> bool:
+        return self.table.state() == QAbstractItemView.DraggingState
+
+    def _move(self, src: int, dst: int) -> None:
+        new = list(self._entries)
+        entry = new.pop(src)
+        new.insert(dst - (dst > src), entry)
+        if any(a is not b for a, b in zip(new, self._entries)):
+            self._follow = id(entry)
+            self.reordered.emit(new)
 
     def _remove(self, entry_id: int) -> None:
         row = next((i for i, e in enumerate(self._entries) if id(e) == entry_id), None)

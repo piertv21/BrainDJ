@@ -83,7 +83,7 @@ class MainWindow(QMainWindow):
         self.auto.toggled.connect(ctl.set_auto)
         self.theme_btn.clicked.connect(self._toggle_theme)
         dismiss.clicked.connect(ctl.engine.clear_alarm)
-        self.search.add.connect(lambda path: ctl.add_track(path, self.setlist.selected_row()))
+        self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
         self.setlist.reordered.connect(ctl.set_setlist)
         self.setlist.play_requested.connect(ctl.play_setlist)
         self.setlist.remove_requested.connect(ctl.remove_rows)
@@ -155,7 +155,7 @@ class MainWindow(QMainWindow):
 
         self._refresh_editors(entries, lib)
         key = (tuple(id(x) for x in entries), e.index, id(lib), len(ctl.all_profiles()))
-        if key != self._setlist_key:
+        if key != self._setlist_key and not self.setlist.dragging():  # a rebuild would cut the drag
             self._setlist_key = key
             labels = {p.id: p.label for p in ctl.all_profiles().values()}
             self.setlist.refresh(entries, lib, e.index, labels)

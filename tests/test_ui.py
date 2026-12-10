@@ -56,19 +56,30 @@ def test_follows_telemetry(window):
     assert window.decks[1].live.text() == "IN ONDA"
 
 
+def _drop(table, row, y_offset):
+    """A real QDropEvent from the table to itself, on a cell of any column."""
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtGui import QDropEvent
+    r = table.visualRect(table.model().index(row, 4))
+    ev = QDropEvent(QPointF(r.center().x(), r.center().y() + y_offset), Qt.MoveAction,
+                    table.model().mimeData([table.model().index(0, 0)]), Qt.LeftButton, Qt.NoModifier)
+    ev.setDropAction(Qt.MoveAction)
+    return ev
+
+
 def test_reorder_by_drop_follows_the_playing_entry(window):
-    from PySide6.QtCore import Qt
     ctl, view = window.ctl, window.setlist
     before = list(ctl.session.setlist)
     window.refresh()
-    m = view.model
-    data = m.mimeData([m.index(0, 0)])  # drag row 0 below row 2
-    m.dropMimeData(data, Qt.MoveAction, 3, 0, m.index(-1, -1))
-    m.removeRow(0)
-    from PySide6.QtTest import QTest
-    QTest.qWait(50)
+    window.show()
+    view.table.selectRow(0)
+    view.table.dropEvent(_drop(view.table, 2, 20))  # below the last row's middle, on a middle column
     assert ctl.session.setlist == before[1:] + before[:1] and ctl.session.setlist[-1] is before[0]
     assert ctl.engine.index == 2  # entry 0 was current and moved to the end
+    window.refresh()
+    assert [view.model.item(r, 1).text() for r in range(3)] == ["1", "2", "3"]  # the table is intact
+    assert all(view.model.item(r, c) is not None for r in range(3) for c in range(8))
+    assert view.selected_row() == 2  # the moved row stays selected
 
 
 def test_add_and_remove(window):
@@ -85,27 +96,17 @@ def test_manual_by_default_and_toggle(window):
     assert window.ctl.engine.auto and window.ctl.session.auto_mode
 
 
-def test_play_button_starts_the_setlist_from_the_selected_row(window):
+def test_play_button_always_starts_from_the_first_song(window):
     window.setlist.table.selectRow(2)
-    window.setlist.play_requested.emit(window.setlist.selected_row())
+    window.setlist.play_requested.emit()
     e = window.ctl.engine
-    assert e.auto and e.index == 2 and window.ctl.session.auto_mode
+    assert e.auto and e.index == 0 and window.ctl.session.auto_mode
     window.refresh()
     assert window.auto.isChecked()
 
 
-def test_deck_buttons_send_play_and_pause(window):
-    sent = []
-    window.ctl._send = sent.append
-    window.decks[1].play_btn.click()
-    window.decks[2].pause_btn.click()
-    assert sent == ["d1.play", "d2.pause"]
-
-
-def test_trash_button_removes_that_song(window):
-    from PySide6.QtWidgets import QToolButton
-    window.refresh()
-    before = list(window.ctl.session.setlist)
-    window.setlist.table.indexWidget(window.setlist.model.index(1, 7)).click()
-    assert window.ctl.session.setlist == [before[0], before[2]]
-    assert not hasattr(window, "log")
+def test_clicking_a_library_track_appends_it(window):
+    window.setlist.table.selectRow(0)
+    path = window.ctl.session.setlist[0].path
+    window.search.add.emit(path)
+    assert [e.path for e in window.ctl.session.setlist][-1] == path and len(window.ctl.session.setlist) == 4

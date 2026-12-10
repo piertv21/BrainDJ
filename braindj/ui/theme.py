@@ -70,7 +70,7 @@ QPushButton, QToolButton {{ background: {t['panel']}; border: 1px solid {t['bord
 QPushButton:hover, QToolButton:hover {{ background: {t['hover']}; border-color: {t['accent']}; }}
 QToolButton#ghost {{ background: transparent; border: none; padding: 6px 10px; font-size: 13pt; }}
 QToolButton#ghost:hover {{ background: {t['hover']}; }}
-QToolButton#round {{ background: {t['hover']}; border: none; border-radius: 20px; padding: 0; }}
+QToolButton#round {{ background: {t['hover']}; border: none; border-radius: 22px; padding: 0; }}
 QToolButton#round:hover {{ background: {t['border']}; }}
 QToolButton#round[active="true"] {{ background: {t['accent']}; }}
 QToolButton#icon {{ background: transparent; border: none; border-radius: 8px; padding: 4px; }}
@@ -113,6 +113,13 @@ QListWidget#library::item:selected {{ background: {t['soft']}; }}
 QListWidget::item {{ border: none; }}
 QWidget[blockrow="true"] {{ background: {t['panel']}; border: 1px solid {t['border']}; border-radius: 10px; }}
 QWidget[blockrow="true"] QLabel {{ background: transparent; }}
+{"".join(f'QWidget[blockrow="true"][cat="{k}"] {{ border-left: 4px solid {v}; }}' + chr(10) for k, v in CATEGORY.items())}QWidget[blockrow="true"] QComboBox, QWidget[blockrow="true"] QDoubleSpinBox {{ padding: 1px 6px; min-height: 22px; }}
+QPushButton[chip] {{ border-radius: 12px; padding: 2px 11px; font-size: 9pt; background: {t['hover']}; border: 1px solid transparent; }}
+QPushButton[chip]:hover {{ border-color: {t['accent']}; }}
+QPushButton[chip="profile"]:checked {{ background: {t['accent']}; color: white; font-weight: 600; }}
+QPushButton[chip="add"] {{ background: transparent; border: 1px dashed {t['border']}; padding: 1px 9px; }}
+QPushButton[chip="add"]:hover {{ background: {t['hover']}; }}
+QPushButton[chip="ghost"] {{ background: transparent; color: {t['muted']}; border: 1px dashed {t['border']}; }}
 QMenu {{ border: 1px solid {t['border']}; border-radius: 8px; padding: 4px; }}
 QMenu::item {{ padding: 6px 18px; border-radius: 6px; }}
 QMenu::item:selected {{ background: {t['accent']}; color: white; }}
