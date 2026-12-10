@@ -1,0 +1,162 @@
+"""Transition blocks: types, Italian labels and expansion into VirtualDJ command names (no Qt).
+
+Blocks run in sequence. "after" = wait `seconds`, then act instantly. "over" = ramp for `seconds`
+(rampable types only). Decks are relative ("outgoing"/"incoming") and resolved with the outgoing deck number.
+
+`levels` is the engine's view of the knobs (keys "xf", "d1.eq_low", "d2.filter", "d1.pitch", values in %).
+`expand` reads the ramp start from it and writes the new target back; missing keys use DEFAULT_LEVEL.
+"""
+from dataclasses import dataclass, field
+
+STEP = {"xf": 5.0, "eq": 5.0, "filter": 5.0, "pitch": 0.2}
+DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
+STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "no_bass": "stems_nobass",
+               "reset": "stems_reset"}
+BANDS = ("low", "mid", "high")
+
+
+@dataclass(frozen=True)
+class BlockDef:
+    label: str  # Italian, for the add-block menu
+    category: str  # UI color group: "mix", "eq" or "fx"
+    rampable: bool = False
+
+
+BLOCKS = {
+    "crossfader": BlockDef("Crossfader", "mix", True),
+    "play_incoming": BlockDef("Avvia entrante", "mix"),
+    "pause_outgoing": BlockDef("Pausa uscente", "mix"),
+    "sync": BlockDef("Sync BPM", "mix"),
+    "eq": BlockDef("EQ", "eq", True),
+    "bass_swap": BlockDef("Scambia bassi", "eq"),
+    "filter": BlockDef("Filtro", "eq", True),
+    "stems": BlockDef("Stem", "fx"),
+    "effect": BlockDef("Effetto", "fx"),
+    "loop": BlockDef("Loop", "fx"),
+    "key": BlockDef("Key", "fx"),
+    "pitch": BlockDef("Pitch", "fx", True),
+}
+
+
+@dataclass
+class Block:
+    type: str
+    params: dict = field(default_factory=dict)
+    timing: str = "after"  # "after" | "over"
+    seconds: float = 0.0
+
+    def __post_init__(self):
+        if self.type not in BLOCKS:
+            raise ValueError(f"unknown block type {self.type!r}")
+        if self.timing not in ("after", "over"):
+            raise ValueError(f"unknown timing {self.timing!r}")
+        if self.timing == "over" and not BLOCKS[self.type].rampable:
+            raise ValueError(f"block {self.type!r} cannot ramp")
+        if self.seconds < 0:
+            raise ValueError("negative seconds")
+
+
+def duration(blocks: list[Block]) -> float:
+    return sum(b.seconds for b in blocks)
+
+
+def _deck(spec: str, out_deck: int) -> int:
+    return out_deck if spec == "outgoing" else 3 - out_deck
+
+
+def _letter(spec: str, out_deck: int) -> str:
+    return "AB"[_deck(spec, out_deck) - 1]
+
+
+def _level(kind, key, anchors, up, down, target, b: Block, levels) -> list[tuple[float, str]]:
+    """Commands to move `key` to `target`: steps from the current level when ramping, else anchor + steps."""
+    step = STEP[kind]
+    target = min(max(float(target), 0.0), 100.0) if kind != "pitch" else float(target)
+    start = levels.get(key, DEFAULT_LEVEL[kind])
+    levels[key] = target
+    if b.timing == "over":
+        ref, anchor = start, []
+    else:
+        a = min(anchors, key=lambda v: abs(v - target))
+        ref, anchor = a, [anchors[a]]
+    n = round(abs(target - ref) / step)
+    cmds = anchor + [up if target > ref else down] * n
+    if b.timing == "over":
+        return [(b.seconds * (i + 1) / n, c) for i, c in enumerate(cmds)]
+    return [(b.seconds, c) for c in cmds]
+
+
+def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
+    """(offset in seconds from the block start, command name) pairs."""
+    p, t = b.params, b.seconds
+    if b.type == "crossfader":
+        to = p["to"]
+        pct = {"center": 50, "outgoing": 0 if out_deck == 1 else 100,
+               "incoming": 100 if out_deck == 1 else 0}.get(to, to) if isinstance(to, str) else to
+        return _level("xf", "xf", {0: "xf.left", 50: "xf.center", 100: "xf.right"}, "xf.up", "xf.down",
+                      pct, b, levels)
+    if b.type == "play_incoming":
+        return [(t, f"d{3 - out_deck}.{'play_sync' if p.get('sync') else 'play'}")]
+    if b.type == "pause_outgoing":
+        return [(t, f"d{out_deck}.pause")]
+    if b.type == "sync":
+        return [(t, f"d{_deck(p['deck'], out_deck)}.sync")]
+    if b.type == "bass_swap":
+        o, i = out_deck, 3 - out_deck
+        levels[f"d{o}.eq_low"], levels[f"d{i}.eq_low"] = 0.0, 50.0
+        return [(t, f"d{o}.eq_low_0"), (t, f"d{i}.eq_low_50")]
+    if b.type in ("eq", "filter", "pitch"):
+        n = _deck(p["deck"], out_deck)
+        if b.type == "eq":
+            band = p["band"]
+            return _level("eq", f"d{n}.eq_{band}", {0: f"d{n}.eq_{band}_0", 50: f"d{n}.eq_{band}_50"},
+                          f"d{n}.eq_{band}_up", f"d{n}.eq_{band}_down", p["pct"], b, levels)
+        if b.type == "filter":
+            return _level("filter", f"d{n}.filter", {50: f"d{n}.filter_50"}, f"d{n}.filter_up",
+                          f"d{n}.filter_down", p["pct"], b, levels)
+        if p.get("reset") or p.get("pct") is None:
+            levels[f"d{n}.pitch"] = 0.0
+            return [(t, f"d{n}.pitch_reset")]
+        return _level("pitch", f"d{n}.pitch", {0: f"d{n}.pitch_reset"}, f"d{n}.pitch_up",
+                      f"d{n}.pitch_down", p["pct"], b, levels)
+    n = _deck(p["deck"], out_deck)
+    if b.type == "stems":
+        return [(t, f"d{n}.{STEMS_MODES[p['mode']]}")]
+    if b.type == "effect":
+        return [(t, f"d{n}.fx_{p['effect']}" if p.get("on", True) else f"d{n}.fx_off")]
+    if b.type == "loop":
+        return [(t, f"d{n}.loop_exit" if p["size"] == "exit" else f"d{n}.loop{p['size']}")]
+    if b.type == "key":
+        return [(t, f"d{n}.key_{p['action']}")]
+    raise ValueError(b.type)
+
+
+def describe(b: Block, out_deck: int) -> str:
+    """Italian label with resolved deck letters, e.g. "Scambia bassi (Deck B → A)"."""
+    p, o, i = b.params, "AB"[out_deck - 1], "AB"[2 - out_deck]
+    d = _letter(p["deck"], out_deck) if "deck" in p else ""
+    if b.type == "crossfader":
+        to = p["to"]
+        side = {"center": "al centro", "outgoing": "verso il deck " + o, "incoming": "verso il deck " + i}
+        return "Crossfader " + (side[to] if isinstance(to, str) else f"al {to:g}%")
+    if b.type == "play_incoming":
+        return f"Avvia deck {i}" + (" in sync" if p.get("sync") else "")
+    if b.type == "pause_outgoing":
+        return f"Pausa deck {o}"
+    if b.type == "bass_swap":
+        return f"Scambia bassi (Deck {o} → {i})"
+    if b.type == "eq":
+        return f"EQ {p['band']} deck {d} al {p['pct']:g}%"
+    if b.type == "filter":
+        return f"Filtro deck {d} al {p['pct']:g}%"
+    if b.type == "pitch":
+        return f"Pitch deck {d} " + ("originale" if p.get("pct") is None else f"{p['pct']:+g}%")
+    if b.type == "stems":
+        return f"Stem deck {d}: {p['mode']}"
+    if b.type == "effect":
+        return f"Effetto {p['effect']} deck {d} " + ("on" if p.get("on", True) else "off")
+    if b.type == "loop":
+        return f"Loop deck {d}: {p['size']}"
+    if b.type == "key":
+        return f"Key deck {d}: {p['action']}"
+    return f"{BLOCKS[b.type].label} deck {d}"

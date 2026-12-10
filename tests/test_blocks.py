@@ -1,0 +1,63 @@
+import pytest
+
+from braindj.blocks import Block, describe, duration, expand
+from braindj.profiles import BUILTIN
+from braindj.vdj.shortcuts import SHORTCUTS
+
+
+def test_crossfader_instant_uses_anchor_and_steps():
+    levels = {}
+    assert expand(Block("crossfader", {"to": 37}), 1, levels) == [(0, "xf.center")] + [(0, "xf.down")] * 3
+    assert levels["xf"] == 37
+
+
+def test_crossfader_ramp_spreads_steps_over_time():
+    out = expand(Block("crossfader", {"to": "incoming"}, "over", 2), 1, {"xf": 50})
+    assert [c for _, c in out] == ["xf.up"] * 10
+    assert out[0][0] == pytest.approx(0.2) and out[-1][0] == pytest.approx(2)
+
+
+def test_decks_are_relative():
+    b = Block("crossfader", {"to": "outgoing"})
+    assert expand(b, 1, {}) == [(0, "xf.left")]
+    assert expand(b, 2, {}) == [(0, "xf.right")]
+    assert expand(Block("play_incoming", {"sync": True}), 2, {}) == [(0, "d1.play_sync")]
+    assert expand(Block("bass_swap", seconds=3), 2, {}) == [(3, "d2.eq_low_0"), (3, "d1.eq_low_50")]
+
+
+def test_after_delays_every_command():
+    assert expand(Block("stems", {"deck": "incoming", "mode": "vocal_only"}, "after", 1.5), 1, {}) == [
+        (1.5, "d2.stems_vocal")]
+
+
+def test_ramp_tracks_levels_between_blocks():
+    levels = {}
+    expand(Block("filter", {"deck": "incoming", "pct": 20}), 1, levels)
+    out = expand(Block("filter", {"deck": "incoming", "pct": 50}, "over", 3), 1, levels)
+    assert [c for _, c in out] == ["d2.filter_up"] * 6
+
+
+def test_only_rampable_blocks_ramp():
+    with pytest.raises(ValueError):
+        Block("play_incoming", {}, "over", 2)
+    with pytest.raises(ValueError):
+        Block("nope")
+
+
+@pytest.mark.parametrize("profile", BUILTIN.values(), ids=lambda p: p.id)
+@pytest.mark.parametrize("out_deck", [1, 2])
+def test_profiles_expand_to_known_commands(profile, out_deck):
+    levels, end = {}, 0.0
+    for b in profile.blocks:
+        for off, cmd in expand(b, out_deck, levels):
+            assert cmd in SHORTCUTS
+            assert 0 <= off <= b.seconds
+        describe(b, out_deck)
+        end += b.seconds
+    assert end == duration(list(profile.blocks)) == profile.duration_s
+
+
+def test_profile_durations():
+    assert BUILTIN["classic_mix"].duration_s == 8
+    assert BUILTIN["quick_mix"].duration_s == 2
+    assert len(BUILTIN) == 7
