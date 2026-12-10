@@ -13,9 +13,10 @@ DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "no_bass": "stems_nobass",
                "reset": "stems_reset"}
 BANDS = ("low", "mid", "high", "vocal", "melody")  # vocal/melody = the Vocal and Instru stems as EQ knobs
+ISOLATE = {"vocal": "melody", "melody": "vocal"}  # 100% of one = solo, so the other goes to 0%
 # Names of the mixer knobs when VirtualDJ's EQ is in Stems mode (verified): high = HIHAT, mid = MEL / VOX, low = CASSA.
-BAND_LABEL = {"high": "HiHat (alti)", "mid": "Mel/Vox (medi)", "low": "Cassa (bassi)",
-              "vocal": "solo Voce (stem Vocal)", "melody": "solo Melodia (stem Instru)"}
+BAND_LABEL = {"high": "HiHat (alti)", "mid": "Mel/Vox (taglio medi)", "low": "Cassa (bassi)",
+              "vocal": "Voce (100% = solo voce)", "melody": "Melodia (100% = solo melodia)"}
 
 
 @dataclass(frozen=True)
@@ -111,9 +112,14 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
     if b.type in ("eq", "filter", "pitch"):
         n = _deck(p["deck"], out_deck)
         if b.type == "eq":
+            def band_cmds(band, pct):
+                return _level("eq", f"d{n}.eq_{band}", {0: f"d{n}.eq_{band}_0", 50: f"d{n}.eq_{band}_50"},
+                              f"d{n}.eq_{band}_up", f"d{n}.eq_{band}_down", pct, b, levels)
             band = p["band"]
-            return _level("eq", f"d{n}.eq_{band}", {0: f"d{n}.eq_{band}_0", 50: f"d{n}.eq_{band}_50"},
-                          f"d{n}.eq_{band}_up", f"d{n}.eq_{band}_down", p["pct"], b, levels)
+            out = band_cmds(band, p["pct"])
+            if band in ISOLATE:  # one stem alone barely moves the MEL/VOX knob: move the other stem the opposite way
+                out = sorted(out + band_cmds(ISOLATE[band], 100 - p["pct"]), key=lambda c: c[0])
+            return out
         if b.type == "filter":
             return _level("filter", f"d{n}.filter", {50: f"d{n}.filter_50"}, f"d{n}.filter_up",
                           f"d{n}.filter_down", p["pct"], b, levels)

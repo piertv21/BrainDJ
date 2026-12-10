@@ -65,7 +65,13 @@ def test_profile_durations():
 
 def test_vox_and_mel_behave_like_eq_bands():
     levels = {}
-    assert expand(Block("eq", {"deck": "incoming", "band": "vocal", "pct": 0}), 1, levels) == [(0, "d2.eq_vocal_0")]
+    # 0% voice = no voice: the melody goes to its maximum (50% anchor + 10 steps)
+    out = expand(Block("eq", {"deck": "incoming", "band": "vocal", "pct": 0}), 1, levels)
+    assert [c for _, c in out] == ["d2.eq_vocal_0", "d2.eq_melody_50"] + ["d2.eq_melody_up"] * 10
+    # 100% voice = solo voice: the melody is killed, and both steps of a ramp land together
+    out = expand(Block("eq", {"deck": "outgoing", "band": "vocal", "pct": 100}, "over", 2), 1, {})
+    assert [c for _, c in out].count("d1.eq_vocal_up") == 10 and [c for _, c in out].count("d1.eq_melody_down") == 10
+    assert out == sorted(out, key=lambda c: c[0]) and out[-1][0] == 2
     out = expand(Block("eq", {"deck": "outgoing", "band": "melody", "pct": 50}, "over", 1), 1, {"d1.eq_melody": 0})
     assert [c for _, c in out] == ["d1.eq_melody_up"] * 10
     assert SHORTCUTS["d1.eq_vocal_0"].action == "deck 1 stem 'Vocal' 0%"
