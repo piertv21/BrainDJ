@@ -76,3 +76,17 @@ def test_vox_and_mel_behave_like_eq_bands():
     assert [c for _, c in out] == ["d1.eq_melody_up"] * 10
     assert SHORTCUTS["d1.eq_vocal_0"].action == "deck 1 stem 'Vocal' 0%"
     assert SHORTCUTS["d2.eq_melody_down"].action == "deck 2 stem 'Instru' -5%"
+
+
+def test_pitch_absolute_uses_coarse_and_fine_steps():
+    levels = {}
+    out = [c for _, c in expand(Block("pitch", {"deck": "incoming", "pct": -12.4}), 1, levels)]
+    assert out == ["d2.pitch_reset"] + ["d2.pitch_down1"] * 12 + ["d2.pitch_down"] * 2
+    assert levels["d2.pitch"] == -12.4
+    assert expand(Block("pitch", {"deck": "outgoing", "reset": True, "pct": 5}), 1, levels) == [(0, "d1.pitch_reset")]
+    assert all(c in SHORTCUTS for c in out)
+
+
+def test_fx_fade_effects_have_shortcuts():
+    for fx in ("hp8", "lp8", "loop_out"):
+        assert all(c in SHORTCUTS for _, c in expand(Block("effect", {"deck": "outgoing", "effect": fx}), 2, {}))

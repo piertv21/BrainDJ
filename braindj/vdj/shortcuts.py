@@ -66,6 +66,20 @@ def _stems(n: int, levels: dict[str, int]) -> str:
     return " & ".join(f"deck {n} stem '{s}' {levels.get(s, 50)}%" for s in STEMS)
 
 
+def _fx_fade_sweep(d: str, n: int, fx: str, tag: str) -> str:
+    """The "HP 8"/"LP 8" pads of VirtualDJ's FX Fade pad page, made idempotent (they toggle): restart the filter
+    effect at 0 and open it in 32 steps of a quarter beat (8 beats)."""
+    rep, steps = f"'bdj{tag}{n}'", f"'bdjSteps{tag}'"
+    return (f"{d} repeat_stop {rep} & {d} set {steps} 0 & {d} effect_slider '{fx}' 1 0 & {d} effect_active '{fx}' on & "
+            f"{d} set 'bdjBeatMS' `{d} get_bpm & param_1_x & param_multiply 60000` & param_multiply 0.25 & "
+            f"param_cast 'ms' & {d} repeat_start_instant {rep} & {d} effect_slider '{fx}' 1 +0.03125 & "
+            f"{d} cycle {steps} 32 & {d} var {steps} 0 ? {d} repeat_stop {rep} : nothing")
+
+
+def _fx_off(d: str, n: int) -> str:
+    return f"{d} effect_disable_all & {d} repeat_stop 'bdjHP{n}' & {d} repeat_stop 'bdjLP{n}'"
+
+
 def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
     """(name suffix, key, action, label) for deck n."""
     d = f"deck {n}"
@@ -79,7 +93,7 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
     cmds += [(f"goto_cue{k}", str(k), f"{d} goto_cue {k}", f"Vai alla cue {k}") for k in range(1, 9)]
     cmds.append(("reset", "9",
                  f"{d} eq_low 50% & {d} eq_mid 50% & {d} eq_high 50% & {d} filter 50% & "
-                 f"{d} effect_disable_all & {d} loop_exit & {d} key 0 & " + _stems(n, {}),
+                 f"{_fx_off(d, n)} & {d} loop_exit & {d} key 0 & " + _stems(n, {}),
                  "Reset completo del deck (EQ, filtro, effetti, loop, key, stem)"))
     # Vox and Mel are stem levels that behave like EQ knobs ("Mel" is VirtualDJ's Instru stem, as on its Melody pad).
     # Letters and digits are all taken, so they use F17-F24 (no clash with manual use).
@@ -111,22 +125,32 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
     ]
     cmds += [(f"fx_{suffix}", f"F{5 + i}", f"{d} effect_active 1 '{fx}' on", f"Effetto {fx} on (slot 1)")
              for i, (suffix, fx) in enumerate(EFFECTS)]
-    cmds.append(("fx_off", "F12", f"{d} effect_disable_all", "Spegne tutti gli effetti"))
+    cmds.append(("fx_off", "F12", _fx_off(d, n), "Spegne tutti gli effetti"))
     # F13-F16 exist in VirtualDJ and AutoHotkey but not on the keyboard: no clash with manual use.
     cmds += [
         ("sync", "F13", f"{d} sync", "Sync BPM all'altro deck"),
         ("pitch_up", "F14", f"{d} pitch +0.2%", "Pitch +0,2%"),
         ("pitch_down", "F15", f"{d} pitch -0.2%", "Pitch -0,2%"),
-        ("pitch_reset", "F16", f"{d} pitch_reset", "Pitch originale"),
+        ("pitch_reset", "F16", f"{d} pitch_zero", "Pitch originale (subito)"),
     ]
+    # Letters, digits and SHIFT+F1-F24 are all taken: these use CTRL+F13-F22 (keyboard-less), 5 per deck.
+    extra = [
+        ("fx_hp8", _fx_fade_sweep(d, n, "filter hp", "HP"), "FX Fade HP 8 (filtro passa-alto in 8 battiti)"),
+        ("fx_lp8", _fx_fade_sweep(d, n, "filter lp", "LP"), "FX Fade LP 8 (filtro passa-basso in 8 battiti)"),
+        ("fx_loop_out", f"{d} padfx 'loop out' ? nothing : {d} padfx 'loop out' 0.3 0.7 0.55 0.5 'Slip:on' 'Stop:on'",
+         "FX Fade Loop Out"),
+        ("pitch_up1", f"{d} pitch +1%", "Pitch +1%"),
+        ("pitch_down1", f"{d} pitch -1%", "Pitch -1%"),
+    ]
+    cmds += [(name, f"CTRL+F{13 + 5 * (n - 1) + k}", action, label) for k, (name, action, label) in enumerate(extra)]
     return cmds
 
 
 def _build() -> dict[str, Shortcut]:
     items: list[Shortcut] = []
     for n, prefix in ((1, "CTRL+SHIFT+"), (2, "CTRL+ALT+SHIFT+")):
-        items += [Shortcut(f"d{n}.{s}", prefix + key, action, f"Deck {'AB'[n - 1]} · {label}")
-                  for s, key, action, label in _deck_commands(n)]
+        items += [Shortcut(f"d{n}.{s}", key if key.startswith("CTRL+") else prefix + key, action,
+                           f"Deck {'AB'[n - 1]} · {label}") for s, key, action, label in _deck_commands(n)]
     def telemetry(name: str, ms: int, fields) -> str:
         return f"repeat_stop '{name}' & repeat_start '{name}' {ms}ms & " + " & ".join(
             f"os2l_cmd {i} `{query}`" for i, _, _, query in fields)

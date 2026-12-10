@@ -9,6 +9,7 @@ Blocks run in sequence. "after" = wait `seconds`, then act instantly. "over" = r
 from dataclasses import dataclass, field
 
 STEP = {"xf": 5.0, "eq": 5.0, "filter": 5.0, "pitch": 0.2}
+PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
 DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "no_bass": "stems_nobass",
                "reset": "stems_reset"}
@@ -126,8 +127,15 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         if p.get("reset") or p.get("pct") is None:
             levels[f"d{n}.pitch"] = 0.0
             return [(t, f"d{n}.pitch_reset")]
-        return _level("pitch", f"d{n}.pitch", {0: f"d{n}.pitch_reset"}, f"d{n}.pitch_up",
-                      f"d{n}.pitch_down", p["pct"], b, levels)
+        if b.timing == "over":
+            return _level("pitch", f"d{n}.pitch", {0: f"d{n}.pitch_reset"}, f"d{n}.pitch_up",
+                          f"d{n}.pitch_down", p["pct"], b, levels)
+        target = levels[f"d{n}.pitch"] = float(p["pct"])
+        sign = "up" if target > 0 else "down"
+        coarse = int(abs(target) // PITCH_COARSE + 1e-9)
+        fine = round((abs(target) - coarse * PITCH_COARSE) / STEP["pitch"])
+        cmds = [f"d{n}.pitch_reset"] + [f"d{n}.pitch_{sign}1"] * coarse + [f"d{n}.pitch_{sign}"] * fine
+        return [(t, c) for c in cmds]
     n = _deck(p["deck"], out_deck)
     if b.type == "stems":
         return [(t, f"d{n}.{STEMS_MODES[p['mode']]}")]
@@ -159,7 +167,7 @@ def describe(b: Block, out_deck: int) -> str:
     if b.type == "filter":
         return f"Filtro deck {d} al {p['pct']:g}%"
     if b.type == "pitch":
-        return f"Pitch deck {d} " + ("originale" if p.get("pct") is None else f"{p['pct']:+g}%")
+        return f"Pitch deck {d} " + ("originale" if p.get("reset") or not p.get("pct") else f"{p['pct']:+g}%")
     if b.type == "stems":
         return f"Stem deck {d}: {p['mode']}"
     if b.type == "effect":

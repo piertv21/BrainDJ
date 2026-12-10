@@ -17,7 +17,7 @@ DEFAULTS = {
     "eq": {"deck": "outgoing", "band": "low", "pct": 0}, "bass_swap": {}, "filter": {"deck": "incoming", "pct": 50},
     "stems": {"deck": "incoming", "mode": "vocal_only"}, "effect": {"deck": "outgoing", "effect": "echo_out", "on": True},
     "loop": {"deck": "outgoing", "size": 4}, "key": {"deck": "incoming", "action": "up"},
-    "pitch": {"deck": "incoming", "pct": 0.0},
+    "pitch": {"deck": "incoming", "reset": False, "pct": 0.0},
 }
 
 
@@ -38,11 +38,13 @@ FIELDS = {
         ("vocal_only", "solo voce"), ("instrumental", "strumentale"), ("no_bass", "senza bassi"), ("reset", "ripristina")])],
     "effect": [("deck", "choice", _deck), ("effect", "choice", lambda o, i: [
         ("echo_out", "Echo Out"), ("echo", "Echo"), ("reverb", "Reverb"), ("brakestart", "BrakeStart"),
-        ("backspin", "Backspin"), ("flanger", "Flanger"), ("cut", "Cut")]),
+        ("backspin", "Backspin"), ("flanger", "Flanger"), ("cut", "Cut"), ("hp8", "HP 8 (FX Fade)"),
+        ("lp8", "LP 8 (FX Fade)"), ("loop_out", "Loop Out (FX Fade)")]),
         ("on", "choice", lambda o, i: [(True, "on"), (False, "off")])],
     "loop": [("deck", "choice", _deck), ("size", "choice", lambda o, i: [(4, "4"), (8, "8"), (16, "16"), ("exit", "esci")])],
     "key": [("deck", "choice", _deck), ("action", "choice", lambda o, i: [("up", "+1"), ("down", "-1"), ("reset", "originale")])],
-    "pitch": [("deck", "choice", _deck), ("pct", "spin", (-10, 10, 0.2, "%"))],
+    "pitch": [("deck", "choice", _deck), ("reset", "choice", lambda o, i: [(False, "al valore"), (True, "originale")]),
+              ("pct", "spin", (-15, 15, 0.2, "%"))],
 }
 
 
@@ -111,7 +113,7 @@ class BlockRow(QWidget):
         self._rm = rm
 
     def _field(self, key, kind, opts, o, i) -> QWidget:
-        value = self.block.params.get(key)
+        value = self.block.params.get(key, DEFAULTS[self.block.type].get(key))
         if kind == "spin":
             lo, hi, step, suffix = opts
             w = QDoubleSpinBox(minimum=lo, maximum=hi, singleStep=step, decimals=1 if step < 1 else 0, suffix=suffix)
