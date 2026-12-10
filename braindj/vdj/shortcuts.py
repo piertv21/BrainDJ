@@ -84,10 +84,10 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
     # Vox and Mel are stem levels that behave like EQ knobs ("Mel" is VirtualDJ's Instru stem, as on its Melody pad).
     # Letters and digits are all taken, so they use F17-F24 (no clash with manual use).
     for band, keys, name, verb in (
-        ("low", ["Z", "X", "C", "V"], "bassi", "eq_low"), ("mid", ["A", "S", "D", "F"], "medi", "eq_mid"),
-        ("high", ["Q", "W", "E", "R"], "alti", "eq_high"),
-        ("vocal", ["F17", "F18", "F19", "F20"], "voce (Vox)", "stem 'Vocal'"),
-        ("melody", ["F21", "F22", "F23", "F24"], "melodia (Mel)", "stem 'Instru'"),
+        ("low", ["Z", "X", "C", "V"], "bassi (Cassa)", "eq_low"), ("mid", ["A", "S", "D", "F"], "medi (Mel/Vox)", "eq_mid"),
+        ("high", ["Q", "W", "E", "R"], "alti (HiHat)", "eq_high"),
+        ("vocal", ["F17", "F18", "F19", "F20"], "solo voce (stem Vocal)", "stem 'Vocal'"),
+        ("melody", ["F21", "F22", "F23", "F24"], "solo melodia (stem Instru)", "stem 'Instru'"),
     ):
         for (suffix, value, what), key in zip(
             (("0", "0%", "kill"), ("50", "50%", "neutro"), ("up", "+5%", "+5%"), ("down", "-5%", "-5%")), keys

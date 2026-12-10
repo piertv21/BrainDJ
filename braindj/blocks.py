@@ -13,7 +13,9 @@ DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "no_bass": "stems_nobass",
                "reset": "stems_reset"}
 BANDS = ("low", "mid", "high", "vocal", "melody")  # vocal/melody = the Vocal and Instru stems as EQ knobs
-BAND_LABEL = {"low": "bassi", "mid": "medi", "high": "alti", "vocal": "voce (Vox)", "melody": "melodia (Mel)"}
+# Names of the mixer knobs when VirtualDJ's EQ is in Stems mode (verified): high = HIHAT, mid = MEL / VOX, low = CASSA.
+BAND_LABEL = {"high": "HiHat (alti)", "mid": "Mel/Vox (medi)", "low": "Cassa (bassi)",
+              "vocal": "solo Voce (stem Vocal)", "melody": "solo Melodia (stem Instru)"}
 
 
 @dataclass(frozen=True)
