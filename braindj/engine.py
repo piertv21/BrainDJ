@@ -59,6 +59,18 @@ class _Job:
     attempt: int = 1
 
 
+def transition_start(track: Track, tr: Transition) -> float:
+    """Seconds into `track` where its outgoing transition `tr` starts."""
+    cue = Engine._cue(track, tr.start)
+    if cue:
+        pos = cue.pos + tr.start.offset_s
+    elif tr.start.cue_num is not None and tr.start.start_at_s is not None:
+        pos = tr.start.start_at_s  # the cue was removed in VirtualDJ: keep the saved time
+    else:
+        pos = (track.real_end or track.length) - tr.duration_s + tr.start.offset_s
+    return max(pos, 0.0)
+
+
 class Engine:
     def __init__(self, session: Session, library: dict[str, Track], log=None):
         self.session, self.library = session, library
@@ -226,7 +238,7 @@ class Engine:
         if (self.state is State.PLAYING and nxt and not self._job and not self.alarm
                 and self.decks[other].seen and not self.decks[other].playing
                 and now - self._pause_t > PRELOAD_HOLD_S):
-            tr = self._transition(self.index)
+            tr = self.transition(self.index)
             out.append(Load(other, nxt.search_text))
             self._job = _Job(other, nxt, tr.incoming_cue, "preload", now)
             self.state = State.PRELOADING
@@ -248,7 +260,7 @@ class Engine:
         self._begin_transition(now, out)
 
     def _begin_transition(self, now, out) -> None:
-        tr, o = self._transition(self.index), self.cur_deck
+        tr, o = self.transition(self.index), self.cur_deck
         blocks = self._with_safe_sync(tr.blocks)
         levels = {} if self.xf is None else {"xf": self.xf}
         self._sched, t = [], now
@@ -289,7 +301,7 @@ class Engine:
             return self.library.get(self.session.setlist[i].path)
         return None
 
-    def _transition(self, i: int) -> Transition:
+    def transition(self, i: int) -> Transition:
         tr = self.session.setlist[i].transition
         return tr or Transition(CueRef("end_cue"), CueRef("start_cue"), self.session.default_profile,
                                 BUILTIN[self.session.default_profile].copy_blocks())
@@ -313,13 +325,16 @@ class Engine:
         return f"d{deck}.goto_cue{cue.num}" if cue else f"d{deck}.goto_start"
 
     def _start_at(self, i: int) -> float:
-        """Seconds into track i where its outgoing transition starts."""
-        tr, track = self._transition(i), self._track(i)
-        cue = self._cue(track, tr.start)
-        if cue:
-            pos = cue.pos + tr.start.offset_s
-        elif tr.start.cue_num is not None and tr.start.start_at_s is not None:
-            pos = tr.start.start_at_s  # the cue was removed in VirtualDJ: keep the saved time
-        else:
-            pos = (track.real_end or track.length) - tr.duration_s + tr.start.offset_s
-        return max(pos, 0.0)
+        return transition_start(self._track(i), self.transition(i))
+
+    def position(self, n: int, now: float) -> float | None:
+        """Estimated position (s) of deck n."""
+        return self.decks[n].est(now, self._ratio(n))
+
+    def deck_index(self, n: int) -> int | None:
+        """Setlist index of the track on deck n, guessed from its telemetry length (nearest to the expected one)."""
+        length = self.decks[n].length
+        want = self.index if n == self.cur_deck else self.index + 1
+        cands = [i for i, e in enumerate(self.session.setlist)
+                 if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
+        return min(cands, key=lambda i: abs(i - want)) if cands and length > 0 else None

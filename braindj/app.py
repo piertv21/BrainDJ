@@ -1,0 +1,177 @@
+"""Qt wiring: controller (engine + bridge + OS2L + persistence) and application entry point."""
+import logging
+import sys
+import threading
+import time
+
+from PySide6.QtCore import QObject, QTimer, Signal
+from PySide6.QtWidgets import QApplication
+
+from braindj import config, storage
+from braindj.engine import Engine, Load
+from braindj.library import Track, load_library
+from braindj.model import Entry, Session
+from braindj.profiles import BUILTIN, Profile
+from braindj.vdj.os2l import TELEMETRY_BY_ID, Os2lServer
+from braindj.vdj.shortcuts import TELEMETRY_SCALE
+
+log = logging.getLogger("braindj.app")
+SILENT_S = 3.0  # no OS2L message for this long: VirtualDJ is not connected (or its telemetry loop died)
+
+
+class Controller(QObject):
+    message = Signal(dict)  # OS2L events: emitted on the server thread, delivered queued on the GUI thread
+    connection = Signal(bool)
+    library_loaded = Signal()
+    changed = Signal()  # setlist or session changed: views must rebuild
+
+    def __init__(self, session: Session, user_profiles: dict[str, Profile], bridge=None, serve: bool = True):
+        super().__init__()
+        self.session, self.user_profiles, self.bridge = session, user_profiles, bridge
+        self.engine = Engine(session, {}, log=logging.getLogger("braindj.engine").info)
+        self.connected, self._last_msg, self._last_telemetry = False, float("-inf"), float("-inf")
+        self._db_mtime: float | None = None
+        self.server = None
+        self.message.connect(self._on_message)
+        self.connection.connect(self._on_connection)
+        if serve:
+            try:
+                self.server = Os2lServer(self.message.emit, on_connect=lambda: self.connection.emit(True),
+                                         on_disconnect=lambda: self.connection.emit(False))
+            except OSError as e:
+                log.error("Porta OS2L %d occupata: %s", config.OS2L_PORT, e)
+        self._save = QTimer(self, singleShot=True, interval=500, timeout=self.flush)
+        self._tick = QTimer(self, interval=25, timeout=self._on_tick)
+        self._db = QTimer(self, interval=5000, timeout=self.poll_library)
+        self._tick.start()
+        self._db.start()
+        self.poll_library()
+
+    # ---- profiles, library ----
+    def all_profiles(self) -> dict[str, Profile]:
+        return {**BUILTIN, **self.user_profiles}
+
+    def save_profile(self, p: Profile) -> None:
+        self.user_profiles[p.id] = p
+        storage.save_profiles(self.user_profiles)
+        self.save_soon()
+        self.changed.emit()
+
+    def poll_library(self) -> None:
+        """Re-read database.xml (in a thread) when VirtualDJ changed it."""
+        try:
+            mtime = config.VDJ_DATABASE.stat().st_mtime
+        except OSError:
+            return
+        if mtime == self._db_mtime:
+            return
+        self._db_mtime = mtime
+
+        def work():
+            try:
+                lib = load_library(config.VDJ_DATABASE)
+            except Exception:
+                log.exception("Lettura di database.xml fallita")
+                return
+            QTimer.singleShot(0, self, lambda: self._set_library(lib))  # back to the GUI thread
+
+        threading.Thread(target=work, name="library", daemon=True).start()
+
+    def _set_library(self, lib: dict[str, Track]) -> None:
+        self.engine.library = lib
+        log.info("Libreria: %d brani", len(lib))
+        self.library_loaded.emit()
+
+    # ---- OS2L in, commands out ----
+    def _on_connection(self, ok: bool) -> None:
+        self.connected = ok
+        log.info("VirtualDJ %s", "connesso" if ok else "disconnesso")
+
+    def _on_message(self, msg: dict) -> None:
+        now = time.monotonic()
+        self._last_msg = now
+        meta = TELEMETRY_BY_ID.get(msg.get("id")) if msg.get("evt") == "cmd" else None
+        if meta and isinstance(msg.get("param"), (int, float)):
+            self.engine.on_sample(now, meta[0], meta[1], msg["param"] / TELEMETRY_SCALE)
+
+    def vdj_alive(self, now: float) -> bool:
+        return now - self._last_msg < SILENT_S
+
+    def _on_tick(self) -> None:
+        now = time.monotonic()
+        for cmd in self.engine.tick(now):
+            self._send(cmd)
+        if not self.engine.auto and not self.vdj_alive(now) and now - self._last_telemetry > 5:
+            # Manual mode only watches, but VirtualDJ must be asked to stream telemetry (read-only queries).
+            self._last_telemetry = now
+            self._send("telemetry.fast")
+            self._send("telemetry.slow")
+        s = self.session
+        if (s.index, s.deck) != (self.engine.index, self.engine.cur_deck):
+            s.index, s.deck = self.engine.index, self.engine.cur_deck
+            self.save_soon()
+
+    def _send(self, cmd) -> None:
+        if self.bridge is None:
+            log.info("(senza bridge) %s", cmd)
+        elif isinstance(cmd, Load):
+            self.bridge.load_track(cmd.deck, cmd.search_text)
+        else:
+            self.bridge.send(cmd)
+
+    # ---- user actions ----
+    def set_auto(self, auto: bool) -> None:
+        self.engine.set_auto(auto)
+        self.session.auto_mode = auto
+        self.save_soon()
+
+    def set_setlist(self, entries: list[Entry]) -> None:
+        """New order/content: the engine keeps following the entry that is currently playing."""
+        old, e = self.session.setlist, self.engine
+        cur = old[e.index] if 0 <= e.index < len(old) else None
+        self.session.setlist = entries
+        e.index = next((i for i, x in enumerate(entries) if x is cur), min(e.index, max(len(entries) - 1, 0)))
+        e.on_setlist_changed()
+        self.save_soon()
+        self.changed.emit()
+
+    def add_track(self, path: str, after_row: int | None) -> None:
+        entries = list(self.session.setlist)
+        entries.insert(len(entries) if after_row is None else after_row + 1, Entry(path))
+        self.set_setlist(entries)
+
+    def remove_rows(self, rows: list[int]) -> None:
+        self.set_setlist([x for i, x in enumerate(self.session.setlist) if i not in rows])
+
+    def transition_edited(self, reload_next: bool) -> None:
+        if reload_next:
+            self.engine.on_setlist_changed()
+        self.save_soon()
+
+    def save_soon(self) -> None:
+        self._save.start()
+
+    def flush(self) -> None:
+        storage.save_session(self.session)
+
+    def close(self) -> None:
+        self._tick.stop()
+        self.flush()
+        if self.server:
+            self.server.close()
+        if self.bridge:
+            self.bridge.close()
+
+
+def main() -> None:
+    from braindj.ui.main_window import MainWindow
+    from braindj.vdj.bridge import AhkBridge
+
+    app = QApplication(sys.argv)
+    config.DATA_DIR.mkdir(parents=True, exist_ok=True)
+    session = storage.load_session()
+    session.auto_mode = False  # always start in Manual: nothing plays by surprise
+    ctl = Controller(session, storage.load_profiles(), AhkBridge())
+    win = MainWindow(ctl)
+    win.show()
+    sys.exit(app.exec())
