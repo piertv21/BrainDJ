@@ -126,6 +126,12 @@ class Controller(QObject):
         self.session.auto_mode = auto
         self.save_soon()
 
+    def play_setlist(self, row: int) -> None:
+        """Play button of the setlist card: Automatic mode, starting from `row` (-1: where the engine is)."""
+        self.engine.start(self.engine.index if row < 0 else row)
+        self.session.auto_mode = True
+        self.save_soon()
+
     def set_setlist(self, entries: list[Entry]) -> None:
         """New order/content: the engine keeps following the entry that is currently playing."""
         old, e = self.session.setlist, self.engine

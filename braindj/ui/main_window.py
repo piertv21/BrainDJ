@@ -9,6 +9,7 @@ from braindj.engine import State, transition_start
 from braindj.ui import theme
 from braindj.ui.deck_card import DeckCard
 from braindj.ui.log_panel import LogPanel
+from braindj.ui.mode_switch import ModeSwitch
 from braindj.ui.search import SearchPanel
 from braindj.ui.setlist import SetlistView
 from braindj.ui.transition_editor import TransitionEditor
@@ -32,16 +33,15 @@ class MainWindow(QMainWindow):
 
         title = QLabel("BrainDJ")
         title.setStyleSheet("font-size: 16pt; font-weight: 800;")
-        self.vdj, self.mode, self.state = QLabel(), QLabel(), QLabel()
+        self.vdj, self.state = QLabel(), QLabel()
         self.state.setProperty("muted", True)
-        self.auto = QPushButton("Modalità automatica", checkable=True)
-        self.auto.setObjectName("auto")
+        self.auto = ModeSwitch()
         self.theme_btn = QPushButton()
         top = QHBoxLayout()
-        for w in (title, self.vdj, self.state):
+        for w in (title, self.vdj):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.mode, self.auto, self.theme_btn):
+        for w in (self.state, self.auto, self.theme_btn):
             top.addWidget(w)
         self.alarm = QLabel()
         self.alarm.setObjectName("alarm")
@@ -83,6 +83,7 @@ class MainWindow(QMainWindow):
         dismiss.clicked.connect(ctl.engine.clear_alarm)
         self.search.add.connect(lambda path: ctl.add_track(path, self.setlist.selected_row()))
         self.setlist.reordered.connect(ctl.set_setlist)
+        self.setlist.play_requested.connect(ctl.play_setlist)
         self.setlist.remove_requested.connect(ctl.remove_rows)
         for ed in self.editors.values():
             ed.changed.connect(ctl.transition_edited)
@@ -126,10 +127,9 @@ class MainWindow(QMainWindow):
         self.auto.blockSignals(True)
         self.auto.setChecked(e.auto)
         self.auto.blockSignals(False)
-        theme.set_badge(self.mode, "Attiva" if e.auto else "Manuale", "ok" if e.auto else "warn")
         theme.set_badge(self.vdj, "VirtualDJ connesso" if ctl.vdj_alive(now) else "VirtualDJ non connesso",
                         "ok" if ctl.vdj_alive(now) else "bad")
-        self.state.setText(STATE_TEXT[e.state] if e.auto else "")
+        self.state.setText(STATE_TEXT[e.state] if e.auto else "BrainDJ osserva soltanto: non invia comandi")
         self.alarm_bar.setVisible(bool(e.alarm))
         self.alarm.setText(e.alarm or "")
 

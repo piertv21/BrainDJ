@@ -27,16 +27,22 @@ QFrame#card QLabel {{ background: transparent; }}
 QLabel[muted="true"] {{ color: {t['muted']}; }}
 QLabel[mono="true"] {{ font-family: {MONO}; }}
 QLabel#disc {{ background: {t['accent']}; color: white; border-radius: 28px; font-size: 22pt; font-weight: 700; }}
-QLabel[badge] {{ border-radius: 9px; padding: 2px 10px; font-weight: 600; color: white; }}
-QLabel[badge="ok"] {{ background: {t['ok']}; }}
-QLabel[badge="warn"] {{ background: {t['warn']}; }}
-QLabel[badge="bad"] {{ background: {t['bad']}; }}
-QLabel[badge="off"] {{ background: {t['border']}; color: {t['muted']}; }}
+QLabel[badge], QFrame#card QLabel[badge] {{ border-radius: 9px; padding: 2px 10px; font-weight: 600; color: white; }}
+QLabel[badge="ok"], QFrame#card QLabel[badge="ok"] {{ background: {t['ok']}; }}
+QLabel[badge="warn"], QFrame#card QLabel[badge="warn"] {{ background: {t['warn']}; }}
+QLabel[badge="bad"], QFrame#card QLabel[badge="bad"] {{ background: {t['bad']}; }}
+QLabel[badge="off"], QFrame#card QLabel[badge="off"] {{ background: {t['border']}; color: {t['muted']}; }}
 QLabel#alarm {{ background: {t['bad']}; color: white; padding: 6px 12px; font-weight: 600; border-radius: 6px; }}
 QPushButton, QToolButton {{ background: {t['panel']}; border: 1px solid {t['border']}; border-radius: 6px; padding: 5px 12px; }}
 QPushButton:hover, QToolButton:hover {{ border-color: {t['accent']}; }}
-QPushButton#auto {{ font-weight: 700; padding: 6px 18px; }}
-QPushButton#auto:checked {{ background: {t['ok']}; border-color: {t['ok']}; color: white; }}
+QPushButton[seg="true"] {{ font-weight: 800; font-size: 10pt; letter-spacing: 1px; min-width: 120px; padding: 9px 18px;
+    background: {t['panel']}; color: {t['muted']}; border: 1px solid {t['border']}; }}
+QPushButton#segManual {{ border-top-right-radius: 0; border-bottom-right-radius: 0; }}
+QPushButton#segAuto {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-left: none; }}
+QPushButton#segManual:checked {{ background: {t['warn']}; border-color: {t['warn']}; color: #1b1f29; }}
+QPushButton#segAuto:checked {{ background: {t['ok']}; border-color: {t['ok']}; color: white; }}
+QPushButton#play {{ background: {t['accent']}; border-color: {t['accent']}; color: white; font-weight: 700; padding: 6px 16px; }}
+QPushButton#play:hover {{ background: {t['ok']}; border-color: {t['ok']}; }}
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{ background: {t['input']}; border: 1px solid {t['border']};
     border-radius: 5px; padding: 3px 6px; }}
 QComboBox QAbstractItemView {{ background: {t['panel']}; selection-background-color: {t['accent']}; }}

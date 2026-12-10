@@ -1,7 +1,8 @@
 """Setlist table: drag to reorder, current row highlighted."""
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QPushButton, QTableView, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QAbstractItemView, QHBoxLayout, QLabel, QPushButton, QTableView, QVBoxLayout,
+                               QWidget)
 
 from braindj import library
 from braindj.model import Entry
@@ -18,6 +19,7 @@ class SetlistView(QWidget):
     reordered = Signal(list)  # new list[Entry]
     remove_requested = Signal(list)  # rows
     selected = Signal(int)
+    play_requested = Signal(int)  # row to start from (the selected one), -1 for the current position
 
     def __init__(self):
         super().__init__()
@@ -47,8 +49,19 @@ class SetlistView(QWidget):
         bar = QHBoxLayout()
         bar.addStretch()
         bar.addWidget(remove)
+        play = QPushButton("▶  Avvia scaletta")
+        play.setObjectName("play")
+        play.setToolTip("Passa in automatico e fa partire la scaletta dal brano selezionato")
+        play.clicked.connect(lambda: self.play_requested.emit(-1 if self.selected_row() is None else self.selected_row()))
+        title = QLabel("Scaletta")
+        title.setStyleSheet("font-weight: 700; font-size: 12pt;")
+        head = QHBoxLayout()
+        head.addWidget(title)
+        head.addStretch()
+        head.addWidget(play)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
+        lay.addLayout(head)
         lay.addWidget(self.table, 1)
         lay.addLayout(bar)
         # An internal move is "insert the dropped row, then remove the source row": sync after the removal.

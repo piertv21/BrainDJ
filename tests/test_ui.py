@@ -80,3 +80,12 @@ def test_manual_by_default_and_toggle(window):
     assert not window.ctl.engine.auto
     window.auto.setChecked(True)
     assert window.ctl.engine.auto and window.ctl.session.auto_mode
+
+
+def test_play_button_starts_the_setlist_from_the_selected_row(window):
+    window.setlist.table.selectRow(2)
+    window.setlist.play_requested.emit(window.setlist.selected_row())
+    e = window.ctl.engine
+    assert e.auto and e.index == 2 and window.ctl.session.auto_mode
+    window.refresh()
+    assert window.auto.isChecked()
