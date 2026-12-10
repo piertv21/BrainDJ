@@ -6,7 +6,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
                                QSplitter, QToolButton, QVBoxLayout, QWidget)
 
-from braindj import library
+from braindj import config, library
 from braindj.model import Entry
 
 from braindj.engine import State, transition_start
@@ -91,6 +91,7 @@ class MainWindow(QMainWindow):
         self.setlist.reordered.connect(ctl.set_setlist)
         self.setlist.play_requested.connect(ctl.play_setlist)
         self.setlist.import_requested.connect(self._import_playlist)
+        self.setlist.clear_requested.connect(self._clear_setlist)
         self.setlist.remove_requested.connect(ctl.remove_rows)
         for n, card in self.decks.items():
             card.play_clicked.connect(lambda n=n: ctl.deck_command(n, "play"))
@@ -109,6 +110,14 @@ class MainWindow(QMainWindow):
     def closeEvent(self, ev):
         self.ctl.close()
         super().closeEvent(ev)
+
+    def _clear_setlist(self) -> None:
+        n = len(self.ctl.session.setlist)
+        if n and QMessageBox.question(
+                self, "Svuota scaletta", f"Vuoi togliere tutti i {n} brani dalla scaletta?\n"
+                "Le transizioni impostate andranno perse. Quello che sta suonando in VirtualDJ continua.",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+            self.ctl.set_setlist([])
 
     def _import_playlist(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, "Importa playlist", "", "Testo (*.txt);;Tutti i file (*)")
@@ -147,6 +156,7 @@ class MainWindow(QMainWindow):
     # ---- refresh ----
     def _library_loaded(self) -> None:
         self.search.set_library(self.ctl.engine.library)
+        self.search.set_online_options(library.online_search_options(config.VDJ_SETTINGS))
         self._force_refresh()
 
     def _force_refresh(self) -> None:

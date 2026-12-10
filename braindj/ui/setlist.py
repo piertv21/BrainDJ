@@ -51,6 +51,7 @@ class SetlistView(QFrame):
     selected = Signal(int)
     play_requested = Signal()  # always from the first song
     import_requested = Signal()
+    clear_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -87,6 +88,10 @@ class SetlistView(QFrame):
         imp.setCursor(Qt.PointingHandCursor)
         imp.setToolTip("Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)")
         imp.clicked.connect(self.import_requested)
+        clear = QPushButton("Svuota")
+        clear.setCursor(Qt.PointingHandCursor)
+        clear.setToolTip("Toglie tutti i brani dalla scaletta (chiede conferma)")
+        clear.clicked.connect(self.clear_requested)
         title = QLabel("Scaletta")
         title.setObjectName("section")
         self.hint = QLabel("Trascina ≡ per cambiare l'ordine")
@@ -95,6 +100,7 @@ class SetlistView(QFrame):
         head.addWidget(title)
         head.addWidget(self.hint)
         head.addStretch()
+        head.addWidget(clear)
         head.addWidget(imp)
         head.addWidget(play)
         lay = QVBoxLayout(self)

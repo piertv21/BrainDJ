@@ -26,12 +26,16 @@ class SearchPanel(QFrame):
         self.list.setSpacing(1)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setTextElideMode(Qt.ElideRight)
+        self.warn = QLabel(wordWrap=True)
+        self.warn.setObjectName("warn")
+        self.warn.hide()
         self.count = QLabel()
         self.count.setProperty("muted", True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 12, 14, 12)
         lay.addWidget(title)
         lay.addWidget(hint)
+        lay.addWidget(self.warn)
         lay.addWidget(self.box)
         lay.addWidget(self.list, 1)
         lay.addWidget(self.count)
@@ -41,6 +45,13 @@ class SearchPanel(QFrame):
     def set_library(self, lib: dict[str, library.Track]) -> None:
         self._lib = lib
         self._refresh()
+
+    def set_online_options(self, names: list[str]) -> None:
+        """Warns while VirtualDJ also searches streaming catalogs: BrainDJ loads the first search result."""
+        self.warn.setVisible(bool(names))
+        self.warn.setText("VirtualDJ cerca anche nei cataloghi online, quindi può caricare la versione in streaming "
+                          "invece di quella locale. In VirtualDJ: Impostazioni → Opzioni, cerca "
+                          + " e ".join(f"«{n}»" for n in names) + " e metti «no».")
 
     def set_used(self, paths: set[str]) -> None:
         self._used = paths

@@ -14,7 +14,7 @@ TOKENS = {
                   input="#f4f6fa", hover="#e8edf8", soft="rgba(37, 99, 235, 0.14)"),
 }
 CATEGORY = {"mix": "#3b82f6", "eq": "#a855f7", "fx": "#10b981"}  # block colors, same in both themes
-MONO = "Cascadia Mono, Consolas, monospace"
+MONO = "Montserrat"  # the whole app uses Montserrat (installed on this PC); Qt falls back if it is missing
 _current = "dark"
 
 
@@ -48,7 +48,7 @@ def stylesheet(theme: str) -> str:
     _current = theme
     t = TOKENS[theme]
     return f"""
-* {{ font-family: "Segoe UI"; font-size: 10pt; color: {t['text']}; }}
+* {{ font-family: "Montserrat"; font-size: 10pt; color: {t['text']}; }}
 QMainWindow, QDialog, QMenu {{ background: {t['bg']}; }}
 QWidget#root {{ background: {t['bg']}; }}
 QToolTip {{ background: {t['card']}; color: {t['text']}; border: 1px solid {t['border']}; padding: 4px 8px; }}
@@ -65,6 +65,7 @@ QLabel[badge="ok"], QFrame#card QLabel[badge="ok"] {{ background: {t['ok']}; }}
 QLabel[badge="warn"], QFrame#card QLabel[badge="warn"] {{ background: {t['warn']}; }}
 QLabel[badge="bad"], QFrame#card QLabel[badge="bad"] {{ background: {t['bad']}; }}
 QLabel[badge="off"], QFrame#card QLabel[badge="off"] {{ background: {t['hover']}; color: {t['muted']}; }}
+QLabel#warn, QFrame#card QLabel#warn {{ background: {t['warn']}; color: #1b1f29; padding: 6px 10px; border-radius: 8px; font-weight: 600; }}
 QLabel#alarm {{ background: {t['bad']}; color: white; padding: 8px 14px; font-weight: 600; border-radius: 10px; }}
 QPushButton, QToolButton {{ background: {t['panel']}; border: 1px solid {t['border']}; border-radius: 8px; padding: 6px 14px; }}
 QPushButton:hover, QToolButton:hover {{ background: {t['hover']}; border-color: {t['accent']}; }}
@@ -73,6 +74,8 @@ QToolButton#ghost:hover {{ background: {t['hover']}; }}
 QToolButton#round {{ background: {t['hover']}; border: none; border-radius: 22px; padding: 0; }}
 QToolButton#round:hover {{ background: {t['border']}; }}
 QToolButton#round[active="true"] {{ background: {t['accent']}; }}
+QToolButton#together {{ padding: 3px 8px; font-size: 9pt; color: {t['muted']}; }}
+QToolButton#together:checked {{ background: {t['accent']}; border-color: {t['accent']}; color: white; font-weight: 700; }}
 QToolButton#icon {{ background: transparent; border: none; border-radius: 8px; padding: 4px; }}
 QToolButton#icon:hover {{ background: {t['hover']}; }}
 QToolButton#icon[trash="true"]:hover {{ background: {t['bad']}; }}

@@ -167,6 +167,19 @@ def match_playlist(tracks: dict[str, Track], text: str) -> tuple[list[str], list
     return found, missing
 
 
+ONLINE_SEARCH_OPTIONS = ("searchInOnlineCatalogs", "searchInContentUnlimited")
+
+
+def online_search_options(settings: Path) -> list[str]:
+    """VirtualDJ options that add streaming results to the search BrainDJ loads from (they should be "no")."""
+    try:
+        root = ET.parse(settings).getroot()
+    except (OSError, ET.ParseError):
+        return []
+    return [name for name in ONLINE_SEARCH_OPTIONS
+            if any((e.text or "").strip().lower() == "yes" for e in root.iter(name))]
+
+
 _cover_index: tuple[Path, float, dict[str, Path]] | None = None  # (folder, its mtime, lowercase file name -> path)
 
 

@@ -128,3 +128,21 @@ def test_empty_search_lists_nothing(window):
     assert window.search.list.count() == 0
     window.search.box.setText("anna")
     assert window.search.list.count() == 1
+
+
+def test_clear_setlist_asks_first(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.No)
+    window._clear_setlist()
+    assert len(window.ctl.session.setlist) == 3
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    e, now = window.ctl.engine, time.monotonic()
+    e.set_auto(True)
+    for k in range(3):
+        e.on_sample(now + k * 0.2, 1, "elapsed_ms", 20000 + k * 200)
+        e.tick(now + k * 0.2)
+    window._clear_setlist()
+    assert window.ctl.session.setlist == []
+    e.tick(now + 1)
+    window.refresh()
+    assert window.setlist.model.rowCount() == 0

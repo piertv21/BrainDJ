@@ -83,3 +83,11 @@ def test_match_playlist_finds_plausible_tracks_and_reports_the_rest():
     assert [Path(p).name for p in found] == ["Anna - Unordered Cues.mp3", "No Cues.ogg"]
     assert missing == ["Nobody - Nothing Here"]
     assert library.best_match(LIB, track("Single End").path) is track("Single End")  # a full path matches exactly
+
+
+def test_online_search_options(tmp_path):
+    s = tmp_path / "settings.xml"
+    s.write_text("<settings><o><searchInOnlineCatalogs>yes</searchInOnlineCatalogs>"
+                 "<searchInContentUnlimited>no</searchInContentUnlimited></o></settings>", encoding="utf-8")
+    assert library.online_search_options(s) == ["searchInOnlineCatalogs"]
+    assert library.online_search_options(tmp_path / "missing.xml") == []
