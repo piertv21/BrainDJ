@@ -116,10 +116,20 @@ def main() -> None:
             stats[i][0] = 0
         print(time.strftime("%H:%M:%S"), " ".join(parts), flush=True)
 
+    last_msg = [0.0]
+    server.message.connect(lambda _m: last_msg.__setitem__(0, time.monotonic()))
     server.message.connect(on_message)
     server.disconnected.connect(lambda: log.info("VirtualDJ disconnesso"))
-    if bridge:
-        server.connected.connect(lambda: bridge.send("telemetry.start"))
+
+    def kick():
+        # VirtualDJ opens the OS2L connection only after an os2l_cmd runs, so start telemetry while silent.
+        if bridge and time.monotonic() - last_msg[0] > 2:
+            bridge.send("telemetry.start")
+
+    kicker = QTimer()
+    kicker.timeout.connect(kick)
+    kicker.start(2000)
+    kick()
     timer = QTimer()
     timer.timeout.connect(summary)
     timer.start(1000)
