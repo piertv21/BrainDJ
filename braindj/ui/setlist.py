@@ -1,7 +1,7 @@
 """Setlist table: drag the grip to reorder, trash to remove, current row highlighted."""
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, QPushButton, QStyledItemDelegate,
+from PySide6.QtWidgets import (QAbstractItemView, QFrame, QMenu, QHBoxLayout, QLabel, QPushButton, QStyledItemDelegate,
                                QTableView, QToolButton, QVBoxLayout)
 
 from braindj import library
@@ -49,7 +49,7 @@ class SetlistView(QFrame):
     reordered = Signal(list)  # new list[Entry]
     remove_requested = Signal(list)  # rows
     selected = Signal(int)
-    play_requested = Signal()  # always from the first song
+    play_requested = Signal(int)  # row to start from: 0 for the play button, the row for "Avvia playlist da qui"
     import_requested = Signal()
     clear_requested = Signal()
 
@@ -75,6 +75,8 @@ class SetlistView(QFrame):
         self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
         self.table.setIconSize(QSize(COVER, COVER))
         self.table.verticalHeader().hide()
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._context_menu)
         self.table.verticalHeader().setDefaultSectionSize(ROW_H)
         self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
         for col, w in ((GRIP, 44), (NUM, 32), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
@@ -83,7 +85,7 @@ class SetlistView(QFrame):
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
         play.setToolTip("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)")
-        play.clicked.connect(self.play_requested)
+        play.clicked.connect(lambda: self.play_requested.emit(0))
         imp = QPushButton("Importa playlist…")
         imp.setCursor(Qt.PointingHandCursor)
         imp.setToolTip("Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)")
@@ -156,6 +158,14 @@ class SetlistView(QFrame):
         b.setCursor(Qt.PointingHandCursor)
         b.clicked.connect(lambda: self._remove(entry_id))
         return b
+
+    def _context_menu(self, pos) -> None:
+        row = self.table.indexAt(pos).row()
+        if row < 0:
+            return
+        menu = QMenu(self)
+        menu.addAction("▶  Avvia playlist da qui", lambda: self.play_requested.emit(row))
+        menu.exec(self.table.viewport().mapToGlobal(pos))
 
     def dragging(self) -> bool:
         return self.table.state() == QAbstractItemView.DraggingState

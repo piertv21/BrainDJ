@@ -51,6 +51,9 @@ def stylesheet(theme: str) -> str:
 * {{ font-family: "Montserrat"; font-size: 10pt; color: {t['text']}; }}
 QMainWindow, QDialog, QMenu {{ background: {t['bg']}; }}
 QWidget#root {{ background: {t['bg']}; }}
+QMenu {{ border: 1px solid {t['border']}; padding: 4px; }}
+QMenu::item {{ padding: 6px 18px; border-radius: 6px; }}
+QMenu::item:selected {{ background: {t['accent']}; color: white; }}
 QToolTip {{ background: {t['card']}; color: {t['text']}; border: 1px solid {t['border']}; padding: 4px 8px; }}
 QFrame#card {{ background: {t['card']}; border: 1px solid {t['border']}; border-radius: 14px; }}
 QFrame#card QLabel {{ background: transparent; }}

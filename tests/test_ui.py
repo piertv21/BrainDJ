@@ -98,11 +98,16 @@ def test_manual_by_default_and_toggle(window):
 
 def test_play_button_always_starts_from_the_first_song(window):
     window.setlist.table.selectRow(2)
-    window.setlist.play_requested.emit()
+    window.setlist.play.click()
     e = window.ctl.engine
     assert e.auto and e.index == 0 and window.ctl.session.auto_mode
     window.refresh()
     assert window.auto.isChecked()
+
+
+def test_start_playlist_from_a_row(window):
+    window.setlist.play_requested.emit(2)  # what "Avvia playlist da qui" emits for the third row
+    assert window.ctl.engine.auto and window.ctl.engine.index == 2
 
 
 def test_clicking_a_library_track_appends_it(window):
