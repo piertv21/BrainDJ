@@ -369,9 +369,13 @@ class Engine:
             return False
         n, target, deadline = self._landing
         est = self.decks[n].est(now, self._ratio(n))
-        if now < deadline and (est is None or abs(est - target) > PREVIEW_LAND_TOL_S):
+        landed = est is not None and abs(est - target) <= PREVIEW_LAND_TOL_S
+        if now < deadline and not landed:
             return True
         self._landing = None
+        if not landed:
+            self._raise("Preview: il cursore non è arrivato al punto scelto. Controlla che in VirtualDJ ci siano "
+                        "le shortcut «BDJ dN.seek_…» (docs/virtualdj-shortcuts.md)")
         return False
 
     # ---- helpers ----

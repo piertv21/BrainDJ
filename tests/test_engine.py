@@ -383,3 +383,14 @@ def test_preview_of_another_entry_restarts_from_it():
     e.set_preview(1)
     sim.run(until=lambda: e.state is State.TRANSITION)
     assert e.index == 1 and sim.pos[e.cur_deck] == pytest.approx(30.0, abs=0.3)
+
+
+def test_preview_alarm_when_seek_keys_do_nothing():
+    sim, _ = three_songs()
+    e = sim.engine
+    apply = sim._apply
+    sim._apply = lambda cmd: None if isinstance(cmd, str) and "seek_" in cmd else apply(cmd)  # shortcuts missing
+    e.set_auto(True)
+    e.set_preview(0)
+    sim.run(until=lambda: e.alarm is not None)
+    assert "seek" in e.alarm
