@@ -14,7 +14,7 @@ from .model import CueRef, Session, Transition
 from .profiles import BUILTIN
 
 LENGTH_TOLERANCE_S = 1.0  # VirtualDJ reports the song length in whole seconds
-SYNC_MAX_RATIO = 1.1  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple: do not sync
+SYNC_MAX_RATIO = 1.25  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple (130 vs 90 went to 180): do not sync
 PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0

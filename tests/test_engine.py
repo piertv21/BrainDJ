@@ -394,3 +394,12 @@ def test_preview_alarm_when_seek_keys_do_nothing():
     e.set_preview(0)
     sim.run(until=lambda: e.alarm is not None)
     assert "seek" in e.alarm
+
+
+def test_sync_kept_for_a_ten_percent_gap():
+    a, b, c = track("alpha one", bpm=108.0), track("bravo two", bpm=98.0), track("charlie three")
+    sim = Sim([a, b, c], [entry(a, "classic_mix"), entry(b), Entry(c.path)])
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1)
+    assert "d2.play_sync" in names(sim) or "d2.sync" in names(sim)
+    assert not any("niente sync" in l for l in sim.logs)
