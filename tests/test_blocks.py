@@ -22,7 +22,8 @@ def test_decks_are_relative():
     assert expand(b, 1, {}) == [(0, "xf.left")]
     assert expand(b, 2, {}) == [(0, "xf.right")]
     assert expand(Block("play_incoming", {"sync": True}), 2, {}) == [(0, "d1.sync"), (0, "d1.play_sync")]
-    assert expand(Block("bass_swap", seconds=3), 2, {}) == [(3, "d2.eq_low_0"), (3, "d1.eq_low_50")]
+    assert [c for _, c in expand(Block("bass_swap", seconds=3), 2, {})] == ["d2.filter_50"] + ["d2.filter_up"] * 5 + [
+        "d1.filter_50"]
 
 
 def test_after_delays_every_command():
@@ -99,3 +100,19 @@ def test_parallel_blocks_share_a_start_and_the_longest_sets_the_pace():
     assert timeline(bs) == ([0, 0, 4, 4], 5)
     assert duration(bs) == 5
     assert timeline([Block("sync", {"deck": "incoming"}, seconds=2, with_prev=True)]) == ([0], 2)  # the first never waits
+
+
+def test_cassa_and_hihat_are_never_touched():
+    from braindj.profiles import BUILTIN
+    from braindj.vdj.shortcuts import SHORTCUTS
+    assert not any("eq_low" in s.action or "eq_high" in s.action or "Kick" in s.action or "HiHat" in s.action
+                   for s in SHORTCUTS.values())
+    for p in BUILTIN.values():
+        for b in p.blocks:
+            assert all("eq_low" not in c and "eq_high" not in c for _, c in expand(b, 1, {}))
+
+
+def test_old_cassa_hihat_blocks_become_filter():
+    assert Block("eq", {"deck": "incoming", "band": "low", "pct": 0}).params == {"deck": "incoming", "pct": 75.0}
+    b = Block("eq", {"deck": "outgoing", "band": "high", "pct": 0}, "over", 2)
+    assert (b.type, b.params["pct"], b.timing) == ("filter", 25.0, "over")

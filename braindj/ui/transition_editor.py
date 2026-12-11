@@ -14,7 +14,7 @@ from braindj.ui.setlist import fmt_time
 
 DEFAULTS = {
     "crossfader": {"to": "center"}, "play_incoming": {"sync": True}, "pause_outgoing": {}, "sync": {"deck": "incoming"},
-    "eq": {"deck": "outgoing", "band": "low", "pct": 0}, "bass_swap": {}, "filter": {"deck": "incoming", "pct": 50},
+    "eq": {"deck": "outgoing", "band": "mid", "pct": 0}, "bass_swap": {}, "filter": {"deck": "incoming", "pct": 50},
     "stems": {"deck": "incoming", "mode": "vocal_only"}, "effect": {"deck": "outgoing", "effect": "echo_out", "on": True},
     "loop": {"deck": "outgoing", "size": 4}, "key": {"deck": "incoming", "action": "up"},
     "pitch": {"deck": "incoming", "reset": False, "pct": 0.0},
@@ -33,7 +33,8 @@ FIELDS = {
     "sync": [("deck", "choice", _deck)],
     "eq": [("deck", "choice", _deck), ("band", "choice", lambda o, i: [(k, v) for k, v in BAND_LABEL.items()]),
            ("pct", "spin", (0, 100, 5, "%"))],
-    "filter": [("deck", "choice", _deck), ("pct", "spin", (0, 100, 5, "%"))],
+    # shown as -50..+50 around VirtualDJ's 50% (neutral): − = more bass, + = more treble
+    "filter": [("deck", "choice", _deck), ("pct", "spin", (-50, 50, 5, "", 50))],
     "stems": [("deck", "choice", _deck), ("mode", "choice", lambda o, i: [
         ("vocal_only", "solo voce"), ("instrumental", "strumentale"), ("no_bass", "senza bassi"), ("reset", "ripristina")])],
     "effect": [("deck", "choice", _deck), ("effect", "choice", lambda o, i: [
@@ -125,11 +126,13 @@ class BlockRow(QWidget):
     def _field(self, key, kind, opts, o, i) -> QWidget:
         value = self.block.params.get(key, DEFAULTS[self.block.type].get(key))
         if kind == "spin":
-            lo, hi, step, suffix = opts
+            lo, hi, step, suffix, base = (*opts, 0)[:5]  # base: stored value shown as 0
             w = QDoubleSpinBox(minimum=lo, maximum=hi, singleStep=step, decimals=1 if step < 1 else 0, suffix=suffix)
-            w.setValue(float(value if value is not None else 0))
+            w.setValue(float(value if value is not None else base) - base)
             w.setFixedWidth(84)
-            w.valueChanged.connect(lambda v: self._set(key, v if step < 1 else int(v)))
+            if base:
+                w.setToolTip("0 = nessuna modifica · verso − più bassi · verso + più alti")
+            w.valueChanged.connect(lambda v: self._set(key, v + base if step < 1 else int(v) + base))
             return w
         w = QComboBox()
         for v, label in opts(o, i):

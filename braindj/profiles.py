@@ -1,7 +1,7 @@
 """Built-in transition profiles: templates of blocks copied into a transition (no Qt)."""
 from dataclasses import dataclass
 
-from .blocks import Block, duration
+from .blocks import BASS_CUT_FILTER, Block, duration
 
 CUSTOM = "custom"
 
@@ -14,8 +14,12 @@ def _xf(to, timing="after", seconds=0.0):
     return _b("crossfader", timing, seconds, to=to)
 
 
-def _eq(deck, pct, timing="after", seconds=0.0, band="low"):
-    return _b("eq", timing, seconds, deck=deck, band=band, pct=pct)
+def _no_bass(deck, timing="after", seconds=0.0):
+    return _b("filter", timing, seconds, deck=deck, pct=BASS_CUT_FILTER)
+
+
+def _flat(deck, timing="after", seconds=0.0):
+    return _b("filter", timing, seconds, deck=deck, pct=50)
 
 
 @dataclass(frozen=True)
@@ -36,11 +40,11 @@ _PLAY = _b("play_incoming", sync=True)
 
 BUILTIN = {p.id: p for p in (
     Profile("classic_mix", "Classic Mix", (
-        _xf("outgoing"), _eq("incoming", 0), _PLAY,
-        _xf("center", "over", 3), _eq("outgoing", 0, "over", 1.5), _eq("incoming", 50, "over", 1.5),
+        _xf("outgoing"), _no_bass("incoming"), _PLAY,
+        _xf("center", "over", 3), _no_bass("outgoing", "over", 1.5), _flat("incoming", "over", 1.5),
         _xf("incoming", "over", 2))),
     Profile("bass_swap", "Bass Swap", (
-        _xf("outgoing"), _eq("incoming", 0), _PLAY, _xf("center"),
+        _xf("outgoing"), _no_bass("incoming"), _PLAY, _xf("center"),
         _b("bass_swap", seconds=8), _xf("incoming", "over", 4))),
     Profile("quick_mix", "Quick Mix", (_xf("outgoing"), _PLAY, _xf("incoming", "over", 2))),
     Profile("filter_mix", "Filter Mix", (

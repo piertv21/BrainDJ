@@ -4,7 +4,7 @@ Blocks run in sequence. "after" = wait `seconds`, then act instantly. "over" = r
 (rampable types only). A block with `with_prev` starts together with the previous one (e.g. crossfader and filter
 ramps at once); the next sequential block waits for the longest of the group. Decks are relative ("outgoing"/"incoming") and resolved with the outgoing deck number.
 
-`levels` is the engine's view of the knobs (keys "xf", "d1.eq_low", "d2.filter", "d1.pitch", values in %).
+`levels` is the engine's view of the knobs (keys "xf", "d1.eq_mid", "d2.filter", "d1.pitch", values in %).
 `expand` reads the ramp start from it and writes the new target back; missing keys use DEFAULT_LEVEL.
 """
 from dataclasses import dataclass, field, replace
@@ -14,11 +14,13 @@ PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 
 DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "no_bass": "stems_nobass",
                "reset": "stems_reset"}
-BANDS = ("low", "mid", "high", "vocal", "melody")  # vocal/melody = the Vocal and Instru stems as EQ knobs
+BANDS = ("mid", "vocal", "melody")  # vocal/melody = the Vocal and Instru stems as EQ knobs
 ISOLATE = {"vocal": "melody", "melody": "vocal"}  # 100% of one = solo, so the other goes to 0%
-# Names of the mixer knobs when VirtualDJ's EQ is in Stems mode (verified): high = HIHAT, mid = MEL / VOX, low = CASSA.
-BAND_LABEL = {"high": "HiHat (alti)", "mid": "Mel/Vox (taglio medi)", "low": "Cassa (bassi)",
-              "vocal": "Voce (100% = solo voce)", "melody": "Melodia (100% = solo melodia)"}
+# With the mixer EQ in Stems mode, low = Kick and high = HiHat: BrainDJ never touches them.
+# Bass and treble go through the filter instead: below 50% = more bass (low-pass), above 50% = more treble.
+BAND_LABEL = {"mid": "Mel/Vox (taglio medi)", "vocal": "Voce (100% = solo voce)",
+              "melody": "Melodia (100% = solo melodia)"}
+BASS_CUT_FILTER = 75.0  # filter % that takes the bass away (bass swap, old "Cassa 0%" blocks)
 
 
 @dataclass(frozen=True)
@@ -64,6 +66,11 @@ class Block:
             raise ValueError(f"block {self.type!r} cannot ramp")
         if self.seconds < 0:
             raise ValueError("negative seconds")
+        if self.type == "eq" and self.params.get("band") in ("low", "high"):
+            # Saved before Cassa/HiHat were banned: the filter does the job (bass cut = above 50%, treble cut = below).
+            cut = (50 - float(self.params.get("pct", 50))) / 2
+            pct = 50 + cut if self.params["band"] == "low" else 50 - cut
+            self.type, self.params = "filter", {"deck": self.params.get("deck", "outgoing"), "pct": pct}
 
 
 def timeline(blocks: list[Block]) -> tuple[list[float], float]:
@@ -124,10 +131,11 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         return [(t, f"d{out_deck}.pause")]
     if b.type == "sync":
         return [(t, f"d{_deck(p['deck'], out_deck)}.sync")]
-    if b.type == "bass_swap":
+    if b.type == "bass_swap":  # the outgoing track loses its bass, the incoming one gets it back (filter neutral)
         o, i = out_deck, 3 - out_deck
-        levels[f"d{o}.eq_low"], levels[f"d{i}.eq_low"] = 0.0, 50.0
-        return [(t, f"d{o}.eq_low_0"), (t, f"d{i}.eq_low_50")]
+        cut = Block("filter", {"deck": "outgoing", "pct": BASS_CUT_FILTER}, seconds=t)
+        back = Block("filter", {"deck": "incoming", "pct": 50}, seconds=t)
+        return sorted(expand(cut, out_deck, levels) + expand(back, out_deck, levels), key=lambda c: c[0])
     if b.type in ("eq", "filter", "pitch"):
         n = _deck(p["deck"], out_deck)
         if b.type == "eq":
@@ -183,7 +191,8 @@ def describe(b: Block, out_deck: int) -> str:
     if b.type == "eq":
         return f"EQ {BAND_LABEL[p['band']]} deck {d} al {p['pct']:g}%"
     if b.type == "filter":
-        return f"Filtro deck {d} al {p['pct']:g}%"
+        v = p["pct"] - 50
+        return f"Filtro deck {d} " + ("neutro" if not v else f"{v:+g} ({'più alti' if v > 0 else 'più bassi'})")
     if b.type == "pitch":
         return f"Pitch deck {d} " + ("originale" if p.get("reset") or not p.get("pct") else f"{p['pct']:+g}%")
     if b.type == "stems":

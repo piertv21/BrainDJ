@@ -28,7 +28,7 @@ class Shortcut:
         return mods + "{" + key.capitalize() + "}"
 
 
-STEMS = ("Vocal", "Instru", "Bass", "Kick", "HiHat")
+STEMS = ("Vocal", "Instru", "Bass")  # Kick (CASSA) and HiHat are never touched
 EFFECTS = (  # (command suffix, VirtualDJ effect name)
     ("echo_out", "Echo Out"),
     ("echo", "Echo"),
@@ -92,14 +92,13 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
     ]
     cmds += [(f"goto_cue{k}", str(k), f"{d} goto_cue {k}", f"Vai alla cue {k}") for k in range(1, 9)]
     cmds.append(("reset", "9",
-                 f"{d} eq_low 50% & {d} eq_mid 50% & {d} eq_high 50% & {d} filter 50% & "
+                 f"{d} eq_mid 50% & {d} filter 50% & "
                  f"{_fx_off(d, n)} & {d} loop_exit & {d} key 0 & " + _stems(n, {}),
-                 "Reset completo del deck (EQ, filtro, effetti, loop, key, stem)"))
+                 "Reset del deck (Mel/Vox, filtro, effetti, loop, key, stem; Cassa e HiHat non si toccano)"))
     # Vox and Mel are stem levels that behave like EQ knobs ("Mel" is VirtualDJ's Instru stem, as on its Melody pad).
     # Letters and digits are all taken, so they use F17-F24 (no clash with manual use).
     for band, keys, name, verb in (
-        ("low", ["Z", "X", "C", "V"], "bassi (Cassa)", "eq_low"), ("mid", ["A", "S", "D", "F"], "medi (Mel/Vox)", "eq_mid"),
-        ("high", ["Q", "W", "E", "R"], "alti (HiHat)", "eq_high"),
+        ("mid", ["A", "S", "D", "F"], "medi (Mel/Vox)", "eq_mid"),
         ("vocal", ["F17", "F18", "F19", "F20"], "solo voce (stem Vocal)", "stem 'Vocal'"),
         ("melody", ["F21", "F22", "F23", "F24"], "solo melodia (stem Instru)", "stem 'Instru'"),
     ):
@@ -108,9 +107,9 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
         ):
             cmds.append((f"eq_{band}_{suffix}", key, f"{d} {verb} {value}", f"EQ {name}: {what}"))
     cmds += [
-        ("filter_50", "T", f"{d} filter 50%", "Filtro off (50%)"),
-        ("filter_up", "Y", f"{d} filter +5%", "Filtro +5% (verso passa-alto)"),
-        ("filter_down", "U", f"{d} filter -5%", "Filtro -5% (verso passa-basso)"),
+        ("filter_50", "T", f"{d} filter 50%", "Filtro neutro (50%)"),
+        ("filter_up", "Y", f"{d} filter +5%", "Filtro +5% (più alti, meno bassi)"),
+        ("filter_down", "U", f"{d} filter -5%", "Filtro -5% (più bassi, meno alti)"),
         ("key_up", "G", f"{d} key_move +1", "Key +1 semitono"),
         ("key_down", "H", f"{d} key_move -1", "Key -1 semitono"),
         ("key_reset", "J", f"{d} key 0", "Key originale"),
