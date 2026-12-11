@@ -21,7 +21,7 @@ def test_decks_are_relative():
     b = Block("crossfader", {"to": "outgoing"})
     assert expand(b, 1, {}) == [(0, "xf.left")]
     assert expand(b, 2, {}) == [(0, "xf.right")]
-    assert expand(Block("play_incoming", {"sync": True}), 2, {}) == [(0, "d1.play_sync")]
+    assert expand(Block("play_incoming", {"sync": True}), 2, {}) == [(0, "d1.sync"), (0, "d1.play_sync")]
     assert expand(Block("bass_swap", seconds=3), 2, {}) == [(3, "d2.eq_low_0"), (3, "d1.eq_low_50")]
 
 

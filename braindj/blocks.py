@@ -117,7 +117,9 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         return _level("xf", "xf", {0: "xf.left", 50: "xf.center", 100: "xf.right"}, "xf.up", "xf.down",
                       pct, b, levels)
     if b.type == "play_incoming":
-        return [(t, f"d{3 - out_deck}.{'play_sync' if p.get('sync') else 'play'}")]
+        i = 3 - out_deck
+        # play_sync only starts on the beat; the tempo is matched by sync
+        return [(t, f"d{i}.sync"), (t, f"d{i}.play_sync")] if p.get("sync") else [(t, f"d{i}.play")]
     if b.type == "pause_outgoing":
         return [(t, f"d{out_deck}.pause")]
     if b.type == "sync":
