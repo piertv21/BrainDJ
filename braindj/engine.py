@@ -19,6 +19,8 @@ PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopp
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0
 RESTART_HOLD_S = 1.0  # after "start": time for the paused decks to stop reporting motion
+PREVIEW_PREROLL_S = 5.0  # preview: the outgoing track restarts this long before the transition
+PREVIEW_WAIT_S = 3.0  # preview: after the transition, let the incoming track play this long, then rewind
 
 
 class State(Enum):
@@ -73,11 +75,23 @@ def transition_start(track: Track, tr: Transition) -> float:
     return max(pos, 0.0)
 
 
+def seek_commands(deck: int, track: Track, target: float) -> list[str]:
+    """Commands that move deck `deck` to about `target` s: jump to the nearest cue (or the start), then 10 s / 1 s steps."""
+    anchors = [(0.0, f"d{deck}.goto_start")] + [(c.pos, f"d{deck}.goto_cue{c.num}") for c in track.cues]
+    pos, cmd = min(anchors, key=lambda a: abs(target - a[0]))
+    delta = round(target - pos)  # whole seconds are enough for a preview
+    tens, ones = divmod(abs(delta), 10)
+    way = "fwd" if delta > 0 else "back"
+    return [cmd] + [f"d{deck}.seek_{way}10"] * tens + [f"d{deck}.seek_{way}1"] * ones
+
+
 class Engine:
     def __init__(self, session: Session, library: dict[str, Track], log=None):
         self.session, self.library = session, library
         self.log = log or (lambda msg: None)
         self.auto = False
+        self.preview = False  # loop the current transition: restart PREVIEW_PREROLL_S before it, again and again
+        self._preview_armed = False
         self.state = State.IDLE
         self.index = session.index
         self.cur_deck = session.deck
@@ -101,8 +115,12 @@ class Engine:
         if auto == self.auto:
             return
         self.auto = auto
-        self._sched, self._job, self.state = [], None, State.IDLE
+        self._sched, self._job, self.state, self._preview_armed = [], None, State.IDLE, False
         self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
+
+    def set_preview(self, on: bool) -> None:
+        self.preview, self._preview_armed = on, False
+        self.log("Preview della transizione attiva" if on else "Preview disattivata: la scaletta prosegue")
 
     def start(self, index: int) -> None:
         """Play button: go Automatic and start the setlist at `index`; whatever is playing is paused first."""
@@ -120,6 +138,7 @@ class Engine:
 
     def on_setlist_changed(self) -> None:
         """The next track may have changed: drop a preloaded/loading next track (its deck is not playing)."""
+        self._preview_armed = False
         if self.state in (State.PRELOADING, State.READY):
             self._job, self.state = None, State.PLAYING
 
@@ -277,7 +296,10 @@ class Engine:
                 self._pause_t = now
                 self.log(f"Deck {'AB'[other - 1]} è fuori dal mix: lo fermo per caricare il brano successivo")
         d = self.decks[self.cur_deck]
-        if not nxt or not d.playing:
+        if nxt and self.preview and self.state is State.READY and not self._preview_armed:
+            out += self._preview_rewind(now)
+            return
+        if not nxt or not d.playing or now < self._hold_until:
             return
         ratio = self._ratio(self.cur_deck)
         start = self._start_at(self.index)
@@ -309,12 +331,28 @@ class Engine:
             out.append(self._sched.pop(0)[1])
         if self._sched or now < self._end:
             return
+        if self.preview:
+            if now >= self._end + PREVIEW_WAIT_S:
+                out += self._preview_rewind(now)
+            return
         o = self.cur_deck  # the outgoing deck keeps playing unless the transition has a "pause outgoing" block
         self._pause_t = now
         self.index += 1
         self.cur_deck = 3 - o
         self.state = State.PLAYING
         self.log(f"Transizione finita: ora in onda il brano n. {self.index + 1} sul Deck {'AB'[self.cur_deck - 1]}")
+
+    def _preview_rewind(self, now) -> list:
+        """Preview: incoming deck back to its start cue (paused), outgoing PREVIEW_PREROLL_S before the transition."""
+        o, i = self.cur_deck, 3 - self.cur_deck
+        cur, nxt, tr = self._track(self.index), self._track(self.index + 1), self.transition(self.index)
+        target = max(self._start_at(self.index) - PREVIEW_PREROLL_S, 0.0)
+        self._preview_armed, self._missed, self.state = True, None, State.READY
+        self._hold_until = now + RESTART_HOLD_S  # telemetry still shows the old position for a moment
+        self.xf = 0.0 if o == 1 else 100.0
+        self.log(f"Preview: riparto {PREVIEW_PREROLL_S:.0f}s prima della transizione")
+        return [f"d{i}.pause", f"d{i}.reset", f"d{i}.pitch_reset", self._goto(i, nxt, tr.incoming_cue),
+                f"d{o}.reset", "xf.left" if o == 1 else "xf.right", *seek_commands(o, cur, target), f"d{o}.play"]
 
     # ---- helpers ----
     def _with_safe_sync(self, blocks: list[Block]) -> list[Block]:

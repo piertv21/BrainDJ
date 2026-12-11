@@ -133,6 +133,13 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
         ("pitch_down", "F15", f"{d} pitch -0.2%", "Pitch -0,2%"),
         ("pitch_reset", "F16", f"{d} pitch_zero", "Pitch originale (subito)"),
     ]
+    # Relative seeks for the transition preview: anchor on a cue or the start, then step (arrows: free in the mapper).
+    cmds += [
+        ("seek_back1", "LEFT", f"{d} goto -1000ms", "Indietro di 1 s"),
+        ("seek_fwd1", "RIGHT", f"{d} goto +1000ms", "Avanti di 1 s"),
+        ("seek_back10", "DOWN", f"{d} goto -10000ms", "Indietro di 10 s"),
+        ("seek_fwd10", "UP", f"{d} goto +10000ms", "Avanti di 10 s"),
+    ]
     # Letters, digits and SHIFT+F1-F24 are all taken: these use CTRL+F13-F22 (keyboard-less), 5 per deck.
     extra = [
         ("fx_hp8", _fx_fade_sweep(d, n, "filter hp", "HP"), "FX Fade HP 8 (filtro passa-alto in 8 battiti)"),

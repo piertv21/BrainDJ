@@ -18,6 +18,7 @@ def test_ahk_conversion():
     assert Shortcut("a", "ALT++", "", "").ahk == "!{+}"
     assert Shortcut("a", "CTRL+SHIFT+0", "", "").ahk == "^+0"
     assert Shortcut("a", "CTRL+SHIFT+F13", "", "").ahk == "^+{F13}"
+    assert Shortcut("a", "CTRL+ALT+SHIFT+UP", "", "").ahk == "^!+{Up}"
 
 
 def test_every_deck_command_exists_for_both_decks():

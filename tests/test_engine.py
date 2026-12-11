@@ -1,7 +1,7 @@
 """Engine simulation: a fake VirtualDJ (virtual clock, positions, loads) drives the engine through tick()."""
 import pytest
 
-from braindj.engine import Engine, Load, State
+from braindj.engine import Engine, Load, State, seek_commands
 from braindj.library import Cue, Track
 from braindj.model import CueRef, Entry, Session, Transition
 from braindj.profiles import BUILTIN
@@ -50,6 +50,8 @@ class Sim:
             self.playing[deck] = True
         elif verb == "pause":
             self.playing[deck] = False
+        elif verb.startswith("seek_"):
+            self.pos[deck] = max(0.0, self.pos[deck] + (1 if "fwd" in verb else -1) * int(verb.split("_")[1].strip("fwdback")))
         elif verb == "goto_start":
             self.pos[deck] = 0.0
         elif verb.startswith("goto_cue"):
@@ -314,9 +316,33 @@ def test_dropped_sync_hands_its_group_to_the_next_block():
         ("crossfader", False, False), ("play_incoming", False, False), ("pause_outgoing", True, False)]
 
 
+def test_seek_commands_anchor_on_the_nearest_cue():
+    t = track("x", length=200.0, cues=((3, 10.0), (1, 150.0)))
+    assert seek_commands(1, t, 143.0) == ["d1.goto_cue1"] + ["d1.seek_back1"] * 7
+    assert seek_commands(2, t, 34.4) == ["d2.goto_cue3"] + ["d2.seek_fwd10"] * 2 + ["d2.seek_fwd1"] * 4
+    assert seek_commands(1, t, 2.0) == ["d1.goto_start", "d1.seek_fwd1", "d1.seek_fwd1"]
+
+
 def test_incoming_can_start_at_the_song_start():
     sim, (a, b, c) = three_songs()
     sim.engine.session.setlist[0].transition.incoming_cue.cue_num = 0
     sim.engine.set_auto(True)
     sim.run(until=lambda: sim.engine.state is State.READY)
     assert "d2.goto_start" in names(sim) and "d2.goto_cue1" not in names(sim)
+
+
+def test_preview_loops_the_transition():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    e.set_preview(True)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    assert sim.pos[1] == pytest.approx(30.0, abs=0.3)  # end cue at 30 s
+    for _ in range(2):
+        sim.run(until=lambda: e.state is State.READY)  # transition, 3 s on the incoming track, then rewind
+        assert e.index == 0 and e.cur_deck == 1
+        assert not sim.playing[2] and sim.pos[2] == 2.0  # incoming back on its start cue, paused
+        assert sim.playing[1] and sim.pos[1] == pytest.approx(25.0, abs=0.1) and sim.xf == 0
+        sim.run(until=lambda: e.state is State.TRANSITION)
+    e.set_preview(False)
+    sim.run(until=lambda: e.index == 1 and e.state is not State.TRANSITION)

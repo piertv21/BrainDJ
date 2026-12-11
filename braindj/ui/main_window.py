@@ -39,6 +39,11 @@ class MainWindow(QMainWindow):
         self.vdj, self.state = QLabel(), QLabel()
         self.state.setProperty("muted", True)
         self.auto = ModeSwitch()
+        self.preview = QPushButton("Preview", checkable=True)
+        self.preview.setProperty("chip", "profile")
+        self.preview.setCursor(Qt.PointingHandCursor)
+        self.preview.setToolTip("Prova la transizione in corso: riparte 5 s prima, la suona e dopo 3 s ricomincia "
+                                "(il brano entrante torna al suo punto di partenza). Spegni per proseguire la scaletta.")
         self.theme_btn = QToolButton()
         self.theme_btn.setObjectName("ghost")
         top = QHBoxLayout()
@@ -46,7 +51,7 @@ class MainWindow(QMainWindow):
         for w in (self.logo, self.vdj):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.state, self.auto, self.theme_btn):
+        for w in (self.state, self.preview, self.auto, self.theme_btn):
             top.addWidget(w)
         self.alarm = QLabel()
         self.alarm.setObjectName("alarm")
@@ -86,6 +91,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self.auto.toggled.connect(ctl.set_auto)
+        self.preview.toggled.connect(ctl.set_preview)
         self.theme_btn.clicked.connect(self._toggle_theme)
         dismiss.clicked.connect(ctl.engine.clear_alarm)
         self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
@@ -170,6 +176,9 @@ class MainWindow(QMainWindow):
         self.auto.blockSignals(True)
         self.auto.setChecked(e.auto)
         self.auto.blockSignals(False)
+        self.preview.blockSignals(True)
+        self.preview.setChecked(e.preview)
+        self.preview.blockSignals(False)
         theme.set_badge(self.vdj, "VirtualDJ connesso" if ctl.vdj_alive(now) else "VirtualDJ non connesso",
                         "ok" if ctl.vdj_alive(now) else "bad")
         self.state.setText(STATE_TEXT[e.state] if e.auto else "BrainDJ osserva soltanto: non invia comandi")
