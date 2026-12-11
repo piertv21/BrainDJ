@@ -90,6 +90,10 @@ QPushButton#segAuto:checked {{ background: {t['ok']}; border-color: {t['ok']}; c
 QPushButton#play {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {t['accent']}, stop:1 {t['accent2']});
     border: none; color: white; font-weight: 700; padding: 8px 20px; border-radius: 18px; }}
 QPushButton#play:hover {{ background: {t['accent2']}; }}
+QPushButton#preview {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {t['accent']}, stop:1 {t['accent2']});
+    border: 2px solid transparent; color: white; font-weight: 700; font-size: 9pt; padding: 2px 12px; border-radius: 12px; }}
+QPushButton#preview:hover {{ background: {t['accent2']}; }}
+QPushButton#preview:checked {{ background: {t['accent2']}; border-color: white; }}
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{ background: {t['input']}; border: 1px solid {t['border']};
     border-radius: 8px; padding: 4px 8px; }}
 QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus {{ border-color: {t['accent']}; }}

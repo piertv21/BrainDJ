@@ -63,6 +63,7 @@ class Session:
     auto_mode: bool = False
     theme: str = "dark"
     default_profile: str = "classic_mix"
+    preview_preroll_s: float = 8.0  # preview: the outgoing track restarts this long before the transition
     index: int = 0  # current entry
     deck: int = 1  # deck the current entry plays on
     setlist: list[Entry] = field(default_factory=list)
@@ -70,7 +71,7 @@ class Session:
     def to_dict(self) -> dict:
         return {"version": VERSION,
                 "settings": {"auto_mode": self.auto_mode, "theme": self.theme,
-                             "default_profile": self.default_profile},
+                             "default_profile": self.default_profile, "preview_preroll_s": self.preview_preroll_s},
                 "current": {"index": self.index, "deck": self.deck},
                 "setlist": [e.to_dict() for e in self.setlist]}
 

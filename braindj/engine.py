@@ -19,7 +19,6 @@ PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopp
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0
 RESTART_HOLD_S = 1.0  # after "start": time for the paused decks to stop reporting motion
-PREVIEW_PREROLL_S = 8.0  # preview: the outgoing track restarts this long before the transition
 PREVIEW_LAND_TOL_S = 1.5  # preview: the seek is done when the position is this close to the target...
 PREVIEW_LAND_TIMEOUT_S = 5.0  # ...or after this long (the seek keys go out one at a time through AutoHotkey)
 PREVIEW_WAIT_S = 3.0  # preview: after the transition, let the incoming track play this long, then rewind
@@ -355,12 +354,13 @@ class Engine:
         """Preview: incoming deck back to its start cue (paused), outgoing PREVIEW_PREROLL_S before the transition."""
         o, i = self.cur_deck, 3 - self.cur_deck
         cur, nxt, tr = self._track(self.index), self._track(self.index + 1), self.transition(self.index)
-        target = max(self._start_at(self.index) - PREVIEW_PREROLL_S, 0.0)
+        preroll = self.session.preview_preroll_s
+        target = max(self._start_at(self.index) - preroll, 0.0)
         self._preview_armed, self._missed, self.state = True, None, State.READY
         self._hold_until = now + RESTART_HOLD_S  # telemetry still shows the old position for a moment
         self._landing = (o, target, now + PREVIEW_LAND_TIMEOUT_S)
         self.xf = 0.0 if o == 1 else 100.0
-        self.log(f"Preview: riparto {PREVIEW_PREROLL_S:.0f}s prima della transizione")
+        self.log(f"Preview: riparto {preroll:.0f}s prima della transizione")
         return [f"d{i}.pause", f"d{i}.reset", f"d{i}.pitch_reset", self._goto(i, nxt, tr.incoming_cue),
                 f"d{o}.pause", f"d{o}.reset", "xf.left" if o == 1 else "xf.right", *seek_commands(o, cur, target), f"d{o}.play"]
 

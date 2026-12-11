@@ -79,7 +79,7 @@ class SetlistView(QFrame):
         self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
         for col, w in ((GRIP, 44), (NUM, 32), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
             self.table.setColumnWidth(col, w)
-        play = self.play = QPushButton("▶  Avvia scaletta")
+        play = self.play = QPushButton("▶  Avvia playlist")
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
         play.setToolTip("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)")

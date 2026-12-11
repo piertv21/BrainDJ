@@ -196,9 +196,13 @@ class TransitionEditor(QFrame):
             b = _chip(f"+ {d.label}", "add", color=theme.CATEGORY[d.category])
             b.clicked.connect(lambda _=False, t=type_: self._add(t))
             adders.addWidget(b)
-        self.preview = _chip("▶ Preview", "profile", checkable=True)
-        self.preview.setToolTip("Prova questa transizione: il brano riparte 8 s prima, la transizione suona e dopo 3 s "
-                                "ricomincia (il brano entrante torna al suo punto di partenza). Spegni per proseguire.")
+        self.preview = QPushButton("▶  Preview", checkable=True)
+        self.preview.setObjectName("preview")
+        self.preview.setCursor(Qt.PointingHandCursor)
+        self.preview.setToolTip("Prova questa transizione: il brano riparte qualche secondo prima (vedi Impostazioni), "
+                                "la transizione suona e dopo 3 s ricomincia (il brano entrante torna al suo punto di "
+                                "partenza). Spegni per proseguire.")
+        self.preview.toggled.connect(self._preview_text)
         self.preview.toggled.connect(self.preview_toggled)
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
@@ -229,6 +233,10 @@ class TransitionEditor(QFrame):
             self.preview.blockSignals(True)
             self.preview.setChecked(on)
             self.preview.blockSignals(False)
+            self._preview_text(on)
+
+    def _preview_text(self, on: bool) -> None:
+        self.preview.setText("■  Ferma preview" if on else "▶  Preview")
 
     # ---- loading an entry ----
     def show_entry(self, entry: Entry | None, track: Track | None, nxt: Track | None, out_deck: int,

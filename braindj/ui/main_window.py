@@ -3,8 +3,9 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QFileDialog, QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton,
-                               QSplitter, QToolButton, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+                               QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from braindj import config, library
 from braindj.model import Entry
@@ -41,12 +42,15 @@ class MainWindow(QMainWindow):
         self.auto = ModeSwitch()
         self.theme_btn = QToolButton()
         self.theme_btn.setObjectName("ghost")
+        self.settings_btn = QToolButton(text="⚙")
+        self.settings_btn.setObjectName("ghost")
+        self.settings_btn.setToolTip("Impostazioni")
         top = QHBoxLayout()
         top.setSpacing(12)
         for w in (self.logo, self.vdj):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.state, self.auto, self.theme_btn):
+        for w in (self.state, self.auto, self.settings_btn, self.theme_btn):
             top.addWidget(w)
         self.alarm = QLabel()
         self.alarm.setObjectName("alarm")
@@ -87,6 +91,7 @@ class MainWindow(QMainWindow):
 
         self.auto.toggled.connect(ctl.set_auto)
         self.theme_btn.clicked.connect(self._toggle_theme)
+        self.settings_btn.clicked.connect(self._settings)
         dismiss.clicked.connect(ctl.engine.clear_alarm)
         self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
         self.setlist.reordered.connect(ctl.set_setlist)
@@ -139,6 +144,20 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, "Importa playlist", msg)
         else:
             QMessageBox.information(self, "Importa playlist", msg)
+
+    def _settings(self) -> None:
+        """Program settings; every change is saved at once."""
+        s = self.ctl.session
+        dlg = QDialog(self, windowTitle="Impostazioni")
+        preroll = QDoubleSpinBox(minimum=2, maximum=60, singleStep=1, decimals=0, suffix=" s", value=s.preview_preroll_s)
+        preroll.setToolTip("Con Preview acceso, il brano uscente riparte questo tempo prima dell'inizio della transizione")
+        preroll.valueChanged.connect(lambda v: (setattr(s, "preview_preroll_s", v), self.ctl.save_soon()))
+        form = QFormLayout(dlg)
+        form.addRow("Preview: riparti prima della transizione di", preroll)
+        ok = QDialogButtonBox(QDialogButtonBox.Close)
+        ok.rejected.connect(dlg.accept)
+        form.addRow(ok)
+        dlg.exec()
 
     # ---- theme ----
     def _toggle_theme(self) -> None:

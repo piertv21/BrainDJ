@@ -344,6 +344,7 @@ def test_incoming_can_start_at_the_song_start():
 def test_preview_loops_the_transition():
     sim, _ = three_songs()
     e = sim.engine
+    e.session.preview_preroll_s = 8.0
     e.set_auto(True)
     e.set_preview(0)
     sim.run(until=lambda: e.state is State.TRANSITION)
@@ -360,17 +361,18 @@ def test_preview_loops_the_transition():
 
 
 def test_preview_waits_for_slow_seek_keys():
-    """Seek keys arrive one by one: the transition must wait until the deck has landed 8 s before it."""
+    """Seek keys arrive one by one: the transition must wait until the deck has landed before it."""
     a, b, c = track("alpha one", length=200.0, cues=((1, 2.0), (2, 150.0))), track("bravo two"), track("charlie three")
     sim = Sim([a, b, c], [entry(a), entry(b), Entry(c.path)], key_lag=0.25)
     e = sim.engine
+    e.session.preview_preroll_s = 12.0  # Impostazioni
     e.set_auto(True)
     e.set_preview(0)
     sim.run(until=lambda: e.state is State.TRANSITION)
     sim.run(until=lambda: e.state is State.READY)
     sim.run(until=lambda: e.state is State.TRANSITION)
     assert sim.pos[1] == pytest.approx(150.0, abs=0.5)
-    assert sim.now - max(t for t, c in sim.sent if c == "d1.play") > 6  # it played the run-up first
+    assert sim.now - max(t for t, c in sim.sent if c == "d1.play") > 10  # it played the run-up first
 
 
 def test_preview_of_another_entry_restarts_from_it():
