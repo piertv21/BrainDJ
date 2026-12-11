@@ -38,7 +38,7 @@ FIELDS = {
     "stems": [("deck", "choice", _deck), ("mode", "choice", lambda o, i: [
         ("vocal_only", "solo voce"), ("instrumental", "strumentale"), ("no_bass", "senza bassi"), ("reset", "ripristina")])],
     "effect": [("deck", "choice", _deck), ("effect", "choice", lambda o, i: [
-        ("echo_out", "Echo Out"), ("echo", "Echo"), ("reverb", "Reverb"), ("brakestart", "BrakeStart"),
+        ("echo_out", "Echo Out"), ("echo", "Echo"), ("reverb", "Reverb"), ("brakestart", "BrakeStart (fa partire il deck)"),
         ("backspin", "Backspin"), ("flanger", "Flanger"), ("cut", "Cut"), ("hp8", "HP 8 (FX Fade)"),
         ("lp8", "LP 8 (FX Fade)"), ("loop_out", "Loop Out (FX Fade)")]),
         ("on", "choice", lambda o, i: [(True, "on"), (False, "off")])],
