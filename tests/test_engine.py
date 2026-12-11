@@ -21,7 +21,7 @@ def entry(t, profile="quick_mix", **start):
 class Sim:
     """Minimal VirtualDJ: executes the command names the engine returns and reports telemetry back."""
 
-    def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5):
+    def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5, key_lag=0.0):
         self.tracks = {t.search_text: t for t in tracks}
         self.library = {t.path: t for t in tracks}
         self.logs, self.sent, self.now, self.xf = [], [], 0.0, 50.0
@@ -29,9 +29,17 @@ class Sim:
         self.pos, self.playing, self.loaded = {1: 0.0, 2: 0.0}, {1: False, 2: False}, {1: None, 2: None}
         self.pending, self.wrong_load, self.load_delay = [], wrong_load, load_delay
         self.telemetry_on = True
+        self.key_lag, self.keys, self._key_free = key_lag, [], 0.0  # AutoHotkey sends one key at a time
         self._fast = self._slow = 0.0
 
     def apply(self, cmd):
+        if self.key_lag and isinstance(cmd, str):
+            self._key_free = max(self.now, self._key_free) + self.key_lag
+            self.keys.append((self._key_free, cmd))
+            return
+        self._apply(cmd)
+
+    def _apply(self, cmd):
         self.sent.append((round(self.now, 3), cmd))
         if isinstance(cmd, Load):
             assert not self.playing[cmd.deck], "load onto a playing deck"
@@ -62,6 +70,8 @@ class Sim:
         for n in (1, 2):
             if self.playing[n]:
                 self.pos[n] += TICK
+        while self.keys and self.keys[0][0] <= self.now:
+            self._apply(self.keys.pop(0)[1])
         for item in [p for p in self.pending if p[0] <= self.now]:
             self.pending.remove(item)
             _, deck, t = item
@@ -335,14 +345,39 @@ def test_preview_loops_the_transition():
     sim, _ = three_songs()
     e = sim.engine
     e.set_auto(True)
-    e.set_preview(True)
+    e.set_preview(0)
     sim.run(until=lambda: e.state is State.TRANSITION)
     assert sim.pos[1] == pytest.approx(30.0, abs=0.3)  # end cue at 30 s
     for _ in range(2):
         sim.run(until=lambda: e.state is State.READY)  # transition, 3 s on the incoming track, then rewind
         assert e.index == 0 and e.cur_deck == 1
         assert not sim.playing[2] and sim.pos[2] == 2.0  # incoming back on its start cue, paused
-        assert sim.playing[1] and sim.pos[1] == pytest.approx(25.0, abs=0.1) and sim.xf == 0
+        assert sim.playing[1] and sim.pos[1] == pytest.approx(22.0, abs=0.1) and sim.xf == 0
         sim.run(until=lambda: e.state is State.TRANSITION)
-    e.set_preview(False)
+        assert sim.pos[1] == pytest.approx(30.0, abs=0.3)
+    e.set_preview(None)
     sim.run(until=lambda: e.index == 1 and e.state is not State.TRANSITION)
+
+
+def test_preview_waits_for_slow_seek_keys():
+    """Seek keys arrive one by one: the transition must wait until the deck has landed 8 s before it."""
+    a, b, c = track("alpha one", length=200.0, cues=((1, 2.0), (2, 150.0))), track("bravo two"), track("charlie three")
+    sim = Sim([a, b, c], [entry(a), entry(b), Entry(c.path)], key_lag=0.25)
+    e = sim.engine
+    e.set_auto(True)
+    e.set_preview(0)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    sim.run(until=lambda: e.state is State.READY)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    assert sim.pos[1] == pytest.approx(150.0, abs=0.5)
+    assert sim.now - max(t for t, c in sim.sent if c == "d1.play") > 6  # it played the run-up first
+
+
+def test_preview_of_another_entry_restarts_from_it():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.READY)
+    e.set_preview(1)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    assert e.index == 1 and sim.pos[e.cur_deck] == pytest.approx(30.0, abs=0.3)

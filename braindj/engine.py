@@ -19,7 +19,9 @@ PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopp
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0
 RESTART_HOLD_S = 1.0  # after "start": time for the paused decks to stop reporting motion
-PREVIEW_PREROLL_S = 5.0  # preview: the outgoing track restarts this long before the transition
+PREVIEW_PREROLL_S = 8.0  # preview: the outgoing track restarts this long before the transition
+PREVIEW_LAND_TOL_S = 1.5  # preview: the seek is done when the position is this close to the target...
+PREVIEW_LAND_TIMEOUT_S = 5.0  # ...or after this long (the seek keys go out one at a time through AutoHotkey)
 PREVIEW_WAIT_S = 3.0  # preview: after the transition, let the incoming track play this long, then rewind
 
 
@@ -92,6 +94,7 @@ class Engine:
         self.auto = False
         self.preview = False  # loop the current transition: restart PREVIEW_PREROLL_S before it, again and again
         self._preview_armed = False
+        self._landing: tuple[int, float, float] | None = None  # preview seek in flight: (deck, target s, deadline)
         self.state = State.IDLE
         self.index = session.index
         self.cur_deck = session.deck
@@ -118,9 +121,15 @@ class Engine:
         self._sched, self._job, self.state, self._preview_armed = [], None, State.IDLE, False
         self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
 
-    def set_preview(self, on: bool) -> None:
-        self.preview, self._preview_armed = on, False
-        self.log("Preview della transizione attiva" if on else "Preview disattivata: la scaletta prosegue")
+    def set_preview(self, index: int | None) -> None:
+        """Loop the transition of setlist entry `index` (None = stop). Another entry restarts the setlist from it."""
+        self.preview, self._preview_armed = index is not None, False
+        if index is None:
+            self.log("Preview disattivata: la scaletta prosegue")
+            return
+        self.log(f"Preview della transizione del brano n. {index + 1}")
+        if index != self.index or self.state is State.IDLE:
+            self.start(index)
 
     def start(self, index: int) -> None:
         """Play button: go Automatic and start the setlist at `index`; whatever is playing is paused first."""
@@ -299,7 +308,7 @@ class Engine:
         if nxt and self.preview and self.state is State.READY and not self._preview_armed:
             out += self._preview_rewind(now)
             return
-        if not nxt or not d.playing or now < self._hold_until:
+        if not nxt or not d.playing or now < self._hold_until or self._landing_pending(now):
             return
         ratio = self._ratio(self.cur_deck)
         start = self._start_at(self.index)
@@ -349,10 +358,21 @@ class Engine:
         target = max(self._start_at(self.index) - PREVIEW_PREROLL_S, 0.0)
         self._preview_armed, self._missed, self.state = True, None, State.READY
         self._hold_until = now + RESTART_HOLD_S  # telemetry still shows the old position for a moment
+        self._landing = (o, target, now + PREVIEW_LAND_TIMEOUT_S)
         self.xf = 0.0 if o == 1 else 100.0
         self.log(f"Preview: riparto {PREVIEW_PREROLL_S:.0f}s prima della transizione")
         return [f"d{i}.pause", f"d{i}.reset", f"d{i}.pitch_reset", self._goto(i, nxt, tr.incoming_cue),
-                f"d{o}.reset", "xf.left" if o == 1 else "xf.right", *seek_commands(o, cur, target), f"d{o}.play"]
+                f"d{o}.pause", f"d{o}.reset", "xf.left" if o == 1 else "xf.right", *seek_commands(o, cur, target), f"d{o}.play"]
+
+    def _landing_pending(self, now) -> bool:
+        if self._landing is None:
+            return False
+        n, target, deadline = self._landing
+        est = self.decks[n].est(now, self._ratio(n))
+        if now < deadline and (est is None or abs(est - target) > PREVIEW_LAND_TOL_S):
+            return True
+        self._landing = None
+        return False
 
     # ---- helpers ----
     def _with_safe_sync(self, blocks: list[Block]) -> list[Block]:

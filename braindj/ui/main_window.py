@@ -39,11 +39,6 @@ class MainWindow(QMainWindow):
         self.vdj, self.state = QLabel(), QLabel()
         self.state.setProperty("muted", True)
         self.auto = ModeSwitch()
-        self.preview = QPushButton("Preview", checkable=True)
-        self.preview.setProperty("chip", "profile")
-        self.preview.setCursor(Qt.PointingHandCursor)
-        self.preview.setToolTip("Prova la transizione in corso: riparte 5 s prima, la suona e dopo 3 s ricomincia "
-                                "(il brano entrante torna al suo punto di partenza). Spegni per proseguire la scaletta.")
         self.theme_btn = QToolButton()
         self.theme_btn.setObjectName("ghost")
         top = QHBoxLayout()
@@ -51,7 +46,7 @@ class MainWindow(QMainWindow):
         for w in (self.logo, self.vdj):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.state, self.preview, self.auto, self.theme_btn):
+        for w in (self.state, self.auto, self.theme_btn):
             top.addWidget(w)
         self.alarm = QLabel()
         self.alarm.setObjectName("alarm")
@@ -91,7 +86,6 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self.auto.toggled.connect(ctl.set_auto)
-        self.preview.toggled.connect(ctl.set_preview)
         self.theme_btn.clicked.connect(self._toggle_theme)
         dismiss.clicked.connect(ctl.engine.clear_alarm)
         self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
@@ -106,6 +100,7 @@ class MainWindow(QMainWindow):
         for ed in self.editors.values():
             ed.changed.connect(ctl.transition_edited)
             ed.profile_saved.connect(ctl.save_profile)
+            ed.preview_toggled.connect(lambda on, ed=ed: ctl.set_preview(ed.entry if on else None))
         ctl.library_loaded.connect(self._library_loaded)
         ctl.changed.connect(self._force_refresh)
         self._apply_theme(ctl.session.theme)
@@ -176,9 +171,6 @@ class MainWindow(QMainWindow):
         self.auto.blockSignals(True)
         self.auto.setChecked(e.auto)
         self.auto.blockSignals(False)
-        self.preview.blockSignals(True)
-        self.preview.setChecked(e.preview)
-        self.preview.blockSignals(False)
         theme.set_badge(self.vdj, "VirtualDJ connesso" if ctl.vdj_alive(now) else "VirtualDJ non connesso",
                         "ok" if ctl.vdj_alive(now) else "bad")
         self.state.setText(STATE_TEXT[e.state] if e.auto else "BrainDJ osserva soltanto: non invia comandi")
@@ -198,6 +190,9 @@ class MainWindow(QMainWindow):
             card.show_view(track, e.position(n, now), d.length, d.bpm, playing, countdown, mark, on_air)
 
         self._refresh_editors(entries, lib)
+        cur = entries[e.index] if e.preview and e.index < len(entries) else None
+        for ed in self.editors.values():
+            ed.set_previewing(cur is not None and ed.entry is cur)
         on_air = e.index if e.state is not State.IDLE else None
         key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), e.index, on_air, id(lib),
                len(ctl.all_profiles()), ctl.session.default_profile)

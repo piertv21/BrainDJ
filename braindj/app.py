@@ -123,16 +123,20 @@ class Controller(QObject):
     # ---- user actions ----
     def set_auto(self, auto: bool) -> None:
         if not auto and self.engine.preview:
-            self.engine.set_preview(False)
+            self.engine.set_preview(None)
         self.engine.set_auto(auto)
         self.session.auto_mode = auto
         self.save_soon()
 
-    def set_preview(self, on: bool) -> None:
-        """Preview loops the current transition, so it needs Automatic mode."""
-        self.engine.set_preview(on)
-        if on:
+    def set_preview(self, entry: Entry | None) -> None:
+        """Preview button of a transition card: loop that transition (Automatic mode), None = stop."""
+        if entry is None:
+            self.engine.set_preview(None)
+            return
+        row = next((i for i, x in enumerate(self.session.setlist) if x is entry), None)
+        if row is not None:
             self.set_auto(True)
+            self.engine.set_preview(row)
 
     def deck_command(self, deck: int, action: str) -> None:
         """Play/Pause buttons of a deck card. A click is the user acting, so it is sent in Manual mode too."""

@@ -161,6 +161,7 @@ class BlockRow(QWidget):
 class TransitionEditor(QFrame):
     changed = Signal(bool)  # True when the incoming track must be reloaded (its start cue changed)
     profile_saved = Signal(object)  # Profile
+    preview_toggled = Signal(bool)
 
     def __init__(self):
         super().__init__()
@@ -195,9 +196,14 @@ class TransitionEditor(QFrame):
             b = _chip(f"+ {d.label}", "add", color=theme.CATEGORY[d.category])
             b.clicked.connect(lambda _=False, t=type_: self._add(t))
             adders.addWidget(b)
+        self.preview = _chip("▶ Preview", "profile", checkable=True)
+        self.preview.setToolTip("Prova questa transizione: il brano riparte 8 s prima, la transizione suona e dopo 3 s "
+                                "ricomincia (il brano entrante torna al suo punto di partenza). Spegni per proseguire.")
+        self.preview.toggled.connect(self.preview_toggled)
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
         top.addWidget(self.total)
+        top.addWidget(self.preview)
         cues = QHBoxLayout()
         cues.setSpacing(6)
         for lab, w in (("Parte a", self.start_cue), ("", self.offset), ("Inizia da", self.in_cue)):
@@ -217,6 +223,12 @@ class TransitionEditor(QFrame):
         self.offset.valueChanged.connect(self._start_changed)
         self.in_cue.activated.connect(self._incoming_changed)
         self.list.model().rowsMoved.connect(lambda *_: QTimer.singleShot(0, self._reordered))
+
+    def set_previewing(self, on: bool) -> None:
+        if self.preview.isChecked() != on:
+            self.preview.blockSignals(True)
+            self.preview.setChecked(on)
+            self.preview.blockSignals(False)
 
     # ---- loading an entry ----
     def show_entry(self, entry: Entry | None, track: Track | None, nxt: Track | None, out_deck: int,
