@@ -356,6 +356,8 @@ class Engine:
         for c in track.cues:
             if c.num == ref.cue_num:
                 return c
+        if ref.cue_num == 0:  # "Inizio brano": the very start, even when the track has a start cue
+            return None
         return track.start_cue if ref.ref == "start_cue" else track.end_cue
 
     def _goto(self, deck: int, track: Track, ref: CueRef) -> str:

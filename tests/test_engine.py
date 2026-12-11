@@ -312,3 +312,11 @@ def test_dropped_sync_hands_its_group_to_the_next_block():
     out = e._with_safe_sync(blocks)
     assert [(x.type, x.with_prev, x.params.get("sync")) for x in out] == [
         ("crossfader", False, False), ("play_incoming", False, False), ("pause_outgoing", True, False)]
+
+
+def test_incoming_can_start_at_the_song_start():
+    sim, (a, b, c) = three_songs()
+    sim.engine.session.setlist[0].transition.incoming_cue.cue_num = 0
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.READY)
+    assert "d2.goto_start" in names(sim) and "d2.goto_cue1" not in names(sim)

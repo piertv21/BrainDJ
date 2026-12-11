@@ -243,7 +243,8 @@ class TransitionEditor(QFrame):
         self._fill_chips(profiles)
         self._mark_profile(tr.profile)
         self._fill_cues(self.start_cue, track, "Cue di fine (auto)", tr.start.cue_num)
-        self._fill_cues(self.in_cue, nxt, "Cue di inizio (auto)", tr.incoming_cue.cue_num)
+        self._fill_cues(self.in_cue, nxt, "Cue di inizio (auto)" if nxt.start_cue else "Inizio brano (auto)",
+                        tr.incoming_cue.cue_num, song_start=True)
         self.offset.setValue(tr.start.offset_s)
         self._busy = False
         self._rebuild()
@@ -270,9 +271,11 @@ class TransitionEditor(QFrame):
         self._chips[CUSTOM].setVisible(pid == CUSTOM)  # only a state to show, never something to click
 
     @staticmethod
-    def _fill_cues(combo: QComboBox, track: Track, auto: str, current) -> None:
+    def _fill_cues(combo: QComboBox, track: Track, auto: str, current, song_start: bool = False) -> None:
         combo.clear()
         combo.addItem(auto, None)
+        if song_start:
+            combo.addItem("Inizio brano (0:00)", 0)
         for c in track.cues:
             combo.addItem(f"Cue {c.num} ({fmt_time(c.pos)})", c.num)
         combo.setCurrentIndex(max(combo.findData(current), 0))
