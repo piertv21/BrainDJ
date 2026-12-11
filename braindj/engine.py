@@ -110,6 +110,7 @@ class Engine:
         self._last_fast: float | None = None
         self._last_restart = float("-inf")
         self._restart = False  # start() asked to begin the setlist: stop what plays, then load the entry
+        self._first_cue = CueRef("start_cue")  # where the first song of start() begins
         self._hold_until = float("-inf")  # after those pauses, ignore the last samples that still show motion
 
     # ---- control ----
@@ -131,8 +132,10 @@ class Engine:
         if index != self.index or self.state is State.IDLE:
             self.start(index)
 
-    def start(self, index: int) -> None:
-        """Play button: go Automatic and start the setlist at `index`; whatever is playing is paused first."""
+    def start(self, index: int, from_song_start: bool = False) -> None:
+        """Play button: go Automatic and start the setlist at `index`; whatever is playing is paused first.
+        `from_song_start`: that first song begins at 0:00 instead of its start cue."""
+        self._first_cue = CueRef("start_cue", 0 if from_song_start else None)
         self.auto = True
         self._restart = True
         self._sched, self._job, self.alarm, self.state = [], None, None, State.IDLE
@@ -239,7 +242,8 @@ class Engine:
                 return
             self.log(f"Avvio: carico «{track.title}» sul Deck A")
             out += ["d1.reset", Load(1, track.search_text)]
-            self._job = _Job(1, track, CueRef("start_cue"), "start", now)
+            self._job = _Job(1, track, self._first_cue, "start", now)
+            self._first_cue = CueRef("start_cue")
 
     def _resync(self, playing: list[int]) -> None:
         if len(playing) == 2:  # both playing: the deck the crossfader opens toward is the current one

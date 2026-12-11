@@ -142,9 +142,9 @@ class Controller(QObject):
         """Play/Pause buttons of a deck card. A click is the user acting, so it is sent in Manual mode too."""
         self._send(f"d{deck}.{action}")
 
-    def play_setlist(self, index: int = 0) -> None:
-        """Play button of the setlist card (first song) or "Avvia playlist da qui" (that row): Automatic mode."""
-        self.engine.start(index)
+    def play_setlist(self, index: int = 0, from_song_start: bool = False) -> None:
+        """Play button of the setlist card (first song) or "Avvia playlist da qui" (that row, from 0:00): Automatic."""
+        self.engine.start(index, from_song_start)
         self.session.auto_mode = True
         self.save_soon()
 

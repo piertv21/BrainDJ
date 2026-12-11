@@ -417,3 +417,12 @@ def test_filter_left_on_the_incoming_track_is_reset_at_the_end():
     sim.run(until=lambda: sim.engine.index == 1)
     cmds = names(sim)
     assert cmds[-1] == "d2.filter_50" and cmds.count("d1.filter_50") == 0
+
+
+def test_start_from_here_begins_at_the_song_start():
+    sim, _ = three_songs()
+    sim.engine.start(1, from_song_start=True)
+    sim.run(until=lambda: sim.engine.state is State.READY)
+    cmds = names(sim)
+    assert cmds[:4] == ["d1.reset", "d1.goto_start", "xf.left", "d1.play"]
+    assert "d2.goto_cue1" in cmds  # the next song still starts from its own start cue

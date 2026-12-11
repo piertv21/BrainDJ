@@ -106,7 +106,7 @@ def test_play_button_always_starts_from_the_first_song(window):
 
 
 def test_start_playlist_from_a_row(window):
-    window.setlist.play_requested.emit(2)  # what "Avvia playlist da qui" emits for the third row
+    window.setlist.play_from_requested.emit(2)  # what "Avvia playlist da qui" emits for the third row
     assert window.ctl.engine.auto and window.ctl.engine.index == 2
 
 

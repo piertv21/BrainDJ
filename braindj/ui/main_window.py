@@ -96,6 +96,7 @@ class MainWindow(QMainWindow):
         self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
         self.setlist.reordered.connect(ctl.set_setlist)
         self.setlist.play_requested.connect(ctl.play_setlist)
+        self.setlist.play_from_requested.connect(lambda row: ctl.play_setlist(row, from_song_start=True))
         self.setlist.import_requested.connect(self._import_playlist)
         self.setlist.clear_requested.connect(self._clear_setlist)
         self.setlist.remove_requested.connect(ctl.remove_rows)

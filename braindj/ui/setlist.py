@@ -49,7 +49,8 @@ class SetlistView(QFrame):
     reordered = Signal(list)  # new list[Entry]
     remove_requested = Signal(list)  # rows
     selected = Signal(int)
-    play_requested = Signal(int)  # row to start from: 0 for the play button, the row for "Avvia playlist da qui"
+    play_requested = Signal()  # play button: from the first song
+    play_from_requested = Signal(int)  # "Avvia playlist da qui": from that row, at 0:00
     import_requested = Signal()
     clear_requested = Signal()
 
@@ -85,7 +86,7 @@ class SetlistView(QFrame):
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
         play.setToolTip("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)")
-        play.clicked.connect(lambda: self.play_requested.emit(0))
+        play.clicked.connect(self.play_requested)
         imp = QPushButton("Importa playlist…")
         imp.setCursor(Qt.PointingHandCursor)
         imp.setToolTip("Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)")
@@ -164,7 +165,7 @@ class SetlistView(QFrame):
         if row < 0:
             return
         menu = QMenu(self)
-        menu.addAction("▶  Avvia playlist da qui", lambda: self.play_requested.emit(row))
+        menu.addAction("▶  Avvia playlist da qui", lambda: self.play_from_requested.emit(row))
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
     def dragging(self) -> bool:
