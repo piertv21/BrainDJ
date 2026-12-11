@@ -404,3 +404,16 @@ def test_sync_kept_for_a_ten_percent_gap():
     cmds = names(sim)
     assert cmds.index("d2.sync") == cmds.index("d2.play_sync") - 1
     assert not any("niente sync" in l for l in sim.logs)
+
+
+def test_filter_left_on_the_incoming_track_is_reset_at_the_end():
+    from braindj.blocks import Block
+    a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
+    tr = Transition(CueRef("end_cue"), CueRef("start_cue"), "custom", [
+        Block("crossfader", {"to": "outgoing"}), Block("filter", {"deck": "incoming", "pct": 75.0}),
+        Block("play_incoming", {"sync": True}), Block("crossfader", {"to": "incoming"}, "over", 2)])
+    sim = Sim([a, b, c], [Entry(a.path, tr), entry(b), Entry(c.path)])
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1)
+    cmds = names(sim)
+    assert cmds[-1] == "d2.filter_50" and cmds.count("d1.filter_50") == 0

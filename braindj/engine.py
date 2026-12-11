@@ -102,6 +102,7 @@ class Engine:
         self.decks = {1: _Deck(), 2: _Deck()}
         self._job: _Job | None = None
         self._sched: list[tuple[float, str]] = []
+        self._levels: dict[str, float] = {}  # knob levels the running transition left (blocks.expand)
         self._end = 0.0
         self._missed: int | None = None
         self._pause_t = float("-inf")
@@ -325,7 +326,7 @@ class Engine:
     def _begin_transition(self, now, out) -> None:
         tr, o = self.transition(self.index), self.cur_deck
         blocks = self._with_safe_sync(tr.blocks)
-        levels = {} if self.xf is None else {"xf": self.xf}
+        levels = self._levels = {} if self.xf is None else {"xf": self.xf}
         starts, total = timeline(blocks)
         self._sched = [(now + s + off, cmd) for b, s in zip(blocks, starts) for off, cmd in expand(b, o, levels)]
         self._sched.sort(key=lambda x: x[0])
@@ -344,6 +345,11 @@ class Engine:
                 out += self._preview_rewind(now)
             return
         o = self.cur_deck  # the outgoing deck keeps playing unless the transition has a "pause outgoing" block
+        # The incoming track now plays alone: a filter or EQ the blocks left on it would stay for the whole song.
+        left = [k for k, v in self._levels.items() if k.startswith(f"d{3 - o}.") and k[3:] != "pitch" and v != 50]
+        out += [f"{k}_50" for k in left]
+        if left:
+            self.log(f"Fine transizione: filtro/EQ del Deck {'AB'[2 - o]} tornano neutri")
         self._pause_t = now
         self.index += 1
         self.cur_deck = 3 - o
