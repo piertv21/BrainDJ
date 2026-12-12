@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.png" alt="BrainDJ logo" width="160">
+  <img src="assets/logo.png" alt="BrainDJ logo" width="250">
 </p>
 
 <p align="center">
