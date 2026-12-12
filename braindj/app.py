@@ -5,6 +5,7 @@ import threading
 import time
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
 from braindj import config, storage
@@ -240,7 +241,11 @@ def main() -> None:
     from braindj.ui.main_window import MainWindow
     from braindj.vdj.bridge import AhkBridge
 
+    if sys.platform == "win32":  # own taskbar entry, with our icon instead of python.exe's
+        import ctypes
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BrainDJ")
     app = QApplication(sys.argv)
+    app.setWindowIcon(QIcon(str(config.LOGO)))  # every window and dialog
     app.setEffectEnabled(Qt.UI_AnimateTooltip, False)  # the roll-in animation showed tooltips as an empty box first
     setup_logging()
     session = storage.load_session()

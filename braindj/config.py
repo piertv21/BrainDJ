@@ -13,6 +13,7 @@ VDJ_WINDOW = "ahk_exe virtualdj.exe"
 
 AHK_EXE = Path(r"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe")
 AHK_BRIDGE_SCRIPT = Path(__file__).resolve().parent.parent / "ahk" / "vdj_bridge.ahk"
+LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"  # icon of every window
 
 DATA_DIR = LOCALAPPDATA / "BrainDJ"
 SESSION_PATH = DATA_DIR / "session.json"
