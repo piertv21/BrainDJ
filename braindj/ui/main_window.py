@@ -26,6 +26,7 @@ from braindj.ui.transition_editor import TransitionEditor
 
 STATE_TEXT = {State.IDLE: "in attesa", State.PLAYING: "in riproduzione", State.PRELOADING: "carico il prossimo",
               State.READY: "prossimo pronto", State.TRANSITION: "transizione"}
+BLINK_S = 0.4  # half period of the outgoing deck's blinking border during a transition
 
 
 class MainWindow(QMainWindow):
@@ -442,6 +443,10 @@ class MainWindow(QMainWindow):
                 if n == e.cur_deck and e.state is not State.IDLE:
                     countdown = e.countdown(now)
             card.show_view(track, e.position(n, now), d.length, d.bpm, playing, countdown, mark, on_air)
+            if e.state is State.TRANSITION:  # the outgoing song blinks, the incoming one is yellow until it is on air
+                card.set_glow(("ok" if int(now / BLINK_S) % 2 else "off") if n == e.cur_deck else "warn")
+            else:
+                card.set_glow("ok" if on_air else "off")
 
         self._refresh_editors(entries, lib)
         cur = entries[e.index] if e.preview and e.index < len(entries) else None

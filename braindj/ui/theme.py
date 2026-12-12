@@ -57,6 +57,9 @@ QMenu::item:selected {{ background: {t['accent']}; color: white; }}
 QToolTip {{ background: {t['card']}; color: {t['text']}; border: 1px solid {t['border']}; padding: 4px 8px; }}
 QFrame#card {{ background: {t['card']}; border: 1px solid {t['border']}; border-radius: 14px; }}
 QFrame#card QLabel {{ background: transparent; }}
+QFrame#card[glow] {{ border: 2px solid {t['border']}; }}
+QFrame#card[glow="ok"] {{ border-color: {t['ok']}; }}
+QFrame#card[glow="warn"] {{ border-color: {t['warn']}; }}
 QLabel[muted="true"] {{ color: {t['muted']}; }}
 QLabel[mono="true"] {{ font-family: {MONO}; }}
 QLabel#logo {{ font-size: 17pt; font-weight: 800; }}

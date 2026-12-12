@@ -64,6 +64,7 @@ class DeckCard(QFrame):
     def __init__(self, letter: str):
         super().__init__()
         self.setObjectName("card")
+        self.setProperty("glow", "off")  # always 2 px, so a color change never moves the content
         self.cover = QLabel()
         self.cover.setFixedSize(COVER, COVER)
         self.tag = QLabel(f"DECK {letter}")
@@ -140,6 +141,13 @@ class DeckCard(QFrame):
         self.toggle.setProperty("active", playing)
         self.toggle.style().unpolish(self.toggle)
         self.toggle.style().polish(self.toggle)
+
+    def set_glow(self, kind: str) -> None:
+        """Border: ok = on air (green), warn = coming in (yellow), off = plain."""
+        if self.property("glow") != kind:  # polish is slow: only on a change
+            self.setProperty("glow", kind)
+            self.style().unpolish(self)
+            self.style().polish(self)
 
     def show_view(self, track, pos, length, bpm, playing, countdown, mark, on_air: bool) -> None:
         """track may be None (a song that is not in the setlist); pos/length/bpm come from telemetry."""

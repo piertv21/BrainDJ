@@ -471,3 +471,23 @@ def test_editor_rebuild_and_wizard_build_rows(window):
     window.refresh()
     assert len(window.editors[1].entry.transition.blocks) > 1
     SetupWizard(window).deleteLater()
+
+
+def test_deck_borders_follow_the_mix(window, monkeypatch):
+    from braindj.engine import State
+    from braindj.ui import main_window
+    e, cards = window.ctl.engine, window.decks
+    now = time.monotonic()
+    for k in range(3):  # deck A plays (it moved in two samples in a row), deck B is stopped
+        e.on_sample(now + k * 0.2, 1, "elapsed_ms", 20000 + k * 200)
+        e.on_sample(now + k * 0.2, 2, "elapsed_ms", 0)
+    window.refresh()
+    assert (cards[1].property("glow"), cards[2].property("glow")) == ("ok", "off")
+    seen = set()
+    for k in range(4):  # in a transition the outgoing deck blinks, the incoming one is yellow
+        monkeypatch.setattr(main_window.time, "monotonic", lambda k=k: now + k * main_window.BLINK_S)
+        e.state, e.cur_deck = State.TRANSITION, 1
+        window.refresh()
+        seen.add(cards[1].property("glow"))
+        assert cards[2].property("glow") == "warn"
+    assert seen == {"ok", "off"}
