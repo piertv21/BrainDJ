@@ -333,3 +333,25 @@ def test_editor_lights_up_the_blocks_as_they_play(window):
     assert [r.property("run") for r in rows[:3]] == ["done", "active", ""]
     ed.set_activity({})
     assert {r.property("run") for r in rows} == {""}
+
+
+def test_export_then_import_replaces_everything_and_restarts(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QFileDialog, QMessageBox
+    from braindj.ui import main_window
+    backup, saved, restarted = tmp_path / "b.braindj.json", [], []
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *a, **k: (str(backup), ""))
+    monkeypatch.setattr(QFileDialog, "getOpenFileName", lambda *a, **k: (str(backup), ""))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: None)
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    monkeypatch.setattr(storage, "save_profiles", lambda p, path=None: saved.append(p))
+    monkeypatch.setattr(main_window, "restart", lambda win: restarted.append(win))
+    ctl = window.ctl
+    dlg = window._settings_dialog()
+    next(b for b in dlg.findChildren(QPushButton) if b.text() == "Esporta…").click()
+    exported = list(ctl.session.setlist)
+    ctl.set_setlist([])
+    ctl.session.key_delays = (-1, 10)  # this PC's calibration survives the import
+    next(b for b in dlg.findChildren(QPushButton) if b.text() == "Importa…").click()
+    QApplication.processEvents()
+    assert [e.path for e in ctl.session.setlist] == [e.path for e in exported]
+    assert ctl.session.key_delays == (-1, 10) and saved == [{}] and restarted == [window]

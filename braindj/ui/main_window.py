@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBo
                                QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter, QToolButton,
                                QVBoxLayout, QWidget)
 
-from braindj import config, library
+from braindj import config, library, storage
+from braindj.app import restart
 from braindj.model import Entry
 
 from braindj.engine import State, transition_start
@@ -224,10 +225,51 @@ class MainWindow(QMainWindow):
         reset.setToolTip("Riporta le card alle dimensioni iniziali")
         reset.clicked.connect(lambda: self.reset_layout())
         form.addRow("Disposizione delle card", reset)
+        export, import_ = QPushButton("Esporta…"), QPushButton("Importa…")
+        export.setToolTip("Salva in un file scaletta, transizioni, profili e impostazioni")
+        import_.setToolTip("Sostituisce scaletta, transizioni, profili e impostazioni con quelli di un file esportato")
+        export.clicked.connect(self._export)
+        import_.clicked.connect(lambda: self._import(dlg))
+        row = QHBoxLayout()
+        row.addWidget(export)
+        row.addWidget(import_)
+        form.addRow("Backup", row)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
         ok.rejected.connect(dlg.accept)
         form.addRow(ok)
         return dlg
+
+    BACKUP_FILTER = "Backup BrainDJ (*.braindj.json);;Tutti i file (*)"
+
+    def _export(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(self, "Esporta", "BrainDJ.braindj.json", self.BACKUP_FILTER)
+        if not path:
+            return
+        try:
+            storage.export_all(Path(path), self.ctl.session, self.ctl.user_profiles)
+        except OSError as e:
+            QMessageBox.warning(self, "Esporta", f"Non riesco a scrivere il file:\n{e}")
+            return
+        QMessageBox.information(self, "Esporta", "Fatto: scaletta, transizioni, profili e impostazioni salvati.")
+
+    def _import(self, dlg: QDialog) -> None:
+        path, _ = QFileDialog.getOpenFileName(self, "Importa", "", self.BACKUP_FILTER)
+        if not path:
+            return
+        try:
+            session, profiles = storage.import_all(Path(path))
+        except (OSError, ValueError):
+            QMessageBox.warning(self, "Importa", "Il file non è un backup valido di BrainDJ: non ho cambiato niente.")
+            return
+        if QMessageBox.question(
+                self, "Importa", f"Sostituisco scaletta e transizioni ({len(session.setlist)} brani), profili e "
+                "impostazioni con quelli del file? Quelli attuali andranno persi (esportali prima, se ti servono). "
+                "La velocità dei comandi resta quella tarata su questo PC.\n\nBrainDJ si riavvia in modalità manuale.",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        self.ctl.replace_all(session, profiles)
+        dlg.accept()
+        QTimer.singleShot(0, lambda: restart(self))
 
     def _calibrate(self, button: QPushButton, label: QLabel) -> None:
         problem = self.ctl.calibration_problem()

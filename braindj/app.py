@@ -213,6 +213,16 @@ class Controller(QObject):
             self.engine.on_setlist_changed()
         self.save_soon()
 
+    def replace_all(self, session: Session, profiles: dict[str, Profile]) -> None:
+        """Import: save the new data now. The caller restarts the app, which rebuilds everything from it."""
+        self._tick.stop()  # the engine still follows the old setlist: it must not write into the new session
+        self.engine.set_auto(False)
+        session.key_delays = self.session.key_delays  # calibrated for this PC, not the exporting one
+        session.auto_mode = False
+        self.session, self.user_profiles = session, profiles
+        storage.save_profiles(profiles)
+        self.flush()
+
     def save_soon(self) -> None:
         self._save.start()
 

@@ -4,7 +4,7 @@ import os
 import time
 from pathlib import Path
 
-from . import config
+from . import __version__, config
 from .blocks import Block
 from .model import Session
 from .profiles import Profile
@@ -36,11 +36,37 @@ def save_session(session: Session, path: Path = config.SESSION_PATH) -> None:
     save_json(path, session.to_dict())
 
 
+def _parse_profiles(d: dict) -> dict[str, Profile]:
+    return {k: Profile(k, v["label"], tuple(Block(**b) for b in v["blocks"])) for k, v in d.items()}
+
+
+def _profiles_dict(profiles: dict[str, Profile]) -> dict:
+    return {k: {"label": p.label, "blocks": [vars(b) for b in p.blocks]} for k, p in profiles.items()}
+
+
 def load_profiles(path: Path = config.PROFILES_PATH) -> dict[str, Profile]:
-    def parse(d):
-        return {k: Profile(k, v["label"], tuple(Block(**b) for b in v["blocks"])) for k, v in d.items()}
-    return load_json(path, parse, dict)
+    return load_json(path, _parse_profiles, dict)
 
 
 def save_profiles(profiles: dict[str, Profile], path: Path = config.PROFILES_PATH) -> None:
-    save_json(path, {k: {"label": p.label, "blocks": [vars(b) for b in p.blocks]} for k, p in profiles.items()})
+    save_json(path, _profiles_dict(profiles))
+
+
+EXPORT_FORMAT = 1
+
+
+def export_all(path: Path, session: Session, profiles: dict[str, Profile]) -> None:
+    """Everything in one file: settings, setlist with its transitions, user profiles."""
+    save_json(path, {"braindj_export": EXPORT_FORMAT, "app_version": __version__,
+                     "session": session.to_dict(), "profiles": _profiles_dict(profiles)})
+
+
+def import_all(path: Path) -> tuple[Session, dict[str, Profile]]:
+    """Parse an export_all file. Raises ValueError if it is not a valid export (nothing is written)."""
+    try:
+        d = json.loads(path.read_text(encoding="utf-8"))
+        if d.get("braindj_export") != EXPORT_FORMAT:
+            raise ValueError("not a BrainDJ export")
+        return Session.from_dict(d["session"]), _parse_profiles(d["profiles"])
+    except (ValueError, KeyError, TypeError, AttributeError) as e:
+        raise ValueError(str(e)) from e

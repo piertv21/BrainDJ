@@ -1,6 +1,9 @@
 from braindj.model import CueRef, Entry, Session, Transition
 from braindj.profiles import BUILTIN
-from braindj.storage import load_profiles, load_session, save_profiles, save_session
+import pytest
+
+from braindj.profiles import Profile
+from braindj.storage import export_all, import_all, load_profiles, load_session, save_profiles, save_session
 
 
 def _session():
@@ -43,3 +46,20 @@ def test_profiles_round_trip(tmp_path):
     p = tmp_path / "profiles.json"
     save_profiles(BUILTIN, p)
     assert load_profiles(p) == BUILTIN
+
+
+def test_export_import_round_trip(tmp_path):
+    p = tmp_path / "backup.braindj.json"
+    s = _session()
+    mine = {"mine": Profile("mine", "Il mio", BUILTIN["bass_swap"].blocks)}
+    export_all(p, s, mine)
+    assert import_all(p) == (s, mine)
+
+
+@pytest.mark.parametrize("text", ["{not json", '{"version": 1}', '{"braindj_export": 1, "session": {}, "profiles": {}}'])
+def test_import_rejects_invalid_files(tmp_path, text):
+    p = tmp_path / "backup.braindj.json"
+    p.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError):
+        import_all(p)
+    assert p.read_text(encoding="utf-8") == text  # left as it was, not backed up like a corrupt session
