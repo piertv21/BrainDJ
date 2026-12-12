@@ -156,7 +156,6 @@ engine was also run end to end against VirtualDJ with a 4-song setlist.
 
 ## Credits
 
-- **Logo:** the VirtualDJ icon by Atomix Productions, a placeholder until BrainDJ has its own.
 - **AutoHotkey v2** (bundled in `BrainDJ.exe`): GNU GPL v2, by the AutoHotkey Foundation; its license ships
   inside the exe and the source is at [github.com/AutoHotkey/AutoHotkey](https://github.com/AutoHotkey/AutoHotkey).
 - **Font:** Montserrat by The Montserrat Project Authors, SIL Open Font License 1.1 (not bundled; Qt falls back
