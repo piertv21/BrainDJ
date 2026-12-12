@@ -21,6 +21,7 @@ RESTART_TELEMETRY_EVERY_S = 5.0
 RESTART_HOLD_S = 1.0  # after "start": time for the paused decks to stop reporting motion
 PREVIEW_LAND_TOL_S = 1.5  # preview: the seek is done when the position is this close to the target...
 PREVIEW_LAND_TIMEOUT_S = 5.0  # ...or after this long (the seek keys go out one at a time through AutoHotkey)
+FINISH_MIX_S = 2.0  # back to Automatic in the middle of a mix: crossfade to the incoming track this fast
 PREVIEW_WAIT_S = 3.0  # preview: after the transition, let the incoming track play this long, then rewind
 
 
@@ -233,7 +234,7 @@ class Engine:
             return
         playing = [n for n in (1, 2) if self.decks[n].playing]
         if playing:
-            self._resync(playing)
+            self._resync(now, playing, out)
         elif self.session.setlist and not self.alarm:
             self.index = min(max(self.index, 0), len(self.session.setlist) - 1)
             self.cur_deck = 1
@@ -246,18 +247,31 @@ class Engine:
             self._job = _Job(1, track, self._first_cue, "start", now)
             self._first_cue = CueRef("start_cue")
 
-    def _resync(self, playing: list[int]) -> None:
+    def _entry_with_length(self, length: float) -> int | None:
+        """The setlist entry whose song has this length (the one nearest the saved index)."""
+        cands = [i for i, e in enumerate(self.session.setlist)
+                 if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
+        return min(cands, key=lambda i: abs(i - self.index)) if cands else None
+
+    def _resync(self, now, playing: list[int], out) -> None:
+        if len(playing) == 2:  # two consecutive songs playing: a mix was left half-done, close it
+            for o in (1, 2):
+                k, nxt = self._entry_with_length(self.decks[o].length), None
+                if k is not None and (nxt := self._track(k + 1)) and abs(self.decks[3 - o].length - nxt.length) <= LENGTH_TOLERANCE_S:
+                    self.index, self.cur_deck = k, o
+                    self.log(f"Ripresa a metà mix: chiudo la transizione verso il Deck {'AB'[2 - o]}")
+                    out.append(f"d{3 - o}.reset")  # filter/EQ/stems the interrupted blocks left on the incoming track
+                    self._begin_transition(now, out, [Block("crossfader", {"to": "incoming"}, "over", FINISH_MIX_S)])
+                    return
         if len(playing) == 2:  # both playing: the deck the crossfader opens toward is the current one
             xf = 50.0 if self.xf is None else self.xf
             deck = 1 if 100 - xf >= xf else 2
         else:
             deck = playing[0]
         self.cur_deck = deck
-        length = self.decks[deck].length
-        cands = [i for i, e in enumerate(self.session.setlist)
-                 if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
-        if cands:
-            self.index = min(cands, key=lambda i: abs(i - self.index))
+        k = self._entry_with_length(self.decks[deck].length)
+        if k is not None:
+            self.index = k
         self.state = State.PLAYING
         self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda, brano n. {self.index + 1} (ipotesi dalla durata)")
 
@@ -328,9 +342,9 @@ class Engine:
             return
         self._begin_transition(now, out)
 
-    def _begin_transition(self, now, out) -> None:
+    def _begin_transition(self, now, out, blocks: list[Block] | None = None) -> None:
         tr, o = self.transition(self.index), self.cur_deck
-        blocks = self._with_safe_sync(tr.blocks)
+        blocks = self._with_safe_sync(tr.blocks) if blocks is None else blocks
         levels = self._levels = {} if self.xf is None else {"xf": self.xf}
         starts, total = timeline(blocks)
         self._sched = [(now + s + off, cmd) for b, s in zip(blocks, starts) for off, cmd in expand(b, o, levels)]

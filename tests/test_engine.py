@@ -437,3 +437,19 @@ def test_a_load_nudging_the_position_once_is_not_play():
     for k, pos in enumerate((0.3, 0.5, 0.7)):
         e.on_sample(1.0 + k * 0.2, 1, "elapsed_ms", pos * 1000)
     assert e.decks[1].playing
+
+
+def test_returning_to_auto_mid_mix_closes_the_transition():
+    # Manual was switched on in the middle of a mix: both songs play, the crossfader is halfway.
+    a, b, c = track("alpha one"), track("bravo two", length=50.0), track("charlie three", length=60.0)
+    sim = Sim([a, b, c], [entry(a), entry(b), Entry(c.path)])
+    e = sim.engine
+    sim.loaded[1], sim.pos[1], sim.playing[1] = a, 32.0, True
+    sim.loaded[2], sim.pos[2], sim.playing[2] = b, 4.0, True
+    sim.xf = 30.0
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    sim.run(until=lambda: e.state is not State.TRANSITION)
+    assert (e.index, e.cur_deck, sim.xf) == (1, 2, 100.0)
+    assert "d2.reset" in names(sim) and sim.playing[2]
+    assert any("metà mix" in m for m in sim.logs)
