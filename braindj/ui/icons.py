@@ -116,7 +116,10 @@ class _CoverLoader(QObject):
             except Exception:  # a broken file keeps its placeholder; the worker must survive
                 log.exception("Copertina illeggibile: %s", track.path)
                 img = None
-            self._done.emit(key, img)
+            try:
+                self._done.emit(key, img)
+            except RuntimeError:  # the app is closing and the loader is gone
+                return
 
     def _store(self, key: tuple, img) -> None:
         if img is not None and key in _covers:  # not in the cache: dropped meanwhile (theme change, cache full)
