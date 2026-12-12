@@ -3,7 +3,7 @@ import xml.etree.ElementTree as ET
 import pytest
 
 from braindj.config import VDJ_USER_MAPPER
-from braindj.vdj.shortcuts import DOC_PATH, SHORTCUTS, Shortcut, render_doc
+from braindj.vdj.shortcuts import DOC_PATH, MAPPER_PATH, SHORTCUTS, Shortcut, render_doc, render_mapper
 
 
 def test_combos_are_unique():
@@ -50,3 +50,10 @@ def test_no_plain_alt_combos():
 
 def test_doc_is_up_to_date():
     assert DOC_PATH.read_text(encoding="utf-8") == render_doc(), "run: python -m braindj.vdj.shortcuts"
+
+
+def test_mapper_file_is_up_to_date_and_valid():
+    assert MAPPER_PATH.read_bytes() == render_mapper().encode("utf-8"), "run: python -m braindj.vdj.shortcuts"
+    maps = {m.get("value"): m.get("action") for m in ET.parse(MAPPER_PATH).getroot().iter("map")}
+    assert maps.pop("UNMAPPED") == "search"
+    assert maps == {s.combo: s.action for s in SHORTCUTS.values()}

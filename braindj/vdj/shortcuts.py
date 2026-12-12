@@ -178,6 +178,28 @@ def _build() -> dict[str, Shortcut]:
 SHORTCUTS = _build()
 
 DOC_PATH = Path(__file__).resolve().parents[2] / "docs" / "virtualdj-shortcuts.md"
+MAPPER_NAME = "KEYBOARD - BrainDJ.xml"
+MAPPER_PATH = Path(__file__).resolve().parents[2] / "virtualdj" / MAPPER_NAME
+
+
+def map_lines() -> list[str]:
+    return [
+        f'\t<map value="{escape(s.combo)}" action="{escape(s.action, {chr(39): "&apos;", chr(34): "&quot;"})}" '
+        f'name="BDJ {escape(s.name)}" />'
+        for s in SHORTCUTS.values()
+    ]
+
+
+def render_mapper() -> str:
+    """A complete keyboard mapper for a fresh VirtualDJ: only BrainDJ's shortcuts, plus typing into the search."""
+    return "\r\n".join([
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<mapper device="KEYBOARD" author="BrainDJ" version="850" date="2026-12-12">',
+        '\t<map value="UNMAPPED" action="search" />',  # BrainDJ loads tracks by typing their name in the search
+        *map_lines(),
+        "</mapper>",
+        "",
+    ])
 
 
 def render_doc() -> str:
@@ -191,13 +213,22 @@ def render_doc() -> str:
         f"Sono **{len(new)}**, tutte con il nome `BDJ ...`. Non usa le tue shortcut con ALT: due combinazioni "
         f"ALT inviate di seguito bloccano i comandi CTRL di VirtualDJ.",
         "",
-        "## Come aggiungerle",
+        "## Mappatura pronta (VirtualDJ appena installato)",
+        "",
+        f"1. Chiudi VirtualDJ e copia `virtualdj/{MAPPER_NAME}` della repo in `%LOCALAPPDATA%\\VirtualDJ\\Mappers\\`.",
+        "2. Riapri VirtualDJ: in Impostazioni → Controller → KEYBOARD scegli la mappatura **BrainDJ**.",
+        "",
+        "Questa mappatura contiene solo le shortcut di BrainDJ (e la ricerca digitando): sostituisce quelle "
+        "da tastiera predefinite di VirtualDJ.",
+        "",
+        "## Aggiungerle a una tua mappatura",
         "",
         "1. Chiudi VirtualDJ.",
-        "2. Fai una copia di `%LOCALAPPDATA%\\VirtualDJ\\Mappers\\KEYBOARD - La mia mappatura.xml`.",
+        "2. Fai una copia della tua mappatura in `%LOCALAPPDATA%\\VirtualDJ\\Mappers\\` "
+        "(es. `KEYBOARD - La mia mappatura.xml`).",
         "3. Apri il file, cancella le righe con `name=\"BDJ ` di una versione precedente e incolla il blocco "
         "XML in fondo a questa pagina subito prima di `</mapper>`.",
-        "4. Cancella anche le righe `<map value=\"ALT\" action=\"keyboard_shortcuts\" .../>` e `RIGHT ALT`: "
+        "4. Controlla che ci sia `<map value=\"UNMAPPED\" action=\"search\" />` (serve per cercare i brani) e cancella le righe `<map value=\"ALT\" action=\"keyboard_shortcuts\" .../>` e `RIGHT ALT`: "
         "quell'overlay si apre con l'ALT delle shortcut del deck B e trasforma i tasti successivi in azioni "
         "ALT (play, stop, pitch).",
         "5. Riapri VirtualDJ e controlla in Impostazioni → Controller → KEYBOARD che compaiano.",
@@ -205,7 +236,7 @@ def render_doc() -> str:
         "In alternativa puoi crearle a mano dalla stessa schermata, premendo la combinazione e incollando "
         "l'azione.",
         "",
-        "Per la telemetria imposta anche, in Impostazioni → Opzioni, `os2lDirectIp` = "
+        "Per la telemetria imposta anche, in Impostazioni → Opzioni, `os2l` = `yes` e `os2lDirectIp` = "
         "`127.0.0.1:7700`.",
         "",
         "## Shortcut",
@@ -216,15 +247,13 @@ def render_doc() -> str:
     lines += [f"| `{s.combo}` | `` {s.action} `` | {s.label} |" for s in new]
 
     lines += ["", "## Blocco XML da incollare", "", "```xml"]
-    lines += [
-        f'\t<map value="{escape(s.combo)}" action="{escape(s.action, {chr(39): "&apos;", chr(34): "&quot;"})}" '
-        f'name="BDJ {escape(s.name)}" />'
-        for s in new
-    ]
+    lines += map_lines()
     lines += ["```", ""]
     return "\n".join(lines)
 
 
 if __name__ == "__main__":
     DOC_PATH.write_text(render_doc(), encoding="utf-8", newline="\n")
-    print(f"Scritto {DOC_PATH} ({len(SHORTCUTS)} shortcut)")
+    MAPPER_PATH.parent.mkdir(exist_ok=True)
+    MAPPER_PATH.write_bytes(render_mapper().encode("utf-8"))  # CRLF like VirtualDJ's own mappers, no BOM
+    print(f"Scritti {DOC_PATH} e {MAPPER_PATH} ({len(SHORTCUTS)} shortcut)")

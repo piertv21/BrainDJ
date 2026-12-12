@@ -1,0 +1,133 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mapper device="KEYBOARD" author="BrainDJ" version="850" date="2026-12-12">
+	<map value="UNMAPPED" action="search" />
+	<map value="CTRL+SHIFT+P" action="deck 1 play" name="BDJ d1.play" />
+	<map value="CTRL+SHIFT+O" action="deck 1 pause" name="BDJ d1.pause" />
+	<map value="CTRL+SHIFT+I" action="deck 1 play_sync" name="BDJ d1.play_sync" />
+	<map value="CTRL+SHIFT+L" action="browser_scroll &apos;top&apos; &amp; deck 1 load" name="BDJ d1.load" />
+	<map value="CTRL+SHIFT+0" action="deck 1 goto_start" name="BDJ d1.goto_start" />
+	<map value="CTRL+SHIFT+1" action="deck 1 goto_cue 1" name="BDJ d1.goto_cue1" />
+	<map value="CTRL+SHIFT+2" action="deck 1 goto_cue 2" name="BDJ d1.goto_cue2" />
+	<map value="CTRL+SHIFT+3" action="deck 1 goto_cue 3" name="BDJ d1.goto_cue3" />
+	<map value="CTRL+SHIFT+4" action="deck 1 goto_cue 4" name="BDJ d1.goto_cue4" />
+	<map value="CTRL+SHIFT+5" action="deck 1 goto_cue 5" name="BDJ d1.goto_cue5" />
+	<map value="CTRL+SHIFT+6" action="deck 1 goto_cue 6" name="BDJ d1.goto_cue6" />
+	<map value="CTRL+SHIFT+7" action="deck 1 goto_cue 7" name="BDJ d1.goto_cue7" />
+	<map value="CTRL+SHIFT+8" action="deck 1 goto_cue 8" name="BDJ d1.goto_cue8" />
+	<map value="CTRL+SHIFT+9" action="deck 1 eq_mid 50% &amp; deck 1 filter 50% &amp; deck 1 effect_disable_all &amp; deck 1 repeat_stop &apos;bdjHP1&apos; &amp; deck 1 repeat_stop &apos;bdjLP1&apos; &amp; deck 1 loop_exit &amp; deck 1 key 0 &amp; deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 50% &amp; deck 1 stem &apos;Bass&apos; 50%" name="BDJ d1.reset" />
+	<map value="CTRL+SHIFT+A" action="deck 1 eq_mid 0%" name="BDJ d1.eq_mid_0" />
+	<map value="CTRL+SHIFT+S" action="deck 1 eq_mid 50%" name="BDJ d1.eq_mid_50" />
+	<map value="CTRL+SHIFT+D" action="deck 1 eq_mid +5%" name="BDJ d1.eq_mid_up" />
+	<map value="CTRL+SHIFT+F" action="deck 1 eq_mid -5%" name="BDJ d1.eq_mid_down" />
+	<map value="CTRL+SHIFT+F17" action="deck 1 stem &apos;Vocal&apos; 0%" name="BDJ d1.eq_vocal_0" />
+	<map value="CTRL+SHIFT+F18" action="deck 1 stem &apos;Vocal&apos; 50%" name="BDJ d1.eq_vocal_50" />
+	<map value="CTRL+SHIFT+F19" action="deck 1 stem &apos;Vocal&apos; +5%" name="BDJ d1.eq_vocal_up" />
+	<map value="CTRL+SHIFT+F20" action="deck 1 stem &apos;Vocal&apos; -5%" name="BDJ d1.eq_vocal_down" />
+	<map value="CTRL+SHIFT+F21" action="deck 1 stem &apos;Instru&apos; 0%" name="BDJ d1.eq_melody_0" />
+	<map value="CTRL+SHIFT+F22" action="deck 1 stem &apos;Instru&apos; 50%" name="BDJ d1.eq_melody_50" />
+	<map value="CTRL+SHIFT+F23" action="deck 1 stem &apos;Instru&apos; +5%" name="BDJ d1.eq_melody_up" />
+	<map value="CTRL+SHIFT+F24" action="deck 1 stem &apos;Instru&apos; -5%" name="BDJ d1.eq_melody_down" />
+	<map value="CTRL+SHIFT+T" action="deck 1 filter 50%" name="BDJ d1.filter_50" />
+	<map value="CTRL+SHIFT+Y" action="deck 1 filter +5%" name="BDJ d1.filter_up" />
+	<map value="CTRL+SHIFT+U" action="deck 1 filter -5%" name="BDJ d1.filter_down" />
+	<map value="CTRL+SHIFT+G" action="deck 1 key_move +1" name="BDJ d1.key_up" />
+	<map value="CTRL+SHIFT+H" action="deck 1 key_move -1" name="BDJ d1.key_down" />
+	<map value="CTRL+SHIFT+J" action="deck 1 key 0" name="BDJ d1.key_reset" />
+	<map value="CTRL+SHIFT+B" action="deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 0% &amp; deck 1 stem &apos;Bass&apos; 0%" name="BDJ d1.stems_vocal" />
+	<map value="CTRL+SHIFT+N" action="deck 1 stem &apos;Vocal&apos; 0% &amp; deck 1 stem &apos;Instru&apos; 50% &amp; deck 1 stem &apos;Bass&apos; 50%" name="BDJ d1.stems_instru" />
+	<map value="CTRL+SHIFT+M" action="deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 50% &amp; deck 1 stem &apos;Bass&apos; 0%" name="BDJ d1.stems_nobass" />
+	<map value="CTRL+SHIFT+K" action="deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 50% &amp; deck 1 stem &apos;Bass&apos; 50%" name="BDJ d1.stems_reset" />
+	<map value="CTRL+SHIFT+F1" action="deck 1 loop 4" name="BDJ d1.loop4" />
+	<map value="CTRL+SHIFT+F2" action="deck 1 loop 8" name="BDJ d1.loop8" />
+	<map value="CTRL+SHIFT+F3" action="deck 1 loop 16" name="BDJ d1.loop16" />
+	<map value="CTRL+SHIFT+F4" action="deck 1 loop_exit" name="BDJ d1.loop_exit" />
+	<map value="CTRL+SHIFT+F5" action="deck 1 effect_active 1 &apos;Echo Out&apos; on" name="BDJ d1.fx_echo_out" />
+	<map value="CTRL+SHIFT+F6" action="deck 1 effect_active 1 &apos;Echo&apos; on" name="BDJ d1.fx_echo" />
+	<map value="CTRL+SHIFT+F7" action="deck 1 effect_active 1 &apos;Reverb&apos; on" name="BDJ d1.fx_reverb" />
+	<map value="CTRL+SHIFT+F8" action="deck 1 effect_active 1 &apos;BrakeStart&apos; on" name="BDJ d1.fx_brakestart" />
+	<map value="CTRL+SHIFT+F9" action="deck 1 effect_active 1 &apos;Backspin&apos; on" name="BDJ d1.fx_backspin" />
+	<map value="CTRL+SHIFT+F10" action="deck 1 effect_active 1 &apos;Flanger&apos; on" name="BDJ d1.fx_flanger" />
+	<map value="CTRL+SHIFT+F11" action="deck 1 effect_active 1 &apos;Cut&apos; on" name="BDJ d1.fx_cut" />
+	<map value="CTRL+SHIFT+F12" action="deck 1 effect_disable_all &amp; deck 1 repeat_stop &apos;bdjHP1&apos; &amp; deck 1 repeat_stop &apos;bdjLP1&apos;" name="BDJ d1.fx_off" />
+	<map value="CTRL+SHIFT+F13" action="deck 1 sync" name="BDJ d1.sync" />
+	<map value="CTRL+SHIFT+F14" action="deck 1 pitch +0.2%" name="BDJ d1.pitch_up" />
+	<map value="CTRL+SHIFT+F15" action="deck 1 pitch -0.2%" name="BDJ d1.pitch_down" />
+	<map value="CTRL+SHIFT+F16" action="deck 1 pitch_zero" name="BDJ d1.pitch_reset" />
+	<map value="CTRL+SHIFT+LEFT" action="deck 1 goto -1000ms" name="BDJ d1.seek_back1" />
+	<map value="CTRL+SHIFT+RIGHT" action="deck 1 goto +1000ms" name="BDJ d1.seek_fwd1" />
+	<map value="CTRL+SHIFT+DOWN" action="deck 1 goto -10000ms" name="BDJ d1.seek_back10" />
+	<map value="CTRL+SHIFT+UP" action="deck 1 goto +10000ms" name="BDJ d1.seek_fwd10" />
+	<map value="CTRL+F13" action="deck 1 repeat_stop &apos;bdjHP1&apos; &amp; deck 1 set &apos;bdjStepsHP&apos; 0 &amp; deck 1 effect_slider &apos;filter hp&apos; 1 0 &amp; deck 1 effect_active &apos;filter hp&apos; on &amp; deck 1 set &apos;bdjBeatMS&apos; `deck 1 get_bpm &amp; param_1_x &amp; param_multiply 60000` &amp; param_multiply 0.25 &amp; param_cast &apos;ms&apos; &amp; deck 1 repeat_start_instant &apos;bdjHP1&apos; &amp; deck 1 effect_slider &apos;filter hp&apos; 1 +0.03125 &amp; deck 1 cycle &apos;bdjStepsHP&apos; 32 &amp; deck 1 var &apos;bdjStepsHP&apos; 0 ? deck 1 repeat_stop &apos;bdjHP1&apos; : nothing" name="BDJ d1.fx_hp8" />
+	<map value="CTRL+F14" action="deck 1 repeat_stop &apos;bdjLP1&apos; &amp; deck 1 set &apos;bdjStepsLP&apos; 0 &amp; deck 1 effect_slider &apos;filter lp&apos; 1 0 &amp; deck 1 effect_active &apos;filter lp&apos; on &amp; deck 1 set &apos;bdjBeatMS&apos; `deck 1 get_bpm &amp; param_1_x &amp; param_multiply 60000` &amp; param_multiply 0.25 &amp; param_cast &apos;ms&apos; &amp; deck 1 repeat_start_instant &apos;bdjLP1&apos; &amp; deck 1 effect_slider &apos;filter lp&apos; 1 +0.03125 &amp; deck 1 cycle &apos;bdjStepsLP&apos; 32 &amp; deck 1 var &apos;bdjStepsLP&apos; 0 ? deck 1 repeat_stop &apos;bdjLP1&apos; : nothing" name="BDJ d1.fx_lp8" />
+	<map value="CTRL+F15" action="deck 1 padfx &apos;loop out&apos; ? nothing : deck 1 padfx &apos;loop out&apos; 0.3 0.7 0.55 0.5 &apos;Slip:on&apos; &apos;Stop:on&apos;" name="BDJ d1.fx_loop_out" />
+	<map value="CTRL+F16" action="deck 1 pitch +1%" name="BDJ d1.pitch_up1" />
+	<map value="CTRL+F17" action="deck 1 pitch -1%" name="BDJ d1.pitch_down1" />
+	<map value="CTRL+ALT+SHIFT+P" action="deck 2 play" name="BDJ d2.play" />
+	<map value="CTRL+ALT+SHIFT+O" action="deck 2 pause" name="BDJ d2.pause" />
+	<map value="CTRL+ALT+SHIFT+I" action="deck 2 play_sync" name="BDJ d2.play_sync" />
+	<map value="CTRL+ALT+SHIFT+L" action="browser_scroll &apos;top&apos; &amp; deck 2 load" name="BDJ d2.load" />
+	<map value="CTRL+ALT+SHIFT+0" action="deck 2 goto_start" name="BDJ d2.goto_start" />
+	<map value="CTRL+ALT+SHIFT+1" action="deck 2 goto_cue 1" name="BDJ d2.goto_cue1" />
+	<map value="CTRL+ALT+SHIFT+2" action="deck 2 goto_cue 2" name="BDJ d2.goto_cue2" />
+	<map value="CTRL+ALT+SHIFT+3" action="deck 2 goto_cue 3" name="BDJ d2.goto_cue3" />
+	<map value="CTRL+ALT+SHIFT+4" action="deck 2 goto_cue 4" name="BDJ d2.goto_cue4" />
+	<map value="CTRL+ALT+SHIFT+5" action="deck 2 goto_cue 5" name="BDJ d2.goto_cue5" />
+	<map value="CTRL+ALT+SHIFT+6" action="deck 2 goto_cue 6" name="BDJ d2.goto_cue6" />
+	<map value="CTRL+ALT+SHIFT+7" action="deck 2 goto_cue 7" name="BDJ d2.goto_cue7" />
+	<map value="CTRL+ALT+SHIFT+8" action="deck 2 goto_cue 8" name="BDJ d2.goto_cue8" />
+	<map value="CTRL+ALT+SHIFT+9" action="deck 2 eq_mid 50% &amp; deck 2 filter 50% &amp; deck 2 effect_disable_all &amp; deck 2 repeat_stop &apos;bdjHP2&apos; &amp; deck 2 repeat_stop &apos;bdjLP2&apos; &amp; deck 2 loop_exit &amp; deck 2 key 0 &amp; deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 50% &amp; deck 2 stem &apos;Bass&apos; 50%" name="BDJ d2.reset" />
+	<map value="CTRL+ALT+SHIFT+A" action="deck 2 eq_mid 0%" name="BDJ d2.eq_mid_0" />
+	<map value="CTRL+ALT+SHIFT+S" action="deck 2 eq_mid 50%" name="BDJ d2.eq_mid_50" />
+	<map value="CTRL+ALT+SHIFT+D" action="deck 2 eq_mid +5%" name="BDJ d2.eq_mid_up" />
+	<map value="CTRL+ALT+SHIFT+F" action="deck 2 eq_mid -5%" name="BDJ d2.eq_mid_down" />
+	<map value="CTRL+ALT+SHIFT+F17" action="deck 2 stem &apos;Vocal&apos; 0%" name="BDJ d2.eq_vocal_0" />
+	<map value="CTRL+ALT+SHIFT+F18" action="deck 2 stem &apos;Vocal&apos; 50%" name="BDJ d2.eq_vocal_50" />
+	<map value="CTRL+ALT+SHIFT+F19" action="deck 2 stem &apos;Vocal&apos; +5%" name="BDJ d2.eq_vocal_up" />
+	<map value="CTRL+ALT+SHIFT+F20" action="deck 2 stem &apos;Vocal&apos; -5%" name="BDJ d2.eq_vocal_down" />
+	<map value="CTRL+ALT+SHIFT+F21" action="deck 2 stem &apos;Instru&apos; 0%" name="BDJ d2.eq_melody_0" />
+	<map value="CTRL+ALT+SHIFT+F22" action="deck 2 stem &apos;Instru&apos; 50%" name="BDJ d2.eq_melody_50" />
+	<map value="CTRL+ALT+SHIFT+F23" action="deck 2 stem &apos;Instru&apos; +5%" name="BDJ d2.eq_melody_up" />
+	<map value="CTRL+ALT+SHIFT+F24" action="deck 2 stem &apos;Instru&apos; -5%" name="BDJ d2.eq_melody_down" />
+	<map value="CTRL+ALT+SHIFT+T" action="deck 2 filter 50%" name="BDJ d2.filter_50" />
+	<map value="CTRL+ALT+SHIFT+Y" action="deck 2 filter +5%" name="BDJ d2.filter_up" />
+	<map value="CTRL+ALT+SHIFT+U" action="deck 2 filter -5%" name="BDJ d2.filter_down" />
+	<map value="CTRL+ALT+SHIFT+G" action="deck 2 key_move +1" name="BDJ d2.key_up" />
+	<map value="CTRL+ALT+SHIFT+H" action="deck 2 key_move -1" name="BDJ d2.key_down" />
+	<map value="CTRL+ALT+SHIFT+J" action="deck 2 key 0" name="BDJ d2.key_reset" />
+	<map value="CTRL+ALT+SHIFT+B" action="deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 0% &amp; deck 2 stem &apos;Bass&apos; 0%" name="BDJ d2.stems_vocal" />
+	<map value="CTRL+ALT+SHIFT+N" action="deck 2 stem &apos;Vocal&apos; 0% &amp; deck 2 stem &apos;Instru&apos; 50% &amp; deck 2 stem &apos;Bass&apos; 50%" name="BDJ d2.stems_instru" />
+	<map value="CTRL+ALT+SHIFT+M" action="deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 50% &amp; deck 2 stem &apos;Bass&apos; 0%" name="BDJ d2.stems_nobass" />
+	<map value="CTRL+ALT+SHIFT+K" action="deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 50% &amp; deck 2 stem &apos;Bass&apos; 50%" name="BDJ d2.stems_reset" />
+	<map value="CTRL+ALT+SHIFT+F1" action="deck 2 loop 4" name="BDJ d2.loop4" />
+	<map value="CTRL+ALT+SHIFT+F2" action="deck 2 loop 8" name="BDJ d2.loop8" />
+	<map value="CTRL+ALT+SHIFT+F3" action="deck 2 loop 16" name="BDJ d2.loop16" />
+	<map value="CTRL+ALT+SHIFT+F4" action="deck 2 loop_exit" name="BDJ d2.loop_exit" />
+	<map value="CTRL+ALT+SHIFT+F5" action="deck 2 effect_active 1 &apos;Echo Out&apos; on" name="BDJ d2.fx_echo_out" />
+	<map value="CTRL+ALT+SHIFT+F6" action="deck 2 effect_active 1 &apos;Echo&apos; on" name="BDJ d2.fx_echo" />
+	<map value="CTRL+ALT+SHIFT+F7" action="deck 2 effect_active 1 &apos;Reverb&apos; on" name="BDJ d2.fx_reverb" />
+	<map value="CTRL+ALT+SHIFT+F8" action="deck 2 effect_active 1 &apos;BrakeStart&apos; on" name="BDJ d2.fx_brakestart" />
+	<map value="CTRL+ALT+SHIFT+F9" action="deck 2 effect_active 1 &apos;Backspin&apos; on" name="BDJ d2.fx_backspin" />
+	<map value="CTRL+ALT+SHIFT+F10" action="deck 2 effect_active 1 &apos;Flanger&apos; on" name="BDJ d2.fx_flanger" />
+	<map value="CTRL+ALT+SHIFT+F11" action="deck 2 effect_active 1 &apos;Cut&apos; on" name="BDJ d2.fx_cut" />
+	<map value="CTRL+ALT+SHIFT+F12" action="deck 2 effect_disable_all &amp; deck 2 repeat_stop &apos;bdjHP2&apos; &amp; deck 2 repeat_stop &apos;bdjLP2&apos;" name="BDJ d2.fx_off" />
+	<map value="CTRL+ALT+SHIFT+F13" action="deck 2 sync" name="BDJ d2.sync" />
+	<map value="CTRL+ALT+SHIFT+F14" action="deck 2 pitch +0.2%" name="BDJ d2.pitch_up" />
+	<map value="CTRL+ALT+SHIFT+F15" action="deck 2 pitch -0.2%" name="BDJ d2.pitch_down" />
+	<map value="CTRL+ALT+SHIFT+F16" action="deck 2 pitch_zero" name="BDJ d2.pitch_reset" />
+	<map value="CTRL+ALT+SHIFT+LEFT" action="deck 2 goto -1000ms" name="BDJ d2.seek_back1" />
+	<map value="CTRL+ALT+SHIFT+RIGHT" action="deck 2 goto +1000ms" name="BDJ d2.seek_fwd1" />
+	<map value="CTRL+ALT+SHIFT+DOWN" action="deck 2 goto -10000ms" name="BDJ d2.seek_back10" />
+	<map value="CTRL+ALT+SHIFT+UP" action="deck 2 goto +10000ms" name="BDJ d2.seek_fwd10" />
+	<map value="CTRL+F18" action="deck 2 repeat_stop &apos;bdjHP2&apos; &amp; deck 2 set &apos;bdjStepsHP&apos; 0 &amp; deck 2 effect_slider &apos;filter hp&apos; 1 0 &amp; deck 2 effect_active &apos;filter hp&apos; on &amp; deck 2 set &apos;bdjBeatMS&apos; `deck 2 get_bpm &amp; param_1_x &amp; param_multiply 60000` &amp; param_multiply 0.25 &amp; param_cast &apos;ms&apos; &amp; deck 2 repeat_start_instant &apos;bdjHP2&apos; &amp; deck 2 effect_slider &apos;filter hp&apos; 1 +0.03125 &amp; deck 2 cycle &apos;bdjStepsHP&apos; 32 &amp; deck 2 var &apos;bdjStepsHP&apos; 0 ? deck 2 repeat_stop &apos;bdjHP2&apos; : nothing" name="BDJ d2.fx_hp8" />
+	<map value="CTRL+F19" action="deck 2 repeat_stop &apos;bdjLP2&apos; &amp; deck 2 set &apos;bdjStepsLP&apos; 0 &amp; deck 2 effect_slider &apos;filter lp&apos; 1 0 &amp; deck 2 effect_active &apos;filter lp&apos; on &amp; deck 2 set &apos;bdjBeatMS&apos; `deck 2 get_bpm &amp; param_1_x &amp; param_multiply 60000` &amp; param_multiply 0.25 &amp; param_cast &apos;ms&apos; &amp; deck 2 repeat_start_instant &apos;bdjLP2&apos; &amp; deck 2 effect_slider &apos;filter lp&apos; 1 +0.03125 &amp; deck 2 cycle &apos;bdjStepsLP&apos; 32 &amp; deck 2 var &apos;bdjStepsLP&apos; 0 ? deck 2 repeat_stop &apos;bdjLP2&apos; : nothing" name="BDJ d2.fx_lp8" />
+	<map value="CTRL+F20" action="deck 2 padfx &apos;loop out&apos; ? nothing : deck 2 padfx &apos;loop out&apos; 0.3 0.7 0.55 0.5 &apos;Slip:on&apos; &apos;Stop:on&apos;" name="BDJ d2.fx_loop_out" />
+	<map value="CTRL+F21" action="deck 2 pitch +1%" name="BDJ d2.pitch_up1" />
+	<map value="CTRL+F22" action="deck 2 pitch -1%" name="BDJ d2.pitch_down1" />
+	<map value="CTRL+F1" action="crossfader 50%" name="BDJ xf.center" />
+	<map value="CTRL+F2" action="crossfader +5%" name="BDJ xf.up" />
+	<map value="CTRL+F3" action="crossfader -5%" name="BDJ xf.down" />
+	<map value="CTRL+F5" action="repeat_stop &apos;bdj_fast&apos; &amp; repeat_start &apos;bdj_fast&apos; 200ms &amp; os2l_cmd 1 `deck 1 get_time &apos;elapsed&apos; &apos;absolute&apos;` &amp; os2l_cmd 2 `deck 2 get_time &apos;elapsed&apos; &apos;absolute&apos;`" name="BDJ telemetry.fast" />
+	<map value="CTRL+F6" action="repeat_stop &apos;bdj_slow&apos; &amp; repeat_start &apos;bdj_slow&apos; 1500ms &amp; os2l_cmd 3 `deck 1 get_position` &amp; os2l_cmd 4 `deck 2 get_position` &amp; os2l_cmd 5 `deck 1 get_songlength` &amp; os2l_cmd 6 `deck 2 get_songlength` &amp; os2l_cmd 7 `deck 1 get_bpm` &amp; os2l_cmd 8 `deck 2 get_bpm` &amp; os2l_cmd 9 `crossfader`" name="BDJ telemetry.slow" />
+	<map value="CTRL+F7" action="crossfader 0%" name="BDJ xf.left" />
+	<map value="CTRL+F8" action="crossfader 100%" name="BDJ xf.right" />
+</mapper>
