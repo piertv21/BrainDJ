@@ -48,6 +48,7 @@ def test_no_plain_alt_combos():
     assert not [s.name for s in SHORTCUTS.values() if s.combo.startswith("ALT+")]
 
 
+@pytest.mark.skipif(not DOC_PATH.exists(), reason="the shortcut doc is not in this checkout")
 def test_doc_is_up_to_date():
     assert DOC_PATH.read_text(encoding="utf-8") == render_doc(), "run: python -m braindj.vdj.shortcuts"
 
