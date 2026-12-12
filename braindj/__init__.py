@@ -1,1 +1,1 @@
-__version__ = "1.2.0"  # bump before tagging a release: the release workflow checks the tag against it
+__version__ = "1.3.0"  # bump before tagging a release: the release workflow checks the tag against it
