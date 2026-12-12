@@ -19,6 +19,7 @@ from braindj.engine import State, transition_start
 from braindj.profiles import BUILTIN
 from braindj.ui import theme
 from braindj.ui.deck_card import DeckCard
+from braindj.ui.fold import Folds, holder
 from braindj.ui.mode_switch import ModeSwitch, Switch
 from braindj.ui.search import SearchPanel
 from braindj.ui.setlist import SetlistView
@@ -70,12 +71,16 @@ class MainWindow(QMainWindow):
         # Every card can be resized by dragging the gaps between them; the sizes are saved in the session.
         self.splitters = {
             "decks": self._splitter(Qt.Horizontal, self.decks[1], self.decks[2]),
-            "editors": self._splitter(Qt.Horizontal, self.editors[1], self.editors[2]),
-            "bottom": self._splitter(Qt.Horizontal, self.setlist, self.search),
+            "editors": self._splitter(Qt.Horizontal, holder(self.editors[1]), holder(self.editors[2])),
+            "bottom": self._splitter(Qt.Horizontal, holder(self.setlist), holder(self.search)),
         }
-        self.splitters["top"] = self._splitter(Qt.Vertical, self.splitters["decks"], self.splitters["editors"])
-        self.splitters["main"] = split = self._splitter(Qt.Vertical, self.splitters["top"], self.splitters["bottom"])
-        self.splitters["top"].setStretchFactor(1, 1)  # extra height goes to the editors, not the decks
+        self.splitters["rows"] = split = self._splitter(
+            Qt.Vertical, self.splitters["decks"], self.splitters["editors"], self.splitters["bottom"])
+        split.setStretchFactor(1, 1)  # extra height goes to the editors and the setlist, not the decks
+        split.setStretchFactor(2, 1)
+        self.folds = Folds(split, {"editor1": (self.editors[1], 1), "editor2": (self.editors[2], 1),
+                                   "setlist": (self.setlist, 2), "search": (self.search, 2)}, self)
+        self.folds.changed.connect(self._layout_moved)
         root = QWidget()
         root.setObjectName("root")
         lay = QVBoxLayout(root)
@@ -122,7 +127,8 @@ class MainWindow(QMainWindow):
         return s
 
     # ---- layout ----
-    DEFAULT_RATIOS = {"decks": (1, 1), "editors": (1, 1), "bottom": (850, 600), "main": (640, 340)}
+    DEFAULT_RATIOS = {"decks": (1, 1), "editors": (1, 1), "bottom": (850, 600)}
+    DEFAULT_TOP = 640 / 980  # decks + editors: share of the height, the setlist row takes the rest
 
     def _restore_layout(self) -> None:
         saved = self.ctl.session.layout
@@ -131,18 +137,22 @@ class MainWindow(QMainWindow):
             if name in saved:
                 s.restoreState(QByteArray.fromBase64(saved[name].encode()))
             s.splitterMoved.connect(self._layout_moved)
+        self.folds.set_folded(saved.get("folded", "").split(","))
 
     def _layout_moved(self) -> None:
-        self.ctl.session.layout = {n: bytes(s.saveState().toBase64()).decode() for n, s in self.splitters.items()}
+        layout = {n: bytes(s.saveState().toBase64()).decode() for n, s in self.splitters.items()}
+        self.ctl.session.layout = {**layout, "folded": ",".join(self.folds.folded_names())}
         self.ctl.save_soon()
 
     def reset_layout(self, save: bool = True) -> None:
-        """Default card sizes (Impostazioni -> Ripristina disposizione)."""
+        """Default card sizes, every card open (Impostazioni -> Ripristina disposizione)."""
+        self.folds.set_folded([])
         for name, s in self.splitters.items():
             total = sum(s.sizes())
-            if name == "top":  # the decks keep their natural height, the editors take the rest
+            if name == "rows":  # the decks keep their natural height, the editors take the rest of the top part
                 deck = max(self.decks[n].sizeHint().height() for n in (1, 2))
-                s.setSizes([deck, max(total - deck, 0)])
+                editors = max(round(total * self.DEFAULT_TOP) - deck, 0)
+                s.setSizes([deck, editors, max(total - deck - editors, 0)])
             else:
                 a, b = self.DEFAULT_RATIOS[name]
                 s.setSizes([round(total * a / (a + b)), total - round(total * a / (a + b))])
@@ -406,6 +416,7 @@ class MainWindow(QMainWindow):
     def _apply_theme(self, name: str) -> None:
         QApplication.instance().setStyleSheet(theme.stylesheet(name))
         self.logo.setText(f'Brain<span style="color:{theme.tok("accent")}">DJ</span>')
+        self.folds.update_icons()
         self._setlist_key = None  # the row icons are drawn in the theme colors
         for w in self.findChildren(QWidget):
             w.update()

@@ -261,7 +261,7 @@ def test_card_sizes_are_saved_restored_and_reset(window):
     s.setSizes([total - 300, 300])
     s.splitterMoved.emit(0, 1)
     saved = dict(window.ctl.session.layout)
-    assert set(saved) == set(window.splitters)
+    assert set(saved) == set(window.splitters) | {"folded"}
     w2 = MainWindow(window.ctl)  # next start: same sizes
     w2.resize(window.size())
     w2.show()
@@ -491,3 +491,33 @@ def test_deck_borders_follow_the_mix(window, monkeypatch):
         seen.add(cards[1].property("glow"))
         assert cards[2].property("glow") == "warn"
     assert seen == {"ok", "off"}
+
+
+def test_cards_fold_and_a_folded_row_gives_its_height_away(window):
+    from braindj.ui.fold import DURATION_MS
+    window.show()
+    QApplication.processEvents()
+    window._restore_layout()
+    rows, folds = window.splitters["rows"], window.folds
+    before = rows.sizes()
+    folds.toggle(window.editors[1])  # animated: finish it
+    folds._anim.setCurrentTime(DURATION_MS)
+    QApplication.processEvents()
+    assert window.editors[1].height() < 80 and rows.sizes() == before  # the other editor keeps the row open
+    folds.toggle(window.editors[2])
+    folds._anim.setCurrentTime(DURATION_MS)
+    QApplication.processEvents()
+    folded = rows.sizes()
+    assert folded[1] < 80 and folded[2] > before[2]  # the setlist row took the height
+    assert window.ctl.session.layout["folded"] == "editor1,editor2"
+    assert not window.editors[1].list.isVisible()
+    folds.toggle(window.editors[1])
+    folds._anim.setCurrentTime(DURATION_MS)
+    QApplication.processEvents()
+    assert abs(rows.sizes()[1] - before[1]) <= 2 and window.editors[1].list.isVisible()
+    assert not window.editors[2].list.isVisible()
+    folds.toggle(window.search, animate=False)  # its open neighbour keeps the whole row
+    QApplication.processEvents()
+    assert window.search.height() < 80 and window.setlist.height() >= rows.sizes()[2] - 2
+    window.reset_layout()
+    assert not folds.folded and window.editors[2].list.isVisible() and window.search.list.isVisible()

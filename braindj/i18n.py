@@ -118,6 +118,8 @@ EN: dict[str, str] = {
     "Velocità dei comandi": "Command speed",
     "Ripristina disposizione": "Reset layout",
     "Riporta le card alle dimensioni iniziali": "Puts the cards back to their initial sizes",
+    "Espandi": "Expand",
+    "Riduci": "Collapse",
     "Disposizione delle card": "Card layout",
     "Esporta…": "Export…",
     "Importa…": "Import…",

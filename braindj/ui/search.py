@@ -1,7 +1,7 @@
 """Library search: a click adds the track to the setlist."""
 from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
-from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
+from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
 from braindj import library
 from braindj.ui import icons
@@ -36,7 +36,10 @@ class SearchPanel(QFrame):
         self.count.setProperty("muted", True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 12, 14, 12)
-        lay.addWidget(title)
+        head = QHBoxLayout()  # the header row: the card folds to it
+        head.addWidget(title)
+        head.addStretch()
+        lay.addLayout(head)
         lay.addWidget(hint)
         lay.addWidget(self.warn)
         lay.addWidget(self.box)
