@@ -454,10 +454,9 @@ class MainWindow(QMainWindow):
                 if n == e.cur_deck and e.state is not State.IDLE:
                     countdown = e.countdown(now)
             card.show_view(track, e.position(n, now), d.length, d.bpm, playing, countdown, mark, on_air)
-            if e.state is State.TRANSITION:  # the outgoing song blinks, the incoming one is yellow until it is on air
-                card.set_glow(("ok" if int(now / BLINK_S) % 2 else "off") if n == e.cur_deck else "warn")
-            else:
-                card.set_glow("ok" if on_air else "off")
+            status = "ok" if on_air else ("warn" if playing else "off")  # the colors of the deck's status badge
+            blink = e.state is State.TRANSITION and n == e.cur_deck and int(now / BLINK_S) % 2  # the outgoing song
+            card.set_glow("off" if blink else status)
 
         self._refresh_editors(entries, lib)
         cur = entries[e.index] if e.preview and e.index < len(entries) else None

@@ -484,12 +484,12 @@ def test_deck_borders_follow_the_mix(window, monkeypatch):
     window.refresh()
     assert (cards[1].property("glow"), cards[2].property("glow")) == ("ok", "off")
     seen = set()
-    for k in range(4):  # in a transition the outgoing deck blinks, the incoming one is yellow
+    for k in range(4):  # in a transition the outgoing deck blinks, the incoming one keeps its status color
         monkeypatch.setattr(main_window.time, "monotonic", lambda k=k: now + k * main_window.BLINK_S)
         e.state, e.cur_deck = State.TRANSITION, 1
         window.refresh()
         seen.add(cards[1].property("glow"))
-        assert cards[2].property("glow") == "warn"
+        assert cards[2].property("glow") == "off"  # stopped, like its STOP badge
     assert seen == {"ok", "off"}
 
 
