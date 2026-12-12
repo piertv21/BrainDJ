@@ -425,8 +425,9 @@ class MainWindow(QMainWindow):
             self.overrideWindowFlags(flags | Qt.WindowStaysOnTopHint if on else flags & ~Qt.WindowStaysOnTopHint)
         else:
             self.setWindowFlag(Qt.WindowStaysOnTopHint, on)
-        for dlg in self.findChildren(QDialog):
-            if dlg.isVisible():
+        for dlg in self.findChildren(QDialog):  # an open dialog must follow, or Windows leaves it under a topmost window
+            if dlg.isVisible() and dlg.windowHandle():
+                dlg.windowHandle().setFlag(Qt.WindowStaysOnTopHint, on)
                 dlg.raise_()
                 dlg.activateWindow()
 
