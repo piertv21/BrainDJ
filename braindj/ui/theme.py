@@ -82,14 +82,6 @@ QToolButton#together:checked {{ background: {t['accent']}; border-color: {t['acc
 QToolButton#icon {{ background: transparent; border: none; border-radius: 8px; padding: 4px; }}
 QToolButton#icon:hover {{ background: {t['hover']}; }}
 QToolButton#icon[trash="true"]:enabled:hover {{ background: {t['bad']}; }}
-QPushButton[seg="true"] {{ font-weight: 800; font-size: 9pt; letter-spacing: 1px; min-width: 60px; padding: 8px 16px;
-    background: {t['panel']}; color: {t['muted']}; border: 1px solid {t['border']}; }}
-QPushButton#segManual {{ border-top-right-radius: 0; border-bottom-right-radius: 0; border-top-left-radius: 18px;
-    border-bottom-left-radius: 18px; }}
-QPushButton#segAuto {{ border-top-left-radius: 0; border-bottom-left-radius: 0; border-top-right-radius: 18px;
-    border-bottom-right-radius: 18px; border-left: none; }}
-QPushButton#segManual:checked {{ background: {t['warn']}; border-color: {t['warn']}; color: #1b1f29; }}
-QPushButton#segAuto:checked {{ background: {t['ok']}; border-color: {t['ok']}; color: white; }}
 QPushButton#play {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {t['accent']}, stop:1 {t['accent2']});
     border: none; color: white; font-weight: 700; padding: 8px 20px; border-radius: 18px; }}
 QPushButton#play:hover {{ background: {t['accent2']}; }}

@@ -14,7 +14,7 @@ from braindj.engine import State, transition_start
 from braindj.profiles import BUILTIN
 from braindj.ui import theme
 from braindj.ui.deck_card import DeckCard
-from braindj.ui.mode_switch import ModeSwitch
+from braindj.ui.mode_switch import ModeSwitch, Switch
 from braindj.ui.search import SearchPanel
 from braindj.ui.setlist import SetlistView
 from braindj.ui.transition_editor import TransitionEditor
@@ -41,8 +41,6 @@ class MainWindow(QMainWindow):
         self.vdj, self.state = QLabel(), QLabel()
         self.state.setProperty("muted", True)
         self.auto = ModeSwitch()
-        self.theme_btn = QToolButton()
-        self.theme_btn.setObjectName("ghost")
         self.settings_btn = QToolButton(text="⚙")
         self.settings_btn.setObjectName("ghost")
         self.settings_btn.setToolTip("Impostazioni")
@@ -51,7 +49,7 @@ class MainWindow(QMainWindow):
         for w in (self.logo, self.vdj):
             top.addWidget(w)
         top.addStretch()
-        for w in (self.state, self.auto, self.settings_btn, self.theme_btn):
+        for w in (self.state, self.auto, self.settings_btn):
             top.addWidget(w)
         self.alarm = QLabel()
         self.alarm.setObjectName("alarm")
@@ -83,7 +81,6 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self.auto.toggled.connect(ctl.set_auto)
-        self.theme_btn.clicked.connect(self._toggle_theme)
         self.settings_btn.clicked.connect(self._settings)
         dismiss.clicked.connect(ctl.engine.clear_alarm)
         self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
@@ -209,7 +206,12 @@ class MainWindow(QMainWindow):
         row = QHBoxLayout()
         row.addWidget(speed, 1)
         row.addWidget(calib)
+        dark = Switch()
+        dark.setChecked(s.theme == "dark")
+        dark.setToolTip("Acceso: tema scuro · spento: tema chiaro")
+        dark.toggled.connect(self._set_dark)
         form = QFormLayout(dlg)
+        form.addRow("Tema scuro", dark)
         form.addRow("Transizione predefinita", profile)
         form.addRow("Preview: riparti prima della transizione di", preroll)
         form.addRow("Velocità dei comandi", row)
@@ -246,15 +248,13 @@ class MainWindow(QMainWindow):
                                 "Controlla che VirtualDJ abbia le shortcut di BrainDJ e riprova.")
 
     # ---- theme ----
-    def _toggle_theme(self) -> None:
-        self.ctl.session.theme = "light" if self.ctl.session.theme == "dark" else "dark"
+    def _set_dark(self, dark: bool) -> None:
+        self.ctl.session.theme = "dark" if dark else "light"
         self._apply_theme(self.ctl.session.theme)
         self.ctl.save_soon()
 
     def _apply_theme(self, name: str) -> None:
         QApplication.instance().setStyleSheet(theme.stylesheet(name))
-        self.theme_btn.setText("☀" if name == "dark" else "☾")
-        self.theme_btn.setToolTip("Passa al tema chiaro" if name == "dark" else "Passa al tema scuro")
         self.logo.setText(f'Brain<span style="color:{theme.tok("accent")}">DJ</span>')
         self._setlist_key = None  # the row icons are drawn in the theme colors
         for w in self.findChildren(QWidget):

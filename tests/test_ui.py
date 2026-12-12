@@ -267,3 +267,20 @@ def test_long_titles_do_not_widen_the_transition_card(window):
     QApplication.processEvents()
     assert window.editors[1].title.text().startswith("«Un titolo")
     assert window.editors[1].minimumSizeHint().width() < 800  # was over 6000 px: the window grew past the screen
+
+
+def test_theme_switch_is_in_the_settings(window):
+    from braindj.ui.mode_switch import Switch
+    dlg = window._settings_dialog()
+    dark = dlg.findChildren(Switch)[0]
+    assert dark.isChecked() == (window.ctl.session.theme == "dark")
+    dark.click()
+    assert window.ctl.session.theme == ("light" if dark.isChecked() is False else "dark")
+    dark.click()
+    assert window.ctl.session.theme == "dark"
+    dlg.done(0)
+
+
+def test_automix_switch_click_goes_automatic(window):
+    window.auto.switch.click()
+    assert window.ctl.engine.auto
