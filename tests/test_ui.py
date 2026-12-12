@@ -380,3 +380,18 @@ def test_setup_wizard_walks_every_page_and_installs_the_mapper(window, tmp_path,
         wiz.next()
     assert len(seen) == 7 and "4 brani" in seen[1] and "3 brani" in seen[5]
     wiz.done(0)
+
+
+def test_check_update_reports_up_to_date(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from braindj import __version__, updater
+    shown = []
+    monkeypatch.setattr(updater, "latest_release", lambda: (f"v{__version__}", "https://x/BrainDJ.exe"))
+    monkeypatch.setattr(QMessageBox, "information", lambda *a: shown.append(a[2]))
+    dlg = window._settings_dialog()
+    next(b for b in dlg.findChildren(QPushButton) if b.text() == "Controlla aggiornamenti").click()
+    deadline = time.monotonic() + 5
+    while not shown and time.monotonic() < deadline:
+        QApplication.processEvents()
+    assert shown == [f"Hai già l'ultima versione ({__version__})."]
+    dlg.done(0)

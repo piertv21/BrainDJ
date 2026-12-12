@@ -5,6 +5,7 @@ import subprocess
 import sys
 import threading
 import time
+from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
@@ -277,6 +278,9 @@ def main() -> None:
     app.setWindowIcon(QIcon(str(config.LOGO)))  # every window and dialog
     app.setEffectEnabled(Qt.UI_AnimateTooltip, False)  # the roll-in animation showed tooltips as an empty box first
     setup_logging()
+    if config.FROZEN:
+        from braindj import updater
+        updater.cleanup(Path(sys.executable))
     first_run = not config.SESSION_PATH.exists()
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise

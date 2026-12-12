@@ -1,13 +1,16 @@
 """Main window: top bar, two decks, two transition editors, setlist and library search."""
+import sys
+import threading
 import time
 from pathlib import Path
 
+import shiboken6
 from PySide6.QtCore import QByteArray, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter, QToolButton,
                                QVBoxLayout, QWidget)
 
-from braindj import config, library, storage
+from braindj import __version__, config, library, storage, updater
 from braindj.app import restart
 from braindj.model import Entry
 
@@ -238,6 +241,15 @@ class MainWindow(QMainWindow):
         guide.setToolTip("Prepara VirtualDJ per BrainDJ passo per passo e importa la scaletta")
         guide.clicked.connect(lambda: (dlg.accept(), self.open_wizard()))
         form.addRow("Configurazione di VirtualDJ", guide)
+        update = QPushButton("Controlla aggiornamenti")
+        update.setToolTip("Cerca una versione più recente di BrainDJ su GitHub e la installa")
+        update.clicked.connect(lambda: self._check_update(update))
+        row = QHBoxLayout()
+        version = QLabel(f"BrainDJ {__version__}")
+        version.setProperty("muted", True)
+        row.addWidget(version, 1)
+        row.addWidget(update)
+        form.addRow("Versione", row)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
         ok.rejected.connect(dlg.accept)
         form.addRow(ok)
@@ -246,6 +258,58 @@ class MainWindow(QMainWindow):
     def open_wizard(self) -> None:
         from braindj.ui.wizard import SetupWizard
         SetupWizard(self).open()
+
+    # ---- update ----
+    def _in_background(self, work, done) -> None:
+        """work() on a thread (network), then done(result or exception) on the GUI thread."""
+        def run():
+            try:
+                result = work()
+            except Exception as e:  # shown to the user, nothing else to do with it
+                result = e
+            QTimer.singleShot(0, self, lambda: done(result))
+        threading.Thread(target=run, name="update", daemon=True).start()
+
+    def _check_update(self, button: QPushButton) -> None:
+        button.setEnabled(False)
+        button.setText("Controllo…")
+
+        def done(result):
+            if shiboken6.isValid(button):  # the settings dialog may have been closed meanwhile
+                button.setEnabled(True)
+                button.setText("Controlla aggiornamenti")
+            title = "Aggiornamenti"
+            try:
+                if isinstance(result, Exception):
+                    raise result
+                tag, url = result
+                newer = updater.is_newer(tag)
+            except Exception as e:
+                QMessageBox.warning(self, title, f"Non riesco a controllare gli aggiornamenti su GitHub:\n{e}")
+                return
+            if not newer:
+                QMessageBox.information(self, title, f"Hai già l'ultima versione ({__version__}).")
+            elif not config.FROZEN:
+                QMessageBox.information(self, title, f"È uscita la versione {tag}. Stai usando BrainDJ dai sorgenti: "
+                                        "aggiornalo con git pull.")
+            elif not url:
+                QMessageBox.warning(self, title, f"La versione {tag} non contiene ancora il programma: riprova più tardi.")
+            elif QMessageBox.question(
+                    self, title, f"È disponibile la versione {tag} (hai la {__version__}). La scarico e riavvio "
+                    "BrainDJ? Scaletta, transizioni e impostazioni restano. BrainDJ riparte in modalità manuale.",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+                if shiboken6.isValid(button):
+                    button.setEnabled(False)
+                    button.setText(f"Scarico la {tag}…")
+                self._in_background(lambda: updater.install(url, Path(sys.executable)), self._update_installed)
+
+        self._in_background(updater.latest_release, done)
+
+    def _update_installed(self, error) -> None:
+        if isinstance(error, Exception):
+            QMessageBox.warning(self, "Aggiornamenti", f"Aggiornamento non riuscito, resta la versione attuale:\n{error}")
+            return
+        restart(self)
 
     BACKUP_FILTER = "Backup BrainDJ (*.braindj.json);;Tutti i file (*)"
 
