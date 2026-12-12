@@ -21,6 +21,8 @@ LOG_PATH = DATA_DIR / "braindj.log"
 
 OS2L_PORT = 7700
 KEY_INTERVAL_S = 0.03  # minimum gap between two keystrokes sent to VirtualDJ
+AHK_KEY_DELAY_MS, AHK_PRESS_MS = 10, 10  # AutoHotkey SetKeyDelay for ControlSend (-1 = none); each Sleep rounds up to ~15.6 ms
+SLOW_COMMAND_S = 0.1  # a command that takes longer than this (queue wait + keystrokes) is logged as a warning
 SEEK_THRESHOLD_S = 0.75  # a position sample this far from the extrapolated one is a seek
 LATENCY_LEAD_S = 0.05  # fire the transition this much early to cover keystroke latency
 LOAD_TIMEOUT_S = 10.0  # wait for the loaded song's length in telemetry, then retry once, then alarm

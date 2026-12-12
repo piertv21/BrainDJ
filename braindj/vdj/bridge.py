@@ -17,7 +17,7 @@ class AhkBridge:
 
     def __init__(self, target: str = config.VDJ_WINDOW):
         self._target = target
-        self._queue: queue.Queue[tuple[str, str, float] | None] = queue.Queue()  # (label, AHK keys, pause after)
+        self._queue: queue.Queue[tuple[str, str, float, float] | None] = queue.Queue()  # (label, AHK keys, pause after, queued at)
         self._proc: subprocess.Popen | None = None
         self._thread = threading.Thread(target=self._run, name="ahk-bridge", daemon=True)
         self._thread.start()
@@ -25,7 +25,7 @@ class AhkBridge:
     def send(self, name: str) -> None:
         if name not in SHORTCUTS:
             raise KeyError(f"unknown VirtualDJ command: {name}")
-        self._queue.put((name, SHORTCUTS[name].ahk, config.KEY_INTERVAL_S))
+        self._put(name, SHORTCUTS[name].ahk, config.KEY_INTERVAL_S)
 
     def load_track(self, deck: int, search_text: str) -> None:
         """Types `search_text` in VirtualDJ's search box, then loads the first result on `deck`.
@@ -33,9 +33,12 @@ class AhkBridge:
         VirtualDJ has no keyboard-reachable "load this path" (browser_gotofolder ignores .m3u files), so the
         caller must check the loaded song (telemetry length) against the library.
         """
-        self._queue.put(("search", "{Escape}", config.KEY_INTERVAL_S))  # unmapped keys go to the search box
-        self._queue.put(("search", search_text, config.SEARCH_SETTLE_S))  # plain keys: no AHK specials in it
+        self._put("search", "{Escape}", config.KEY_INTERVAL_S)  # unmapped keys go to the search box
+        self._put("search", search_text, config.SEARCH_SETTLE_S)  # plain keys: no AHK specials in it
         self.send(f"d{deck}.load")
+
+    def _put(self, name: str, keys: str, pause: float) -> None:
+        self._queue.put((name, keys, pause, time.monotonic()))
 
     def wait_idle(self) -> None:
         self._queue.join()
@@ -48,7 +51,8 @@ class AhkBridge:
 
     def _spawn(self) -> subprocess.Popen:
         return subprocess.Popen(
-            [str(config.AHK_EXE), "/ErrorStdOut", str(config.AHK_BRIDGE_SCRIPT), self._target],
+            [str(config.AHK_EXE), "/ErrorStdOut", str(config.AHK_BRIDGE_SCRIPT), self._target,
+             str(config.AHK_KEY_DELAY_MS), str(config.AHK_PRESS_MS)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
@@ -62,7 +66,7 @@ class AhkBridge:
 
     def _run(self) -> None:
         while (item := self._queue.get()) is not None:
-            name, keys, pause = item
+            name, keys, pause, queued = item
             try:
                 try:
                     reply = self._type(keys)
@@ -72,7 +76,9 @@ class AhkBridge:
                     self._proc = None
                     reply = self._type(keys)
                 if reply == "ok":
-                    log.debug("sent %s (%s)", name, keys)
+                    took = time.monotonic() - queued
+                    (log.warning if took > config.SLOW_COMMAND_S and name != "search" else log.debug)(
+                        "sent %s (%s) in %d ms", name, keys, took * 1000)
                 else:
                     log.error("VirtualDJ command %s failed: %s", name, reply or "AutoHotkey exited")
                     if not reply:
@@ -82,7 +88,8 @@ class AhkBridge:
                 self._proc = None
             finally:
                 self._queue.task_done()
-            time.sleep(pause)
+            if pause > 0:
+                time.sleep(pause)
 
 
 def main() -> None:
