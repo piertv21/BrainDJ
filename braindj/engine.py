@@ -42,7 +42,8 @@ class Load:
 class _Deck:
     pos: float | None = None  # seconds, last sample
     t: float = 0.0  # when that sample arrived
-    playing: bool = False  # derived: the position is moving
+    playing: bool = False  # derived: the position moved in two samples in a row
+    moved: bool = False  # the last sample moved (a load nudges a stopped deck from 0.0 to 0.1 s once)
     length: float = 0.0
     length_t: float = -1.0
     bpm: float | None = None
@@ -179,12 +180,12 @@ class Engine:
         if d.pos is not None:
             est = d.est(now, self._ratio(n))
             if abs(pos - d.pos) < 0.01:
-                d.playing = False
+                d.playing = d.moved = False
             elif abs(pos - est) > config.SEEK_THRESHOLD_S:
                 self.log(f"Seek rilevato su Deck {'AB'[n - 1]} ({pos - est:+.1f}s)")
             else:
-                d.playing = True
-        d.seen = d.seen or d.pos is not None  # play state is known from the second sample on
+                d.playing, d.moved = d.moved, True
+        d.seen = d.seen or d.playing or (d.pos is not None and not d.moved)  # play state known: still, or moved twice
         d.pos, d.t = pos, now
 
     # ---- main loop ----

@@ -47,7 +47,7 @@ def test_follows_telemetry(window):
     e, lib = window.ctl.engine, window.ctl.engine.library
     t = lib[window.ctl.session.setlist[0].path]
     now = time.monotonic()
-    for k in range(2):
+    for k in range(3):  # playing = moved in two samples in a row
         e.on_sample(now + k * 0.2, 1, "elapsed_ms", 20000 + k * 200)
         e.on_sample(now + k * 0.2, 2, "elapsed_ms", 0)
     e.on_sample(now, 1, "length", int(t.length))

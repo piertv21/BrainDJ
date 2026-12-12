@@ -426,3 +426,14 @@ def test_start_from_here_begins_at_the_song_start():
     cmds = names(sim)
     assert cmds[:4] == ["d1.reset", "d1.goto_start", "xf.left", "d1.play"]
     assert "d2.goto_cue1" in cmds  # the next song still starts from its own start cue
+
+
+def test_a_load_nudging_the_position_once_is_not_play():
+    # VirtualDJ moves a freshly loaded, stopped deck from 0.0 to 0.1 s once: that must not cancel the load.
+    e = Engine(Session(), {})
+    for k, pos in enumerate((0.0, 0.0, 0.1, 0.1, 0.1)):
+        e.on_sample(k * 0.2, 1, "elapsed_ms", pos * 1000)
+        assert not e.decks[1].playing
+    for k, pos in enumerate((0.3, 0.5, 0.7)):
+        e.on_sample(1.0 + k * 0.2, 1, "elapsed_ms", pos * 1000)
+    assert e.decks[1].playing
