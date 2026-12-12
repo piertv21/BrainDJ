@@ -169,3 +169,12 @@ def test_setlist_locks_the_row_on_air_and_shows_the_default_mix(window):
     window.ctl.set_setlist([])
     window.refresh()
     assert not window.setlist.play.isEnabled()
+
+
+def test_settings_change_the_default_mix(window):
+    from PySide6.QtWidgets import QComboBox
+    combo = window._settings_dialog().findChild(QComboBox)
+    combo.setCurrentIndex(combo.findData("echo_out"))
+    combo.activated.emit(combo.currentIndex())
+    assert window.ctl.session.default_profile == "echo_out"
+    assert window.ctl.engine.transition(2).profile == "echo_out"  # rows without a transition yet

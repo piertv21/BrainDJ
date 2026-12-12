@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
-from PySide6.QtWidgets import (QApplication, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter, QToolButton,
                                QVBoxLayout, QWidget)
 
@@ -11,6 +11,7 @@ from braindj import config, library
 from braindj.model import Entry
 
 from braindj.engine import State, transition_start
+from braindj.profiles import BUILTIN
 from braindj.ui import theme
 from braindj.ui.deck_card import DeckCard
 from braindj.ui.mode_switch import ModeSwitch
@@ -147,18 +148,28 @@ class MainWindow(QMainWindow):
             QMessageBox.information(self, "Importa playlist", msg)
 
     def _settings(self) -> None:
+        self._settings_dialog().exec()
+
+    def _settings_dialog(self) -> QDialog:
         """Program settings; every change is saved at once."""
         s = self.ctl.session
         dlg = QDialog(self, windowTitle="Impostazioni")
+        profile = QComboBox()
+        for p in BUILTIN.values():  # the engine builds default transitions from the built-in profiles only
+            profile.addItem(p.label, p.id)
+        profile.setCurrentIndex(max(profile.findData(s.default_profile), 0))
+        profile.setToolTip("Profilo usato per i brani della scaletta che non hanno ancora una transizione")
+        profile.activated.connect(lambda: (setattr(s, "default_profile", profile.currentData()), self.ctl.save_soon()))
         preroll = QDoubleSpinBox(minimum=2, maximum=60, singleStep=1, decimals=0, suffix=" s", value=s.preview_preroll_s)
         preroll.setToolTip("Con Preview acceso, il brano uscente riparte questo tempo prima dell'inizio della transizione")
         preroll.valueChanged.connect(lambda v: (setattr(s, "preview_preroll_s", v), self.ctl.save_soon()))
         form = QFormLayout(dlg)
+        form.addRow("Transizione predefinita", profile)
         form.addRow("Preview: riparti prima della transizione di", preroll)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
         ok.rejected.connect(dlg.accept)
         form.addRow(ok)
-        dlg.exec()
+        return dlg
 
     # ---- theme ----
     def _toggle_theme(self) -> None:
