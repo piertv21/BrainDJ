@@ -323,5 +323,6 @@ def embedded_cover(path: str) -> bytes | None:
 
 
 def cover(track: Track) -> Path | bytes | None:
-    """What VirtualDJ shows as the cover: its cache under the exact name, the file's own cover, the cache by words."""
-    return cover_path(track, fuzzy=False) or embedded_cover(track.path) or cover_path(track)
+    """The file's own cover first (the album art), then VirtualDJ's cache under the exact name, then by words.
+    The cache can hold an online guess, e.g. a 100x56 video thumbnail for "Rude Boy" whose file has its album cover."""
+    return embedded_cover(track.path) or cover_path(track, fuzzy=False) or cover_path(track)

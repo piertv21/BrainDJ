@@ -136,3 +136,17 @@ def test_cover_by_words_takes_the_most_specific(tmp_path, monkeypatch):
     t = Track("x.mp3", "Umberto Tozzi - Gloria (Official Audio)_128k", "", 100, None, None, (), None)
     assert library.cover_path(t).name == "IT-Umberto Tozzi - Gloria.jpg"
     assert library.cover_path(Track("x.mp3", "Baby", "Justin Bieber", 100, None, None, (), None)) is None
+
+
+def test_the_files_own_cover_wins_over_the_cache(tmp_path, monkeypatch):
+    monkeypatch.setattr(library.config, "VDJ_COVERS", tmp_path)
+    (tmp_path / "IT-Rihanna - Rude Boy.jpg").write_bytes(b"video thumbnail")
+    song = tmp_path / "Rude Boy.mp3"
+    frame = b"\x00image/jpeg\x00\x03\x00" + JPEG
+    id3 = b"APIC" + len(frame).to_bytes(4, "big") + b"\x00\x00" + frame
+    song.write_bytes(b"ID3\x03\x00\x00" + bytes((len(id3) >> s) & 0x7F for s in (21, 14, 7, 0)) + id3)
+    t = Track(str(song), "Rude Boy", "Rihanna", 100, None, None, (), None)
+    assert library.cover(t) == JPEG
+    song.write_bytes(b"\xff\xfbaudio only")
+    library._no_cover.clear()
+    assert library.cover(t) == tmp_path / "IT-Rihanna - Rude Boy.jpg"
