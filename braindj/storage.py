@@ -28,12 +28,12 @@ def load_json(path: Path, parse, default):
         return default()
 
 
-def load_session(path: Path = config.SESSION_PATH) -> Session:
-    return load_json(path, Session.from_dict, Session)
+def load_session(path: Path | None = None) -> Session:  # None: config's path at call time, not at import
+    return load_json(path or config.SESSION_PATH, Session.from_dict, Session)
 
 
-def save_session(session: Session, path: Path = config.SESSION_PATH) -> None:
-    save_json(path, session.to_dict())
+def save_session(session: Session, path: Path | None = None) -> None:
+    save_json(path or config.SESSION_PATH, session.to_dict())
 
 
 def _parse_profiles(d: dict) -> dict[str, Profile]:
@@ -44,12 +44,12 @@ def _profiles_dict(profiles: dict[str, Profile]) -> dict:
     return {k: {"label": p.label, "blocks": [vars(b) for b in p.blocks]} for k, p in profiles.items()}
 
 
-def load_profiles(path: Path = config.PROFILES_PATH) -> dict[str, Profile]:
-    return load_json(path, _parse_profiles, dict)
+def load_profiles(path: Path | None = None) -> dict[str, Profile]:
+    return load_json(path or config.PROFILES_PATH, _parse_profiles, dict)
 
 
-def save_profiles(profiles: dict[str, Profile], path: Path = config.PROFILES_PATH) -> None:
-    save_json(path, _profiles_dict(profiles))
+def save_profiles(profiles: dict[str, Profile], path: Path | None = None) -> None:
+    save_json(path or config.PROFILES_PATH, _profiles_dict(profiles))
 
 
 EXPORT_FORMAT = 1
