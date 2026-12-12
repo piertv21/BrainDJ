@@ -1,6 +1,8 @@
-"""Cards that fold to their header row, animated. A row of the main splitter whose cards are all folded gives its
-height to another row, and gets it back when a card opens again."""
-from PySide6.QtCore import QAbstractAnimation, QEasingCurve, QObject, Qt, QVariantAnimation, Signal
+"""Cards that fold to their header row, animated. When all the cards of a row fold, the window gets shorter by
+what the row gave up (a maximized window gives it to another open row, else leaves it empty at the bottom);
+when one opens again, the row takes that empty space first, then a taller window, then height from another row."""
+from PySide6.QtCore import (QAbstractAnimation, QCoreApplication, QEasingCurve, QEvent, QObject, Qt, QTimer,
+                            QVariantAnimation, Signal)
 from PySide6.QtWidgets import QFrame, QSplitter, QToolButton, QVBoxLayout, QWidget
 
 from braindj.i18n import tr
@@ -44,12 +46,12 @@ def holder(card: QFrame) -> QWidget:
 
 class Folds(QObject):
     """`rows`: the vertical splitter; `cards`: name -> (card, index of its row in `rows`). Each card sits in the
-    row splitter inside its holder()."""
+    row splitter inside its holder(). `slack()`: the empty height below `rows` (when no row can take it)."""
     changed = Signal()
 
-    def __init__(self, rows: QSplitter, cards: dict[str, tuple[QFrame, int]], parent=None):
+    def __init__(self, rows: QSplitter, cards: dict[str, tuple[QFrame, int]], slack=lambda: 0, parent=None):
         super().__init__(parent)
-        self.rows = rows
+        self.rows, self._slack = rows, slack
         self.names = {card: name for name, (card, _) in cards.items()}
         self.row_of = {card: r for card, r in cards.values()}
         self.folded: set[QFrame] = set()
@@ -66,7 +68,7 @@ class Folds(QObject):
             b.setObjectName("icon")
             b.setCursor(Qt.PointingHandCursor)
             b.clicked.connect(lambda _=False, c=card: self.toggle(c))
-            card.layout().itemAt(0).layout().insertWidget(0, b)
+            card.layout().itemAt(0).layout().addWidget(b)  # right end of the header
             self._button[card] = b
         self.update_icons()
 
@@ -95,12 +97,13 @@ class Folds(QObject):
         if self._anim.state() == QAbstractAnimation.Running:
             self._anim.setCurrentTime(DURATION_MS)  # finish the previous fold at once
         fold, r, body = card not in self.folded, self.row_of[card], self._body[card]
-        cards, row = self._cards_in(r), self.rows.widget(r)
+        cards, row, win = self._cards_in(r), self.rows.widget(r), self.rows.window()
         whole_row = all(c in self.folded or c is card for c in cards)  # the row folds (or opens) with this card
-        others = [i for i in self._cards_rows() if i != r and not self._row_folded(i)]
-        donor = others[0] if others else 0  # where a folded row's height goes: another open row, else the decks
-        start = self.rows.sizes()
-        end = list(start)
+        open_rows = [i for i in self._cards_rows() if i != r and not self._row_folded(i)]
+        donor = open_rows[0] if open_rows else None
+        resizable = not win.windowState() & (Qt.WindowMaximized | Qt.WindowFullScreen)
+        start, h0 = self.rows.sizes(), win.height()
+        end, h1 = list(start), h0
         if fold:
             body.hide()
             low = card.minimumSizeHint().height()  # header only
@@ -110,9 +113,12 @@ class Folds(QObject):
             if whole_row:
                 if animate:
                     self._saved[r] = start[r]
-                end[r] = max([low] + [c.maximumHeight() for c in cards if c is not card])
-                end[donor] += start[r] - end[r]
-                bottom = end[r]
+                end[r] = bottom = max([low] + [c.maximumHeight() for c in cards if c is not card])
+                freed = start[r] - end[r]
+                if resizable:
+                    h1 = h0 - freed
+                elif donor is not None:
+                    end[donor] += freed
         else:
             low = top = card.height()
             self.folded.discard(card)
@@ -120,33 +126,48 @@ class Folds(QObject):
             body.show()
             bottom = row.height()
             if whole_row:
-                for c in cards:
-                    c.parentWidget().setMaximumHeight(MAX_H)
-                row.setMaximumHeight(MAX_H)  # the splitter would recompute it from the holders only later
-                want = self._saved.pop(r, max(c.sizeHint().height() for c in cards))
-                spare = start[donor] - self.rows.widget(donor).minimumSizeHint().height()
-                give = max(min(want - start[r], spare), 0)
-                end[r], end[donor] = start[r] + give, start[donor] - give
-                bottom = end[r]
+                need = max(self._saved.pop(r, max(c.sizeHint().height() for c in cards)) - start[r], 0)
+                slack = self._slack()  # all of it: the row is the only one that can grow into it
+                grow = take = 0
+                if resizable:
+                    room = win.screen().availableGeometry().height() - win.frameGeometry().height()
+                    grow = max(min(need - slack, room), 0)
+                if donor is not None:
+                    spare = start[donor] - self.rows.widget(donor).minimumSizeHint().height()
+                    take = max(min(need - slack - grow, spare), 0)
+                    end[donor] -= take
+                end[r] = bottom = start[r] + slack + grow + take
+                h1 = h0 + grow
         gap = card.layout().spacing()
+        lerp = lambda a, b, t: round(a + (b - a) * t)
 
         def step(t: float) -> None:
-            h = round(top + (bottom - top) * t)
+            h = lerp(top, bottom, t)
             card.setMaximumHeight(h)
             body.setMaximumHeight(max(h - low - gap, 0))  # lets the card shrink below its content
-            if whole_row:
-                self.rows.setSizes([round(a + (b - a) * t) for a, b in zip(start, end)])
+            if whole_row:  # a QSplitter row is as tall as the smallest cap of its holders
+                cap = lerp(start[r], end[r], t)
+                for c in cards:
+                    c.parentWidget().setMaximumHeight(cap)
+                row.setMaximumHeight(cap)  # it would recompute it from the holders only later
+                if h1 != h0:
+                    QCoreApplication.sendPostedEvents(None, QEvent.LayoutRequest)  # else a stale minimum blocks it
+                    win.resize(win.width(), lerp(h0, h1, t))
+                self.rows.setSizes([lerp(a, b, t) for a, b in zip(start, end)])
 
         def done() -> None:
             body.setMaximumHeight(MAX_H)
             if fold:
                 body.hide()
                 card.setMaximumHeight(low)
-                if whole_row:  # the row splitter takes the smallest cap of its holders: dragging cannot open it
-                    for c in cards:
-                        c.parentWidget().setMaximumHeight(end[r])
             else:
                 card.setMaximumHeight(MAX_H)
+                if whole_row:
+                    for c in cards:
+                        c.parentWidget().setMaximumHeight(MAX_H)
+                    row.setMaximumHeight(MAX_H)
+            if whole_row:  # once the layouts settle: the exact heights, not the splitter's rescaling
+                QTimer.singleShot(0, self, lambda: self._settle(win, h1 if h1 != h0 else None, end))
             self.changed.emit()
 
         self._step, self._end = step, done
@@ -156,6 +177,11 @@ class Folds(QObject):
         else:
             step(1.0)
             done()
+
+    def _settle(self, win, height, sizes) -> None:
+        if height is not None:
+            win.resize(win.width(), height)
+        self.rows.setSizes(sizes)
 
     def _cards_rows(self) -> list[int]:
         return sorted(set(self.row_of.values()))

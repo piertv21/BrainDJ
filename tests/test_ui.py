@@ -493,31 +493,44 @@ def test_deck_borders_follow_the_mix(window, monkeypatch):
     assert seen == {"ok", "off"}
 
 
-def test_cards_fold_and_a_folded_row_gives_its_height_away(window):
+def test_cards_fold_and_the_window_gets_shorter(window, monkeypatch):
+    from PySide6.QtCore import QRect
     from braindj.ui.fold import DURATION_MS
+
+    class Screen:  # the offscreen screen is 800x600: room for the window to grow back
+        def availableGeometry(self):
+            return QRect(0, 0, 3000, 3000)
+
+    monkeypatch.setattr(window, "screen", lambda: Screen())
     window.show()
     QApplication.processEvents()
     window._restore_layout()
+    QApplication.processEvents()
     rows, folds = window.splitters["rows"], window.folds
-    before = rows.sizes()
-    folds.toggle(window.editors[1])  # animated: finish it
-    folds._anim.setCurrentTime(DURATION_MS)
-    QApplication.processEvents()
-    assert window.editors[1].height() < 80 and rows.sizes() == before  # the other editor keeps the row open
-    folds.toggle(window.editors[2])
-    folds._anim.setCurrentTime(DURATION_MS)
-    QApplication.processEvents()
+
+    def toggle(card, animate=True):
+        folds.toggle(card, animate)
+        if animate:
+            folds._anim.setCurrentTime(DURATION_MS)
+        QApplication.processEvents()
+
+    before, height, deck = rows.sizes(), window.height(), window.decks[1].height()
+    toggle(window.editors[1])
+    assert window.editors[1].height() < 80 and rows.sizes() == before and window.height() == height
+    toggle(window.editors[2])  # the whole row folded: the window gets shorter, nothing else moves
     folded = rows.sizes()
-    assert folded[1] < 80 and folded[2] > before[2]  # the setlist row took the height
+    assert folded[1] < 80 and folded[2] == before[2] and window.height() == height - (before[1] - folded[1])
     assert window.ctl.session.layout["folded"] == "editor1,editor2"
-    assert not window.editors[1].list.isVisible()
-    folds.toggle(window.editors[1])
-    folds._anim.setCurrentTime(DURATION_MS)
-    QApplication.processEvents()
-    assert abs(rows.sizes()[1] - before[1]) <= 2 and window.editors[1].list.isVisible()
-    assert not window.editors[2].list.isVisible()
-    folds.toggle(window.search, animate=False)  # its open neighbour keeps the whole row
-    QApplication.processEvents()
+    assert not window.editors[1].list.isVisible() and window.decks[1].height() == deck
+    assert window.setlist.geometry().top() >= 0 and window.splitters["bottom"].y() < before[0] + before[1]
+    toggle(window.editors[1])  # it opens back to its height, the window grows again
+    assert abs(rows.sizes()[1] - before[1]) <= 2 and abs(window.height() - height) <= 2
+    assert window.editors[1].list.isVisible() and not window.editors[2].list.isVisible()
+    toggle(window.search, animate=False)  # its open neighbour keeps the whole row
     assert window.search.height() < 80 and window.setlist.height() >= rows.sizes()[2] - 2
+    toggle(window.setlist, animate=False)
+    toggle(window.editors[1], animate=False)  # everything folded: the decks keep their height
+    assert window.decks[1].height() == deck
     window.reset_layout()
     assert not folds.folded and window.editors[2].list.isVisible() and window.search.list.isVisible()
+

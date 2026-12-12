@@ -7,8 +7,8 @@ from pathlib import Path
 import shiboken6
 from PySide6.QtCore import QByteArray, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-                               QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter, QToolButton,
-                               QVBoxLayout, QWidget)
+                               QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSizePolicy, QSpacerItem, QSplitter,
+                               QToolButton, QVBoxLayout, QWidget)
 
 from braindj import __version__, config, library, storage, updater
 from braindj.app import restart
@@ -78,8 +78,10 @@ class MainWindow(QMainWindow):
             Qt.Vertical, self.splitters["decks"], self.splitters["editors"], self.splitters["bottom"])
         split.setStretchFactor(1, 1)  # extra height goes to the editors and the setlist, not the decks
         split.setStretchFactor(2, 1)
+        self._tail = QSpacerItem(0, 0, QSizePolicy.Minimum, QSizePolicy.Expanding)  # below the cards when all fold
         self.folds = Folds(split, {"editor1": (self.editors[1], 1), "editor2": (self.editors[2], 1),
-                                   "setlist": (self.setlist, 2), "search": (self.search, 2)}, self)
+                                   "setlist": (self.setlist, 2), "search": (self.search, 2)},
+                           slack=lambda: self._tail.geometry().height(), parent=self)
         self.folds.changed.connect(self._layout_moved)
         root = QWidget()
         root.setObjectName("root")
@@ -89,6 +91,7 @@ class MainWindow(QMainWindow):
         lay.addLayout(top)
         lay.addWidget(self.alarm_bar)
         lay.addWidget(split, 1)
+        lay.addItem(self._tail)
         self.setCentralWidget(root)
 
         self.auto.toggled.connect(ctl.set_auto)
@@ -132,6 +135,7 @@ class MainWindow(QMainWindow):
 
     def _restore_layout(self) -> None:
         saved = self.ctl.session.layout
+        self.splitters["decks"].setFixedHeight(self._deck_height())  # the decks never grow, whatever folds
         self.reset_layout(save=False)
         for name, s in self.splitters.items():
             if name in saved:
@@ -144,13 +148,16 @@ class MainWindow(QMainWindow):
         self.ctl.session.layout = {**layout, "folded": ",".join(self.folds.folded_names())}
         self.ctl.save_soon()
 
+    def _deck_height(self) -> int:
+        return max(self.decks[n].sizeHint().height() for n in (1, 2))
+
     def reset_layout(self, save: bool = True) -> None:
         """Default card sizes, every card open (Impostazioni -> Ripristina disposizione)."""
         self.folds.set_folded([])
         for name, s in self.splitters.items():
             total = sum(s.sizes())
             if name == "rows":  # the decks keep their natural height, the editors take the rest of the top part
-                deck = max(self.decks[n].sizeHint().height() for n in (1, 2))
+                deck = self._deck_height()
                 editors = max(round(total * self.DEFAULT_TOP) - deck, 0)
                 s.setSizes([deck, editors, max(total - deck - editors, 0)])
             else:
