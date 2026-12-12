@@ -1,5 +1,7 @@
 """Qt wiring: controller (engine + bridge + OS2L + persistence) and application entry point."""
 import logging
+import os
+import subprocess
 import sys
 import threading
 import time
@@ -237,6 +239,23 @@ def setup_logging() -> None:
     root.addHandler(fh)
 
 
+_restart = False
+
+
+def restart(window) -> None:
+    """Close BrainDJ (saving as usual) and start it again: after an import or an update."""
+    global _restart
+    _restart = True
+    window.close()
+
+
+def _relaunch() -> None:
+    """Runs after the window closed, so the old instance has already freed the OS2L port."""
+    args = [sys.executable] if config.FROZEN else [sys.executable, "-m", "braindj"]
+    # PyInstaller: without the reset the new exe would reuse this process's unpacked files, deleted on exit.
+    subprocess.Popen(args, cwd=config.ROOT, env={**os.environ, "PYINSTALLER_RESET_ENVIRONMENT": "1"})
+
+
 def main() -> None:
     from braindj.ui.main_window import MainWindow
     from braindj.vdj.bridge import AhkBridge
@@ -253,4 +272,7 @@ def main() -> None:
     ctl = Controller(session, storage.load_profiles(), AhkBridge())
     win = MainWindow(ctl)
     win.show()
-    sys.exit(app.exec())
+    code = app.exec()
+    if _restart:
+        _relaunch()
+    sys.exit(code)

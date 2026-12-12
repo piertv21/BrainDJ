@@ -1,5 +1,6 @@
 """Paths and tuning constants shared by all modules."""
 import os
+import sys
 from pathlib import Path
 
 LOCALAPPDATA = Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local"))
@@ -8,12 +9,17 @@ VDJ_DIR = LOCALAPPDATA / "VirtualDJ"
 VDJ_DATABASE = VDJ_DIR / "database.xml"
 VDJ_SETTINGS = VDJ_DIR / "settings.xml"  # read-only
 VDJ_COVERS = VDJ_DIR / "Cache" / "Covers"  # read-only: VirtualDJ's cover cache, "IT-<artist> - <title>.jpg"
-VDJ_USER_MAPPER = VDJ_DIR / "Mappers" / "KEYBOARD - La mia mappatura.xml"
+VDJ_MAPPERS = VDJ_DIR / "Mappers"
+VDJ_USER_MAPPER = VDJ_MAPPERS / "KEYBOARD - La mia mappatura.xml"
 VDJ_WINDOW = "ahk_exe virtualdj.exe"
 
-AHK_EXE = Path(r"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe")
-AHK_BRIDGE_SCRIPT = Path(__file__).resolve().parent.parent / "ahk" / "vdj_bridge.ahk"
-LOGO = Path(__file__).resolve().parent.parent / "assets" / "logo.png"  # icon of every window
+FROZEN = getattr(sys, "frozen", False)  # running as the portable BrainDJ.exe (PyInstaller)
+ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))  # repo root, or the exe's unpacked files
+AHK_EXE = ROOT / "ahk" / "AutoHotkey64.exe"  # bundled in the exe
+if not AHK_EXE.exists():
+    AHK_EXE = Path(r"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe")
+AHK_BRIDGE_SCRIPT = ROOT / "ahk" / "vdj_bridge.ahk"
+LOGO = ROOT / "assets" / "logo.png"  # icon of every window
 
 DATA_DIR = LOCALAPPDATA / "BrainDJ"
 SESSION_PATH = DATA_DIR / "session.json"
