@@ -100,6 +100,7 @@ Finally, set these in *Settings → Options*:
 | `os2l` | `yes` | telemetry to BrainDJ |
 | `os2lDirectIp` | `127.0.0.1:7700` | BrainDJ's OS2L server |
 | `searchInOnlineCatalogs` | `no` | the search must find local files, not streams |
+| `OnlineCatalogsWhenEmpty` | `no` | keeps streaming results from taking the top of the search: local songs come first |
 
 **2. BrainDJ.**
 
