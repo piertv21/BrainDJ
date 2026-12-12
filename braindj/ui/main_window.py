@@ -37,7 +37,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(f"BrainDJ by PierTV | {__version__}")
         self.setWindowFlag(Qt.WindowStaysOnTopHint, ctl.session.on_top)  # over VirtualDJ while the user works there
         self.resize(1500, 1000)
-        self.decks = {1: DeckCard("A"), 2: DeckCard("B")}
+        self.decks = {1: DeckCard("A"), 2: DeckCard("B", mirrored=True)}
         self.editors = {1: TransitionEditor(), 2: TransitionEditor()}
         self.setlist, self.search = SetlistView(), SearchPanel()
         self._editor_keys: dict[int, tuple] = {}

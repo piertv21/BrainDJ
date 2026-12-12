@@ -48,20 +48,40 @@ def _label(text="", muted=False, mono=False, size=None, bold=False, elide=False)
     lab = (ElidedLabel if elide else QLabel)(text)
     lab.setProperty("muted", muted)
     lab.setProperty("mono", mono)
-    if size or bold:
-        f = lab.font()
-        if size:
-            f.setPointSize(size)
-        f.setBold(bold)
-        lab.setFont(f)
+    if size or bold:  # a style sheet: the app's "* { font-size }" rule would override setFont()
+        lab.setStyleSheet((f"font-size: {size}pt;" if size else "") + ("font-weight: 700;" if bold else ""))
     return lab
+
+
+def _row(*items, mirrored=False, spacing=None, stretch_at=None, free=None) -> QHBoxLayout:
+    """Widgets and layouts left to right, or right to left when mirrored. `stretch_at`: the item (index before
+    mirroring) that takes the free width; `free`: "start" or "end" (before mirroring) gets it instead."""
+    row = QHBoxLayout()
+    if spacing is not None:
+        row.setSpacing(spacing)
+    order = list(enumerate(items))
+    if mirrored:
+        order.reverse()
+        free = {"start": "end", "end": "start"}.get(free)
+    if free == "start":
+        row.addStretch()
+    for k, item in order:
+        stretch = 1 if k == stretch_at else 0
+        if isinstance(item, QWidget):
+            row.addWidget(item, stretch)
+        else:
+            row.addLayout(item, stretch)
+    if free == "end":
+        row.addStretch()
+    return row
 
 
 class DeckCard(QFrame):
     play_clicked = Signal()
     pause_clicked = Signal()  # one button: it asks for the action that is available now
 
-    def __init__(self, letter: str):
+    def __init__(self, letter: str, mirrored: bool = False):
+        """mirrored: the right deck, song on the right and tempo on the left."""
         super().__init__()
         self.setObjectName("card")
         self.setProperty("glow", "off")  # always 2 px, so a color change never moves the content
@@ -86,10 +106,10 @@ class DeckCard(QFrame):
         self.toggle = self._round()
         self.toggle.clicked.connect(lambda: (self.pause_clicked if self.playing else self.play_clicked).emit())
         self._set_playing(False)
-        tags = QHBoxLayout()
-        for w in (self.tag, self.live, self.key, self.pitch):
-            tags.addWidget(w)
-        tags.addStretch()
+        # Laid out like VirtualDJ: song (cover, title) on the outer side, tempo and times toward the middle.
+        for w in (self.title, self.artist):
+            w.setAlignment(Qt.AlignRight if mirrored else Qt.AlignLeft)
+        tags = _row(self.tag, self.live, mirrored=mirrored, free="end")
         names = QVBoxLayout()
         names.setSpacing(2)
         names.addLayout(tags)
@@ -97,25 +117,24 @@ class DeckCard(QFrame):
         names.addWidget(self.artist)
         bpm = QVBoxLayout()
         bpm.setSpacing(0)
-        bpm.addStretch()
-        bpm.addWidget(self.bpm, alignment=Qt.AlignRight)
-        bpm.addWidget(_label("BPM", muted=True), alignment=Qt.AlignRight)
-        bpm.addStretch()
-        head = QHBoxLayout()
-        head.setSpacing(14)
-        head.addWidget(self.cover)
-        head.addLayout(names, 1)
-        head.addLayout(bpm)
-        times = QHBoxLayout()  # above the bar; the play button has its own row, so changing digits never move it
-        times.addWidget(self.elapsed)
-        times.addStretch()
-        times.addWidget(self.remaining)
+        side = Qt.AlignLeft if mirrored else Qt.AlignRight  # the edge toward the middle of the window
+        bpm.addWidget(self.bpm, alignment=side)
+        bpm.addWidget(_label("BPM", muted=True), alignment=side)
+        tempo = _row(self.key, self.pitch, bpm, mirrored=mirrored, free="start")  # packed toward the middle
+        for b in (self.key, self.pitch):
+            tempo.setAlignment(b, Qt.AlignVCenter)  # badge height, not the big BPM's
+        times = _row(self.elapsed, self.remaining, mirrored=mirrored, free="start")
+        times.setSpacing(18)
+        data = QVBoxLayout()
+        data.setSpacing(6)
+        data.addLayout(tempo)
+        data.addLayout(times)
+        head = _row(self.cover, names, data, mirrored=mirrored, spacing=14, stretch_at=1)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 12, 16, 8)
         lay.setSpacing(4)
         lay.addLayout(head)
         lay.addSpacing(8)
-        lay.addLayout(times)
         lay.addWidget(self.bar)
         lay.addWidget(self.toggle, alignment=Qt.AlignCenter)
         lay.addWidget(self.countdown, alignment=Qt.AlignCenter)
