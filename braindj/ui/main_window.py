@@ -307,8 +307,11 @@ class MainWindow(QMainWindow):
 
         self._refresh_editors(entries, lib)
         cur = entries[e.index] if e.preview and e.index < len(entries) else None
+        running = entries[e.index] if e.state is State.TRANSITION and e.index < len(entries) else None
+        activity = e.block_activity(now)
         for ed in self.editors.values():
             ed.set_previewing(cur is not None and ed.entry is cur)
+            ed.set_activity(activity if running is not None and ed.entry is running else {})
         on_air = e.index if e.state is not State.IDLE else None
         key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), id(lib),
                len(ctl.all_profiles()), ctl.session.default_profile)

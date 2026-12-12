@@ -115,6 +115,8 @@ QListWidget#library::item:selected {{ background: {t['soft']}; }}
 QListWidget::item {{ border: none; }}
 QWidget[blockrow="true"] {{ background: {t['panel']}; border: 1px solid {t['border']}; border-radius: 10px; }}
 QWidget[blockrow="true"] QLabel {{ background: transparent; }}
+QWidget[blockrow="true"][run="active"] {{ background: {t['soft']}; border: 1px solid {t['accent']}; }}
+QWidget[blockrow="true"][run="done"] {{ border: 1px solid {t['ok']}; }}
 {"".join(f'QWidget[blockrow="true"][cat="{k}"] {{ border-left: 4px solid {v}; }}' + chr(10) for k, v in CATEGORY.items())}QWidget[blockrow="true"] QComboBox, QWidget[blockrow="true"] QDoubleSpinBox {{ padding: 1px 6px; min-height: 22px; }}
 QPushButton[chip] {{ border-radius: 12px; padding: 2px 11px; font-size: 9pt; background: {t['hover']}; border: 1px solid transparent; }}
 QPushButton[chip]:hover {{ border-color: {t['accent']}; }}

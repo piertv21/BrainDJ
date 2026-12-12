@@ -1,7 +1,9 @@
 """Editor of the transition that leaves one track: profile chips, start/incoming cue, draggable block rows, add chips."""
-from PySide6.QtCore import QSize, Qt, QTimer, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QInputDialog,
-                               QLabel, QListWidget, QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget)
+                               QLabel, QListWidget, QListWidgetItem, QPushButton, QStyle, QStyleOption, QToolButton,
+                               QVBoxLayout, QWidget)
 
 from braindj.blocks import BAND_LABEL, BLOCKS, Block, describe, duration
 from braindj.engine import transition_start
@@ -122,6 +124,31 @@ class BlockRow(QWidget):
         self.timing.currentIndexChanged.connect(self._timing)
         self.sec.valueChanged.connect(self._timing)
         self._rm = rm
+        self._progress: float | None = None  # while the transition plays this block: 0..1
+
+    def set_run(self, progress: float | None) -> bool:
+        """Highlight while the transition (or its preview) plays: None = not yet, 0..1 = acting, 1 = done.
+        Returns True when the block has just started."""
+        state = "" if progress is None else ("done" if progress >= 1 else "active")
+        started = state == "active" and self.property("run") != "active"
+        self._progress = progress
+        if self.property("run") != state:  # polish is slow: only on a change
+            self.setProperty("run", state)
+            self.style().unpolish(self)
+            self.style().polish(self)
+        if state == "active":
+            self.update()
+        return started
+
+    def paintEvent(self, ev):
+        opt = QStyleOption()
+        opt.initFrom(self)
+        p = QPainter(self)
+        self.style().drawPrimitive(QStyle.PE_Widget, opt, p, self)  # the style sheet background and border
+        if self._progress is not None and self._progress < 1:  # how far the ramp or the wait has gone
+            p.setPen(Qt.NoPen)
+            p.setBrush(QColor(theme.tok("accent")))
+            p.drawRoundedRect(QRectF(6, self.height() - 4, (self.width() - 12) * self._progress, 3), 1.5, 1.5)
 
     def _field(self, key, kind, opts, o, i) -> QWidget:
         value = self.block.params.get(key, DEFAULTS[self.block.type].get(key))
@@ -323,6 +350,14 @@ class TransitionEditor(QFrame):
             self.list.addItem(item)
             self.list.setItemWidget(item, row)
         self._update_totals()
+
+    def set_activity(self, activity: dict[int, float | None]) -> None:
+        """Engine.block_activity() for this transition ({} = it is not playing)."""
+        for r in range(self.list.count()):
+            item = self.list.item(r)
+            row = self.list.itemWidget(item)
+            if row and row.set_run(activity.get(id(row.block))):
+                self.list.scrollToItem(item)  # follow the block that is acting
 
     def _update_totals(self) -> None:
         tr = self.entry.transition

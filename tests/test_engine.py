@@ -483,3 +483,18 @@ def test_late_telemetry_samples_do_not_delay_the_mix():
     sent = next(t for t, c in sim.sent if c == "d2.play_sync")
     pos = sim.pos[1] - (sim.now - sent)  # outgoing position when play_sync went out
     assert pos == pytest.approx(30.0 - 0.25 - 0.05, abs=0.05)  # half a beat + latency lead before the end cue
+
+
+def test_block_activity_follows_the_running_transition():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    assert e.block_activity(sim.now) == {}
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    blocks = e.session.setlist[0].transition.blocks  # quick_mix: xf outgoing, play, xf incoming over 2 s
+    act = lambda: [e.block_activity(sim.now)[id(b)] for b in blocks]
+    assert act()[2] is None  # before the chosen point (the transition starts half a beat early for play_sync)
+    sim.run(seconds=0.25 + 1.0)
+    assert act()[:2] == [1.0, 1.0] and act()[2] == pytest.approx(0.5, abs=0.05)
+    sim.run(until=lambda: e.state is State.PLAYING)
+    assert e.block_activity(sim.now) == {}

@@ -322,3 +322,14 @@ def test_always_on_top_is_a_setting(window):
     assert not window.ctl.session.on_top and not window.windowFlags() & Qt.WindowStaysOnTopHint
     assert window.isVisible()
     dlg.done(0)
+
+
+def test_editor_lights_up_the_blocks_as_they_play(window):
+    window.refresh()
+    ed = window.editors[1]
+    blocks = ed.entry.transition.blocks
+    rows = [ed.list.itemWidget(ed.list.item(r)) for r in range(ed.list.count())]
+    ed.set_activity({id(blocks[0]): 1.0, id(blocks[1]): 0.4, id(blocks[2]): None})
+    assert [r.property("run") for r in rows[:3]] == ["done", "active", ""]
+    ed.set_activity({})
+    assert {r.property("run") for r in rows} == {""}

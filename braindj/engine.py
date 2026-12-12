@@ -113,6 +113,7 @@ class Engine:
         self._sched: list[tuple[float, str]] = []
         self._levels: dict[str, float] = {}  # knob levels the running transition left (blocks.expand)
         self._end = 0.0
+        self._spans: list[tuple[Block, float, float]] = []  # running transition: (editor's block, start time, seconds)
         self._missed: int | None = None
         self._pause_t = float("-inf")
         self._t0: float | None = None
@@ -360,7 +361,12 @@ class Engine:
 
     def _begin_transition(self, now, out, blocks: list[Block] | None = None) -> None:
         tr, o = self.transition(self.index), self.cur_deck
-        blocks = self._with_safe_sync(tr.blocks) if blocks is None else blocks
+        if blocks is None:
+            blocks = self._with_safe_sync(tr.blocks)
+            # the blocks the editor shows: the same list, minus the sync blocks a BPM mismatch dropped
+            shown = [b for b in tr.blocks if len(blocks) == len(tr.blocks) or b.type != "sync"]
+        else:
+            shown = [None] * len(blocks)  # built here (finishing a mix): nothing in the editor to light up
         levels = self._levels = {} if self.xf is None else {"xf": self.xf}
         starts, total = timeline(blocks)
         lead = self._sync_lead(blocks)  # started this early: only play_sync goes now, the rest keeps the chosen point
@@ -368,9 +374,19 @@ class Engine:
                        for b, s in zip(blocks, starts) for off, cmd in expand(b, o, levels)]
         self._sched.sort(key=lambda x: x[0])
         self._end = t = now + lead + total
+        self._spans = [(b, now + s + (0 if self._is_sync_start(u) else lead), u.seconds)
+                       for b, u, s in zip(shown, blocks, starts) if b is not None]
         self.state = State.TRANSITION
         self.log(f"Transizione da Deck {'AB'[o - 1]} ({tr.profile}, {t - now:.1f}s)")
         self._run_transition(now, out)
+
+    def block_activity(self, now: float) -> dict[int, float | None]:
+        """Running transition: id(block of the setlist entry) -> progress 0..1 while it acts, 1.0 once done,
+        None before it starts. Empty when no transition runs. For the editor's highlight (preview included)."""
+        if self.state is not State.TRANSITION:
+            return {}
+        return {id(b): None if now < t0 else (1.0 if now >= t0 + sec else (now - t0) / sec)
+                for b, t0, sec in self._spans}
 
     def _run_transition(self, now, out) -> None:
         while self._sched and self._sched[0][0] <= now:
