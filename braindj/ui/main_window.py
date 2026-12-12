@@ -28,7 +28,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.ctl = ctl
         self.setWindowTitle("BrainDJ")
-        self.setWindowFlag(Qt.WindowStaysOnTopHint)  # stays visible over VirtualDJ while the user works there
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, ctl.session.on_top)  # over VirtualDJ while the user works there
         self.resize(1500, 1000)
         self.decks = {1: DeckCard("A"), 2: DeckCard("B")}
         self.editors = {1: TransitionEditor(), 2: TransitionEditor()}
@@ -211,7 +211,12 @@ class MainWindow(QMainWindow):
         dark.setToolTip("Acceso: tema scuro · spento: tema chiaro")
         dark.toggled.connect(self._set_dark)
         form = QFormLayout(dlg)
+        on_top = Switch()
+        on_top.setChecked(s.on_top)
+        on_top.setToolTip("Acceso: BrainDJ resta sopra a VirtualDJ e alle altre finestre")
+        on_top.toggled.connect(self._set_on_top)
         form.addRow("Tema scuro", dark)
+        form.addRow("Sempre in primo piano", on_top)
         form.addRow("Transizione predefinita", profile)
         form.addRow("Preview: riparti prima della transizione di", preroll)
         form.addRow("Velocità dei comandi", row)
@@ -248,6 +253,12 @@ class MainWindow(QMainWindow):
                                 "Controlla che VirtualDJ abbia le shortcut di BrainDJ e riprova.")
 
     # ---- theme ----
+    def _set_on_top(self, on: bool) -> None:
+        self.ctl.session.on_top = on
+        self.ctl.save_soon()
+        self.setWindowFlag(Qt.WindowStaysOnTopHint, on)
+        self.show()  # changing a window flag hides the window
+
     def _set_dark(self, dark: bool) -> None:
         self.ctl.session.theme = "dark" if dark else "light"
         self._apply_theme(self.ctl.session.theme)

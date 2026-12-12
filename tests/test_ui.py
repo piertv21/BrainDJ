@@ -309,3 +309,16 @@ def test_switch_keeps_its_size_in_a_form():
     QApplication.processEvents()
     assert sw.size() == sw.sizeHint()
     w.deleteLater()
+
+
+def test_always_on_top_is_a_setting(window):
+    from PySide6.QtCore import Qt
+    from braindj.ui.mode_switch import Switch
+    window.show()
+    assert window.windowFlags() & Qt.WindowStaysOnTopHint
+    dlg = window._settings_dialog()
+    on_top = dlg.findChildren(Switch)[1]
+    on_top.click()
+    assert not window.ctl.session.on_top and not window.windowFlags() & Qt.WindowStaysOnTopHint
+    assert window.isVisible()
+    dlg.done(0)
