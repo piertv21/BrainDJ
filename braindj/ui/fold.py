@@ -9,6 +9,7 @@ from braindj.i18n import tr
 from braindj.ui import icons, theme
 
 DURATION_MS = 220
+OPEN_H = 320  # height of a row opened again when its old height is unknown
 MAX_H = 16777215  # QWIDGETSIZE_MAX
 
 
@@ -126,7 +127,8 @@ class Folds(QObject):
             body.show()
             bottom = row.height()
             if whole_row:
-                need = max(self._saved.pop(r, max(c.sizeHint().height() for c in cards)) - start[r], 0)
+                want = self._saved.pop(r, max([OPEN_H] + [c.sizeHint().height() for c in cards]))  # none after a restart
+                need = max(want - start[r], 0)
                 slack = self._slack()  # all of it: the row is the only one that can grow into it
                 grow = take = 0
                 if resizable:
@@ -150,6 +152,7 @@ class Folds(QObject):
                 for c in cards:
                     c.parentWidget().setMaximumHeight(cap)
                 row.setMaximumHeight(cap)  # it would recompute it from the holders only later
+                self.rows.updateGeometry()  # the window's layout too: it may keep the old total height
                 if h1 != h0:
                     QCoreApplication.sendPostedEvents(None, QEvent.LayoutRequest)  # else a stale minimum blocks it
                     win.resize(win.width(), lerp(h0, h1, t))
@@ -181,6 +184,8 @@ class Folds(QObject):
     def _settle(self, win, height, sizes) -> None:
         if height is not None:
             win.resize(win.width(), height)
+        self.rows.updateGeometry()
+        QCoreApplication.sendPostedEvents(None, QEvent.LayoutRequest)
         self.rows.setSizes(sizes)
 
     def _cards_rows(self) -> list[int]:

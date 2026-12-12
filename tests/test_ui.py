@@ -534,3 +534,16 @@ def test_cards_fold_and_the_window_gets_shorter(window, monkeypatch):
     window.reset_layout()
     assert not folds.folded and window.editors[2].list.isVisible() and window.search.list.isVisible()
 
+
+def test_a_maximized_window_keeps_the_decks_height_when_everything_folds(window):
+    window.showMaximized()
+    QApplication.processEvents()
+    window._restore_layout()
+    QApplication.processEvents()
+    deck = window.decks[1].height()
+    window.folds.set_folded(["editor1", "editor2", "setlist", "search"])
+    QApplication.processEvents()
+    assert window.decks[1].height() == deck and window.splitters["rows"].sizes()[0] == deck
+    window.folds.set_folded(["editor1", "editor2", "search"])  # the setlist opens into the empty space
+    QApplication.processEvents()
+    assert window._tail.geometry().height() == 0 and window.decks[1].height() == deck

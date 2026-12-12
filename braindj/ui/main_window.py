@@ -81,7 +81,7 @@ class MainWindow(QMainWindow):
         self._tail = QSpacerItem(0, 0, QSizePolicy.Minimum, QSizePolicy.Expanding)  # below the cards when all fold
         self.folds = Folds(split, {"editor1": (self.editors[1], 1), "editor2": (self.editors[2], 1),
                                    "setlist": (self.setlist, 2), "search": (self.search, 2)},
-                           slack=lambda: self._tail.geometry().height(), parent=self)
+                           slack=self._slack, parent=self)
         self.folds.changed.connect(self._layout_moved)
         root = QWidget()
         root.setObjectName("root")
@@ -135,7 +135,8 @@ class MainWindow(QMainWindow):
 
     def _restore_layout(self) -> None:
         saved = self.ctl.session.layout
-        self.splitters["decks"].setFixedHeight(self._deck_height())  # the decks never grow, whatever folds
+        for card in self.decks.values():  # the decks never grow, whatever folds (a QSplitter resets its own limits)
+            card.setFixedHeight(self._deck_height())
         self.reset_layout(save=False)
         for name, s in self.splitters.items():
             if name in saved:
@@ -148,8 +149,14 @@ class MainWindow(QMainWindow):
         self.ctl.session.layout = {**layout, "folded": ",".join(self.folds.folded_names())}
         self.ctl.save_soon()
 
+    def _slack(self) -> int:
+        """Empty height below the cards: computed, the spacer's geometry lags behind a fold."""
+        rows, root = self.splitters["rows"], self.centralWidget()
+        used = rows.y() + sum(rows.sizes()) + rows.handleWidth() * (rows.count() - 1)
+        return max(root.height() - root.layout().contentsMargins().bottom() - used, 0)
+
     def _deck_height(self) -> int:
-        return max(self.decks[n].sizeHint().height() for n in (1, 2))
+        return max(self.decks[n].layout().sizeHint().height() for n in (1, 2))
 
     def reset_layout(self, save: bool = True) -> None:
         """Default card sizes, every card open (Impostazioni -> Ripristina disposizione)."""
