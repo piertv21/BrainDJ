@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from braindj.ui import icons, theme
+from braindj.ui.flow import ElidedLabel
 from braindj.ui.setlist import fmt_time
 
 COVER = 76
@@ -42,8 +43,8 @@ class ProgressBar(QWidget):
             p.drawLine(int(x(self.pos)), int(y - 10), int(x(self.pos)), int(y + 10))
 
 
-def _label(text="", muted=False, mono=False, size=None, bold=False) -> QLabel:
-    lab = QLabel(text)
+def _label(text="", muted=False, mono=False, size=None, bold=False, elide=False) -> QLabel:
+    lab = (ElidedLabel if elide else QLabel)(text)
     lab.setProperty("muted", muted)
     lab.setProperty("mono", mono)
     if size or bold:
@@ -66,7 +67,7 @@ class DeckCard(QFrame):
         self.cover.setFixedSize(COVER, COVER)
         self.tag = QLabel(f"DECK {letter}")
         self.tag.setObjectName("tag")
-        self.title, self.artist = _label(size=14, bold=True), _label(muted=True)
+        self.title, self.artist = _label(size=14, bold=True, elide=True), _label(muted=True, elide=True)
         self.bpm = _label("–", mono=True, size=26, bold=True)
         self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
         self.bar = ProgressBar()

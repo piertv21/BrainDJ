@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidge
 
 from braindj import library
 from braindj.ui import icons
+from braindj.ui.flow import ElidedLabel
 
 
 class SearchPanel(QFrame):
@@ -17,7 +18,7 @@ class SearchPanel(QFrame):
         self._used: set[str] = set()
         title = QLabel("Libreria")
         title.setObjectName("section")
-        hint = QLabel("Clicca un brano per aggiungerlo alla scaletta")
+        hint = ElidedLabel("Clicca un brano per aggiungerlo alla scaletta")
         hint.setProperty("muted", True)
         self.box = QLineEdit(placeholderText="Cerca titolo, artista o file…", clearButtonEnabled=True)
         self.list = QListWidget()
@@ -30,7 +31,7 @@ class SearchPanel(QFrame):
         self.warn = QLabel(wordWrap=True)
         self.warn.setObjectName("warn")
         self.warn.hide()
-        self.count = QLabel()
+        self.count = ElidedLabel()
         self.count.setProperty("muted", True)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 12, 14, 12)

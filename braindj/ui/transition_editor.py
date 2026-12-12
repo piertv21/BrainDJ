@@ -1,5 +1,5 @@
 """Editor of the transition that leaves one track: profile chips, start/incoming cue, draggable block rows, add chips."""
-from PySide6.QtCore import Qt, QTimer, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QInputDialog,
                                QLabel, QListWidget, QListWidgetItem, QPushButton, QToolButton, QVBoxLayout, QWidget)
 
@@ -9,7 +9,7 @@ from braindj.library import Track
 from braindj.model import CueRef, Entry, Transition
 from braindj.profiles import CUSTOM, Profile
 from braindj.ui import icons, theme
-from braindj.ui.flow import FlowLayout
+from braindj.ui.flow import ElidedLabel, FlowLayout
 from braindj.ui.setlist import fmt_time
 
 DEFAULTS = {
@@ -175,7 +175,7 @@ class TransitionEditor(QFrame):
         self._chips: dict[str, QPushButton] = {}
         self._track: Track | None = None
         self._out_deck = 1
-        self.title = QLabel()
+        self.title = ElidedLabel()
         self.title.setStyleSheet("font-weight: 700;")
         self.total = QLabel()
         self.total.setStyleSheet("font-weight: 700;")
@@ -189,7 +189,8 @@ class TransitionEditor(QFrame):
         self.list = QListWidget()
         self.list.setDragDropMode(QAbstractItemView.InternalMove)
         self.list.setSpacing(3)
-        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAsNeeded)  # only when the card is narrower than a row
+        self.list.setResizeMode(QListWidget.Adjust)
         self.adders = QWidget()
         adders = FlowLayout(self.adders, spacing=5)
         plus = QLabel("Aggiungi")
@@ -211,19 +212,23 @@ class TransitionEditor(QFrame):
         top.addWidget(self.title, 1)
         top.addWidget(self.total)
         top.addWidget(self.preview)
-        cues = QHBoxLayout()
-        cues.setSpacing(6)
-        for lab, w in (("Parte a", self.start_cue), ("", self.offset), ("Inizia da", self.in_cue)):
-            if lab:
-                cues.addWidget(QLabel(lab))
-            cues.addWidget(w)
-        cues.addWidget(self.starts_at, 1)
+        cues = QWidget()  # wraps to two rows when the card is narrow
+        flow = FlowLayout(cues, spacing=8)
+        for group in ((QLabel("Parte a"), _compact(self.start_cue, 12), self.offset),
+                      (QLabel("Inizia da"), _compact(self.in_cue, 12)), (self.starts_at,)):
+            box = QWidget()
+            row = QHBoxLayout(box)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(6)
+            for w in group:
+                row.addWidget(w)
+            flow.addWidget(box)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(14, 12, 14, 12)
         lay.setSpacing(8)
         lay.addLayout(top)
         lay.addWidget(self.chips)
-        lay.addLayout(cues)
+        lay.addWidget(cues)
         lay.addWidget(self.list, 1)
         lay.addWidget(self.adders)
         self.start_cue.activated.connect(self._start_changed)
@@ -302,6 +307,7 @@ class TransitionEditor(QFrame):
         for c in track.cues:
             combo.addItem(f"Cue {c.num} ({fmt_time(c.pos)})", c.num)
         combo.setCurrentIndex(max(combo.findData(current), 0))
+        combo.view().setMinimumWidth(combo.view().sizeHintForColumn(0) + 30)  # the closed combo is compact
 
     def _rebuild(self) -> None:
         tr = self.entry.transition
@@ -312,7 +318,8 @@ class TransitionEditor(QFrame):
             row.removed.connect(self._remove)
             item = QListWidgetItem()
             item.setData(Qt.UserRole, b)
-            item.setSizeHint(row.sizeHint())
+            # minimum width, not the preferred one: the row then follows the list width (a scroll bar narrows it)
+            item.setSizeHint(QSize(row.minimumSizeHint().width(), row.sizeHint().height()))
             self.list.addItem(item)
             self.list.setItemWidget(item, row)
         self._update_totals()

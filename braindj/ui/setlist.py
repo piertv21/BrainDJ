@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, Q
 from braindj import library
 from braindj.model import Entry
 from braindj.ui import icons, theme
+from braindj.ui.flow import ElidedLabel
 
 CURRENT_ROLE = Qt.UserRole + 2  # True on the cells of the row the engine is on
 LOCKED_ROLE = Qt.UserRole + 3  # True on the trash cell of the row on air: it cannot be removed
@@ -114,10 +115,10 @@ class SetlistView(QFrame):
         clear.clicked.connect(self.clear_requested)
         title = QLabel("Scaletta")
         title.setObjectName("section")
-        self.hint = QLabel("Trascina ≡ per cambiare l'ordine")
+        self.hint = ElidedLabel("Trascina ≡ per cambiare l'ordine")
         self.hint.setProperty("muted", True)
         self.filter = QLineEdit(placeholderText="Cerca nella scaletta…", clearButtonEnabled=True)
-        self.filter.setFixedWidth(220)
+        self.filter.setMaximumWidth(240)  # shrinks with the card
         self.filter.setToolTip("Mostra solo i brani con tutte le parole nel titolo, nell'artista o nel nome del file")
         self.filter.textChanged.connect(self._apply_filter)
         head = QHBoxLayout()

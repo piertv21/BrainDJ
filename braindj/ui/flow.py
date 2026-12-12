@@ -1,6 +1,30 @@
-"""A layout that puts its widgets on a row and wraps to the next row when the width runs out (Qt's flow example)."""
+"""Layout helpers: a layout that wraps its widgets to the next row when the width runs out (Qt's flow example), and
+a label that shortens its text with "…" instead of forcing its card wider."""
 from PySide6.QtCore import QPoint, QRect, QSize, Qt
-from PySide6.QtWidgets import QLayout
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QLabel, QLayout, QSizePolicy
+
+
+class ElidedLabel(QLabel):
+    """One line; a long text ends with "…" (full text in the tooltip), so cards can be made narrow."""
+
+    def __init__(self, text: str = ""):
+        super().__init__(text)
+        self.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
+
+    def setText(self, text: str) -> None:
+        super().setText(text)
+        self.setToolTip(text)
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(0, super().minimumSizeHint().height())
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setFont(self.font())
+        p.setPen(self.palette().color(self.foregroundRole()))
+        p.drawText(self.contentsRect(), self.alignment() | Qt.AlignVCenter,
+                   self.fontMetrics().elidedText(self.text(), Qt.ElideRight, self.contentsRect().width()))
 
 
 class FlowLayout(QLayout):
