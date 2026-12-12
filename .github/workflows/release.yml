@@ -36,10 +36,18 @@ jobs:
           QT_QPA_PLATFORM: offscreen
 
       - name: AutoHotkey v2 (bundled in the exe)
+        # Latest official v2 release on GitHub (autohotkey.com may block runners; bash here has no unzip).
+        shell: python
         run: |
-          curl -sSfL -o ahk-v2.zip https://www.autohotkey.com/download/ahk-v2.zip
-          unzip -o ahk-v2.zip AutoHotkey64.exe license.txt -d build/ahk
-          mv build/ahk/license.txt build/ahk/AutoHotkey-license.txt
+          import io, json, pathlib, urllib.request, zipfile
+          rel = json.load(urllib.request.urlopen("https://api.github.com/repos/AutoHotkey/AutoHotkey/releases/latest"))
+          url = next(a["browser_download_url"] for a in rel["assets"] if a["name"].endswith(".zip"))
+          z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url).read()))
+          out = pathlib.Path("build/ahk")
+          out.mkdir(parents=True, exist_ok=True)
+          (out / "AutoHotkey64.exe").write_bytes(z.read("AutoHotkey64.exe"))
+          (out / "AutoHotkey-license.txt").write_bytes(z.read("license.txt"))
+          print("AutoHotkey", rel["tag_name"])
 
       - name: Build BrainDJ.exe
         run: >
