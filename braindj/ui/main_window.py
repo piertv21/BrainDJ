@@ -32,7 +32,7 @@ class MainWindow(QMainWindow):
     def __init__(self, ctl):
         super().__init__()
         self.ctl = ctl
-        self.setWindowTitle("BrainDJ")
+        self.setWindowTitle(f"BrainDJ {__version__} — PierTV")
         self.setWindowFlag(Qt.WindowStaysOnTopHint, ctl.session.on_top)  # over VirtualDJ while the user works there
         self.resize(1500, 1000)
         self.decks = {1: DeckCard("A"), 2: DeckCard("B")}
