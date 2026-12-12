@@ -66,6 +66,7 @@ class Session:
     default_profile: str = "classic_mix"
     preview_preroll_s: float = 8.0  # preview: the outgoing track restarts this long before the transition
     key_delays: tuple[int, int] = (config.AHK_KEY_DELAY_MS, config.AHK_PRESS_MS)  # AutoHotkey (delay, press) ms, per PC
+    layout: dict[str, str] = field(default_factory=dict)  # card sizes: splitter name -> QSplitter state (base64)
     index: int = 0  # current entry
     deck: int = 1  # deck the current entry plays on
     setlist: list[Entry] = field(default_factory=list)
@@ -74,7 +75,7 @@ class Session:
         return {"version": VERSION,
                 "settings": {"auto_mode": self.auto_mode, "theme": self.theme,
                              "default_profile": self.default_profile, "preview_preroll_s": self.preview_preroll_s,
-                             "key_delays": list(self.key_delays)},
+                             "key_delays": list(self.key_delays), "layout": self.layout},
                 "current": {"index": self.index, "deck": self.deck},
                 "setlist": [e.to_dict() for e in self.setlist]}
 

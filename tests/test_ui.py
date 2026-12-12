@@ -226,3 +226,44 @@ def test_calibration_refuses_to_run_without_virtualdj(window, monkeypatch):
     next(b for b in dlg.findChildren(QPushButton) if b.text() == "Taratura…").click()
     assert shown == ["VirtualDJ non è connesso."]
     dlg.done(0)
+
+
+def test_card_sizes_are_saved_restored_and_reset(window):
+    window.show()
+    QApplication.processEvents()
+    window._restore_layout()
+    s = window.splitters["bottom"]
+    total = sum(s.sizes())
+    s.setSizes([total - 300, 300])
+    s.splitterMoved.emit(0, 1)
+    saved = dict(window.ctl.session.layout)
+    assert set(saved) == set(window.splitters)
+    w2 = MainWindow(window.ctl)  # next start: same sizes
+    w2.resize(window.size())
+    w2.show()
+    QApplication.processEvents()
+    w2._restore_layout()
+    assert w2.splitters["bottom"].sizes()[1] == s.sizes()[1]
+    w2.timer.stop()
+    w2.deleteLater()
+    window.reset_layout()
+    assert window.ctl.session.layout == {} and s.sizes()[1] != 300
+
+
+def test_start_from_a_row_shows_its_transition_at_once(window):
+    window.setlist.table.selectRow(0)
+    window.refresh()
+    window.ctl.play_setlist(1, from_song_start=True)  # "Avvia playlist da qui" on row 2: nothing plays yet
+    window.refresh()
+    assert window.editors[1].entry is window.ctl.session.setlist[1]
+
+
+def test_long_titles_do_not_widen_the_transition_card(window):
+    from dataclasses import replace
+    e = window.ctl.engine
+    e.library = {p: replace(t, title="Un titolo davvero lunghissimo " * 8) for p, t in e.library.items()}
+    window.show()
+    window._force_refresh()
+    QApplication.processEvents()
+    assert window.editors[1].title.text().startswith("«Un titolo")
+    assert window.editors[1].minimumSizeHint().width() < 800  # was over 6000 px: the window grew past the screen

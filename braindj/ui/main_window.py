@@ -2,7 +2,7 @@
 import time
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QByteArray, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
                                QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSplitter, QToolButton,
                                QVBoxLayout, QWidget)
@@ -63,23 +63,15 @@ class MainWindow(QMainWindow):
         bar.addWidget(dismiss)
         self.alarm_bar.hide()
 
-        decks, editors = QHBoxLayout(), QHBoxLayout()
-        for n in (1, 2):
-            decks.addWidget(self.decks[n])
-            editors.addWidget(self.editors[n])
-        top_part = QWidget()
-        tl = QVBoxLayout(top_part)
-        tl.setContentsMargins(0, 0, 0, 0)
-        tl.addLayout(decks)
-        tl.addLayout(editors, 1)
-        bottom = QSplitter(Qt.Horizontal)
-        for w in (self.setlist, self.search):
-            bottom.addWidget(w)
-        bottom.setSizes([850, 600])
-        split = QSplitter(Qt.Vertical)
-        split.addWidget(top_part)
-        split.addWidget(bottom)
-        split.setSizes([640, 340])
+        # Every card can be resized by dragging the gaps between them; the sizes are saved in the session.
+        self.splitters = {
+            "decks": self._splitter(Qt.Horizontal, self.decks[1], self.decks[2]),
+            "editors": self._splitter(Qt.Horizontal, self.editors[1], self.editors[2]),
+            "bottom": self._splitter(Qt.Horizontal, self.setlist, self.search),
+        }
+        self.splitters["top"] = self._splitter(Qt.Vertical, self.splitters["decks"], self.splitters["editors"])
+        self.splitters["main"] = split = self._splitter(Qt.Vertical, self.splitters["top"], self.splitters["bottom"])
+        self.splitters["top"].setStretchFactor(1, 1)  # extra height goes to the editors, not the decks
         root = QWidget()
         root.setObjectName("root")
         lay = QVBoxLayout(root)
@@ -115,6 +107,45 @@ class MainWindow(QMainWindow):
         self.timer.start()
         self._library_loaded()
         self.refresh()
+        QTimer.singleShot(0, self._restore_layout)  # after the first layout pass: sizes are known then
+
+    @staticmethod
+    def _splitter(orientation, *widgets) -> QSplitter:
+        s = QSplitter(orientation)
+        s.setChildrenCollapsible(False)  # a card can be made small, never hidden by mistake
+        s.setHandleWidth(12)
+        for w in widgets:
+            s.addWidget(w)
+        return s
+
+    # ---- layout ----
+    DEFAULT_RATIOS = {"decks": (1, 1), "editors": (1, 1), "bottom": (850, 600), "main": (640, 340)}
+
+    def _restore_layout(self) -> None:
+        saved = self.ctl.session.layout
+        self.reset_layout(save=False)
+        for name, s in self.splitters.items():
+            if name in saved:
+                s.restoreState(QByteArray.fromBase64(saved[name].encode()))
+            s.splitterMoved.connect(self._layout_moved)
+
+    def _layout_moved(self) -> None:
+        self.ctl.session.layout = {n: bytes(s.saveState().toBase64()).decode() for n, s in self.splitters.items()}
+        self.ctl.save_soon()
+
+    def reset_layout(self, save: bool = True) -> None:
+        """Default card sizes (Impostazioni -> Ripristina disposizione)."""
+        for name, s in self.splitters.items():
+            total = sum(s.sizes())
+            if name == "top":  # the decks keep their natural height, the editors take the rest
+                deck = max(self.decks[n].sizeHint().height() for n in (1, 2))
+                s.setSizes([deck, max(total - deck, 0)])
+            else:
+                a, b = self.DEFAULT_RATIOS[name]
+                s.setSizes([round(total * a / (a + b)), total - round(total * a / (a + b))])
+        if save:
+            self.ctl.session.layout = {}
+            self.ctl.save_soon()
 
     def closeEvent(self, ev):
         self.ctl.close()
@@ -182,6 +213,10 @@ class MainWindow(QMainWindow):
         form.addRow("Transizione predefinita", profile)
         form.addRow("Preview: riparti prima della transizione di", preroll)
         form.addRow("Velocità dei comandi", row)
+        reset = QPushButton("Ripristina disposizione")
+        reset.setToolTip("Riporta le card alle dimensioni iniziali")
+        reset.clicked.connect(lambda: self.reset_layout())
+        form.addRow("Disposizione delle card", reset)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
         ok.rejected.connect(dlg.accept)
         form.addRow(ok)
@@ -279,8 +314,9 @@ class MainWindow(QMainWindow):
     def _refresh_editors(self, entries, lib) -> None:
         e = self.ctl.engine
         base, cur = e.index, e.cur_deck
-        if e.state is State.IDLE and not any(d.playing for d in e.decks.values()):
-            base, cur = self.setlist.selected_row() or 0, 1  # nothing plays: follow the selected row
+        if not e.auto and e.state is State.IDLE and not any(d.playing for d in e.decks.values()):
+            base, cur = self.setlist.selected_row() or 0, 1  # Manual and nothing plays: follow the selected row
+            # (in Automatic the engine's row is the truth, also while "Avvia playlist da qui" loads the first song)
         for n, ed in self.editors.items():
             row = base if n == cur else base + 1
             key = (row, *(id(entries[r]) if r < len(entries) else None for r in (row, row + 1)), id(lib))
