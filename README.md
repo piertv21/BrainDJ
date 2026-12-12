@@ -114,6 +114,10 @@ Start BrainDJ and VirtualDJ in any order: the **VirtualDJ connesso** badge turns
 always starts in Manual (Automix OFF). Add songs from *Libreria*, shape each transition, then press
 *Avvia playlist*.
 
+**3. On a new PC, calibrate once.** Load a song on both decks, pause them, stay in Manual, then open
+⚙ *Impostazioni* → *Velocità dei comandi* → *Taratura…*. BrainDJ finds the fastest keystrokes this VirtualDJ still
+reads (checked through telemetry) and saves them for this PC. Without it, BrainDJ uses slower, safe timings.
+
 Diagnostics: `python -m braindj.vdj.bridge d1.play` sends one command, `python -m braindj.vdj.os2l` dumps the
 telemetry (with BrainDJ closed). After changing `braindj/vdj/shortcuts.py`, run
 `python -m braindj.vdj.shortcuts` to regenerate the mapper, then reinstall it.
