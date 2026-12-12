@@ -84,6 +84,24 @@ BPM and crossfader every 1.5 s.
 
 ## Getting Started
 
+### Portable exe (recommended)
+
+Download `BrainDJ.exe` from the [latest release](https://github.com/piertv21/BrainDJ/releases/latest) and
+double-click it. AutoHotkey is bundled. Settings live in `%LOCALAPPDATA%\BrainDJ\`, so the exe can sit in any
+folder. On first run, a **setup wizard** walks through VirtualDJ: library, keyboard mapper (installed with one
+click), the four options below, and importing a `.txt` playlist (one `Artist - Title` per line). You can reopen it
+from ⚙ *Impostazioni*, which also holds:
+
+- **Backup**: *Esporta…* / *Importa…* save and restore the setlist with every transition, your profiles and the
+  settings in one `.braindj.json` file. The key-delay calibration stays per PC.
+- **Versione**: *Controlla aggiornamenti* checks the latest GitHub release. If there is a newer one, it downloads
+  it, swaps the exe and restarts, keeping your data.
+
+Releases: bump `__version__` in `braindj/__init__.py`, commit, then push a matching tag (`v1.2.0`). The
+`Release` workflow tests, builds the exe and publishes it with automatic notes.
+
+### From source
+
 **Prerequisites:** Windows, Python 3.12,
 [VirtualDJ](https://www.virtualdj.com/) (open it once and add your music) and
 [AutoHotkey v2](https://www.autohotkey.com/) in its default folder (`C:\Program Files\AutoHotkey\v2\`).
@@ -128,13 +146,16 @@ telemetry (with BrainDJ closed). After changing `braindj/vdj/shortcuts.py`, run
 .venv\Scripts\python -m pytest
 ```
 
-115 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
+145 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
 telemetry (every profile, seeks, Manual mid-ramp, failed loads, resuming), the OS2L stream parser, atomic
-storage, the shortcut catalog (no conflicts, generated files up to date) and offscreen UI smoke tests. The
+storage and backups, the updater, the shortcut catalog (no conflicts, generated files up to date) and
+offscreen UI smoke tests (setup wizard included). The
 engine was also run end to end against VirtualDJ with a 4-song setlist.
 
 ## Credits
 
 - **Logo:** the VirtualDJ icon by Atomix Productions, a placeholder until BrainDJ has its own.
+- **AutoHotkey v2** (bundled in `BrainDJ.exe`): GNU GPL v2, by the AutoHotkey Foundation; its license ships
+  inside the exe and the source is at [github.com/AutoHotkey/AutoHotkey](https://github.com/AutoHotkey/AutoHotkey).
 - **Font:** Montserrat by The Montserrat Project Authors, SIL Open Font License 1.1 (not bundled; Qt falls back
   if it is missing).
