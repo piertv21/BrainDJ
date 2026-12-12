@@ -6,8 +6,8 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QApplication, QPushButton
+from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QMenu, QPushButton
 
 from braindj import config, storage
 from braindj.app import Controller
@@ -17,6 +17,30 @@ from braindj.ui.main_window import MainWindow
 
 FIXTURE = Path(__file__).parent / "fixtures" / "database_sample.xml"
 
+
+
+class _ShowSpy(QObject):
+    def __init__(self):
+        super().__init__()
+        self.stray = []
+
+    def eventFilter(self, obj, ev):
+        if (ev.type() == QEvent.Show and obj.isWidgetType() and obj.isWindow()
+                and not isinstance(obj, (QMainWindow, QDialog, QMenu))
+                and obj.windowType() not in (Qt.Popup, Qt.ToolTip)):  # combo lists, tooltips
+            self.stray.append(type(obj).__name__)
+        return False
+
+
+@pytest.fixture(autouse=True)
+def no_stray_windows():
+    """A child made visible before it has a parent shows up for a moment as a separate window."""
+    app = QApplication.instance() or QApplication([])
+    spy = _ShowSpy()
+    app.installEventFilter(spy)
+    yield
+    app.removeEventFilter(spy)
+    assert spy.stray == []
 
 @pytest.fixture
 def window(tmp_path, monkeypatch):
@@ -298,9 +322,9 @@ def test_toggling_automix_keeps_the_transition_card(window):
 
 
 def test_switch_keeps_its_size_in_a_form():
-    from PySide6.QtWidgets import QFormLayout, QWidget
+    from PySide6.QtWidgets import QFormLayout
     from braindj.ui.mode_switch import Switch
-    w = QWidget()
+    w = QDialog()  # a real window on purpose: no_stray_windows allows dialogs
     form = QFormLayout(w)
     sw = Switch()
     form.addRow("Tema scuro", sw)
@@ -439,26 +463,11 @@ def test_language_setting_asks_to_restart(window, monkeypatch):
     assert window.ctl.session.language == "en" and restarted == [window]
 
 
-def test_no_widget_flashes_as_its_own_window(window):
-    """A child made visible before it has a parent shows up for a moment as a separate window."""
-    from PySide6.QtCore import QObject
+
+def test_editor_rebuild_and_wizard_build_rows(window):
+    """Paths that build widgets while the app runs: the no_stray_windows check watches them."""
     from braindj.ui.wizard import SetupWizard
-
-    class Spy(QObject):
-        shown = []
-
-        def eventFilter(self, obj, ev):
-            if ev.type() == QEvent.Show and obj.isWidgetType() and obj.isWindow():
-                self.shown.append(type(obj).__name__)
-            return False
-
-    spy, app = Spy(), QApplication.instance()
-    app.installEventFilter(spy)
-    try:
-        window.ctl.play_setlist(1, from_song_start=True)  # the editors rebuild their block rows
-        window.refresh()
-        assert len(window.editors[1].entry.transition.blocks) > 1
-        SetupWizard(window).deleteLater()
-    finally:
-        app.removeEventFilter(spy)
-    assert spy.shown == []
+    window.ctl.play_setlist(1, from_song_start=True)  # the editors rebuild their block rows
+    window.refresh()
+    assert len(window.editors[1].entry.transition.blocks) > 1
+    SetupWizard(window).deleteLater()
