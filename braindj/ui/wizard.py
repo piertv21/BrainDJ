@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt, QTimer
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QVBoxLayout, QWizard, QWizardPage
 
 from braindj import config, library
+from braindj.i18n import tr
 from braindj.ui import theme
 from braindj.vdj.shortcuts import MAPPER_NAME, render_mapper
 
@@ -45,59 +46,59 @@ class SetupWizard(QWizard):
     def __init__(self, window):
         super().__init__(window)
         self.win, self.ctl = window, window.ctl
-        self.setWindowTitle("Configurazione guidata")
+        self.setWindowTitle(tr("Configurazione guidata"))
         self.setWizardStyle(QWizard.ClassicStyle)  # the other styles paint the page white, unreadable in the dark theme
         self.setMinimumSize(640, 460)
-        for button, text in ((QWizard.BackButton, "Indietro"), (QWizard.NextButton, "Avanti"),
-                             (QWizard.FinishButton, "Fine"), (QWizard.CancelButton, "Chiudi")):
+        for button, text in ((QWizard.BackButton, tr("Indietro")), (QWizard.NextButton, tr("Avanti")),
+                             (QWizard.FinishButton, tr("Fine")), (QWizard.CancelButton, tr("Chiudi"))):
             self.setButtonText(button, text)
         opts = "".join(f"<tr><td><code>{k}</code></td><td>&nbsp;&nbsp;<b>{v}</b></td></tr>"
                        for k, v in library.VDJ_OPTIONS.items())
         for page in (
-            Step("Benvenuto in BrainDJ",
-                 "BrainDJ suona la tua scaletta in VirtualDJ e fa le transizioni da solo, premendo per te le "
+            Step(tr("Benvenuto in BrainDJ"),
+                 tr("BrainDJ suona la tua scaletta in VirtualDJ e fa le transizioni da solo, premendo per te le "
                  "scorciatoie da tastiera di VirtualDJ. Ti avvisa e reagisce se intervieni a mano.<br><br>"
                  "Questa guida prepara VirtualDJ in pochi passi: la libreria, la mappatura della tastiera, "
                  "quattro opzioni e la scaletta. Ogni passo si controlla da solo e diventa verde quando è a posto. "
-                 "Puoi riaprirla quando vuoi da ⚙ Impostazioni."),
-            Step("1 · VirtualDJ e la tua musica",
-                 "Installa <a href='https://www.virtualdj.com/download/'>VirtualDJ</a> (va bene la versione "
+                 "Puoi riaprirla quando vuoi da ⚙ Impostazioni.")),
+            Step(tr("1 · VirtualDJ e la tua musica"),
+                 tr("Installa <a href='https://www.virtualdj.com/download/'>VirtualDJ</a> (va bene la versione "
                  "gratuita), aprilo una volta e aggiungi le cartelle con la tua musica. BrainDJ legge i brani, le cue "
-                 "e i BPM dalla libreria di VirtualDJ (senza modificarla).",
+                 "e i BPM dalla libreria di VirtualDJ (senza modificarla)."),
                  self._check_library),
-            Step("2 · Mappatura della tastiera",
-                 "BrainDJ comanda VirtualDJ con le sue scorciatoie (<code>CTRL+SHIFT+…</code>): servono nella "
+            Step(tr("2 · Mappatura della tastiera"),
+                 tr("BrainDJ comanda VirtualDJ con le sue scorciatoie (<code>CTRL+SHIFT+…</code>): servono nella "
                  "mappatura <b>BrainDJ</b>, che sostituisce quella da tastiera predefinita.<br><br>"
                  "1. <b>Chiudi VirtualDJ</b>.<br>2. Premi <b>Installa mappatura</b>.<br>"
                  "3. Apri VirtualDJ → Impostazioni → Controller → <b>KEYBOARD</b> e scegli la mappatura "
-                 "<b>BrainDJ</b>.",
-                 self._check_mapper, [("Installa mappatura", self._install_mapper)]),
-            Step("3 · Opzioni di VirtualDJ",
-                 "In VirtualDJ → Impostazioni → <b>Opzioni</b>, cerca ognuna di queste opzioni e impostala così:"
-                 f"<table style='margin:8px 0'>{opts}</table>"
-                 "Le prime due mandano a BrainDJ lo stato dei deck, le altre fanno trovare alla ricerca i tuoi "
-                 "file invece dei brani in streaming. VirtualDJ salva le opzioni quando lo <b>chiudi</b>: "
-                 "il controllo qui sotto si aggiorna dopo.",
+                 "<b>BrainDJ</b>."),
+                 self._check_mapper, [(tr("Installa mappatura"), self._install_mapper)]),
+            Step(tr("3 · Opzioni di VirtualDJ"),
+                 tr("In VirtualDJ → Impostazioni → <b>Opzioni</b>, cerca ognuna di queste opzioni e impostala così:"
+                    "{table}"
+                    "Le prime due mandano a BrainDJ lo stato dei deck, le altre fanno trovare alla ricerca i tuoi "
+                    "file invece dei brani in streaming. VirtualDJ salva le opzioni quando lo <b>chiudi</b>: "
+                    "il controllo qui sotto si aggiorna dopo.", table=f"<table style='margin:8px 0'>{opts}</table>"),
                  self._check_options),
-            Step("4 · AutoHotkey",
-                 "BrainDJ preme i tasti in VirtualDJ con AutoHotkey v2, anche quando VirtualDJ non è in primo piano. "
+            Step(tr("4 · AutoHotkey"),
+                 tr("BrainDJ preme i tasti in VirtualDJ con AutoHotkey v2, anche quando VirtualDJ non è in primo piano. "
                  "La versione .exe di BrainDJ lo contiene già; se lo avvii dai sorgenti installa "
-                 "<a href='https://www.autohotkey.com/'>AutoHotkey v2</a> nella cartella predefinita.",
+                 "<a href='https://www.autohotkey.com/'>AutoHotkey v2</a> nella cartella predefinita."),
                  self._check_ahk),
-            Step("5 · La scaletta",
-                 "Puoi aggiungere i brani dalla card <b>Libreria</b> oppure importarli da un file di testo: "
+            Step(tr("5 · La scaletta"),
+                 tr("Puoi aggiungere i brani dalla card <b>Libreria</b> oppure importarli da un file di testo: "
                  "un brano per riga, come <code>Artista - Titolo</code> (o il percorso del file). Le righe vuote e "
                  "quelle che iniziano con <code>#</code> vengono saltate; BrainDJ ti dice quali righe non ha "
                  "trovato nella libreria. A ogni brano BrainDJ dà la transizione predefinita, che poi puoi "
-                 "cambiare.",
-                 self._check_setlist, [("Importa playlist (.txt)…", self.win._import_playlist)]),
-            Step("Fatto",
-                 "Apri VirtualDJ: in alto a sinistra in BrainDJ il badge diventa <b>VirtualDJ connesso</b> entro "
+                 "cambiare."),
+                 self._check_setlist, [(tr("Importa playlist (.txt)…"), self.win._import_playlist)]),
+            Step(tr("Fatto"),
+                 tr("Apri VirtualDJ: in alto a sinistra in BrainDJ il badge diventa <b>VirtualDJ connesso</b> entro "
                  "pochi secondi. BrainDJ parte sempre in modalità manuale: accendi <b>Automix</b> o premi play "
                  "sulla scaletta per farlo suonare.<br><br>"
                  "Consigliato su un PC nuovo: carica un brano su entrambi i deck, mettili in pausa e lancia "
                  "⚙ Impostazioni → Velocità dei comandi → <b>Taratura…</b>, che trova i tempi più rapidi che "
-                 "VirtualDJ riceve su questo PC.",
+                 "VirtualDJ riceve su questo PC."),
                  self._check_connected),
         ):
             self.addPage(page)
@@ -113,51 +114,53 @@ class SetupWizard(QWizard):
     def _check_library(self):
         n = len(self.ctl.engine.library)
         if n:
-            return True, f"Libreria di VirtualDJ trovata: {n} brani."
+            return True, tr("Libreria di VirtualDJ trovata: {n} brani.", n=n)
         if config.VDJ_DATABASE.exists():
-            return False, "La libreria di VirtualDJ è vuota: aggiungi la tua musica in VirtualDJ."
-        return False, "VirtualDJ non trovato: installalo, aprilo una volta e aggiungi la tua musica."
+            return False, tr("La libreria di VirtualDJ è vuota: aggiungi la tua musica in VirtualDJ.")
+        return False, tr("VirtualDJ non trovato: installalo, aprilo una volta e aggiungi la tua musica.")
 
     def _check_mapper(self):
         try:
             current = (config.VDJ_MAPPERS / MAPPER_NAME).read_bytes()
         except OSError:
-            return False, "Mappatura non installata."
+            return False, tr("Mappatura non installata.")
         if current != render_mapper().encode("utf-8"):
-            return False, "Mappatura di una versione precedente di BrainDJ: reinstallala."
-        return True, "Mappatura installata. Ricordati di sceglierla in VirtualDJ (Controller → KEYBOARD)."
+            return False, tr("Mappatura di una versione precedente di BrainDJ: reinstallala.")
+        return True, tr("Mappatura installata. Ricordati di sceglierla in VirtualDJ (Controller → KEYBOARD).")
 
     def _check_options(self):
         if not config.VDJ_SETTINGS.exists():
-            return False, "Impostazioni di VirtualDJ non trovate: apri e chiudi VirtualDJ una volta."
+            return False, tr("Impostazioni di VirtualDJ non trovate: apri e chiudi VirtualDJ una volta.")
         values = library.vdj_option_values(config.VDJ_SETTINGS)
-        wrong = [f"{k} (ora: {v or 'predefinito'})" for k, v in values.items()
+        wrong = [tr("{option} (ora: {value})", option=k, value=v or tr("predefinito")) for k, v in values.items()
                  if (v or "").lower() != library.VDJ_OPTIONS[k].lower()]
-        return (False, "Da cambiare: " + ", ".join(wrong)) if wrong else (True, "Tutte e quattro le opzioni sono a posto.")
+        if wrong:
+            return False, tr("Da cambiare: {options}", options=", ".join(wrong))
+        return True, tr("Tutte e quattro le opzioni sono a posto.")
 
     def _check_ahk(self):
         if config.AHK_EXE.exists():
-            return True, "AutoHotkey pronto."
-        return False, f"AutoHotkey non trovato in {config.AHK_EXE.parent}."
+            return True, tr("AutoHotkey pronto.")
+        return False, tr("AutoHotkey non trovato in {folder}.", folder=config.AHK_EXE.parent)
 
     def _check_setlist(self):
         n = len(self.ctl.session.setlist)
-        return (True, f"In scaletta: {n} brani.") if n else (False, "La scaletta è vuota.")
+        return (True, tr("In scaletta: {n} brani.", n=n)) if n else (False, tr("La scaletta è vuota."))
 
     def _check_connected(self):
         if self.ctl.vdj_alive(time.monotonic()):
-            return True, "VirtualDJ connesso: è tutto pronto."
-        return False, "VirtualDJ non connesso: aprilo e controlla i passi 2 e 3."
+            return True, tr("VirtualDJ connesso: è tutto pronto.")
+        return False, tr("VirtualDJ non connesso: aprilo e controlla i passi 2 e 3.")
 
     # ---- actions ----
     def _install_mapper(self) -> None:
-        title = "Installa mappatura"
-        if QMessageBox.question(self, title, "VirtualDJ legge le mappature quando si apre: è chiuso?",
+        title = tr("Installa mappatura")
+        if QMessageBox.question(self, title, tr("VirtualDJ legge le mappature quando si apre: è chiuso?"),
                                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
             return
         dest, data = config.VDJ_MAPPERS / MAPPER_NAME, render_mapper().encode("utf-8")
         if dest.exists() and dest.read_bytes() != data and QMessageBox.question(
-                self, title, f"Esiste già un file «{MAPPER_NAME}»: lo sostituisco con quello di questa versione?",
+                self, title, tr("Esiste già un file «{name}»: lo sostituisco con quello di questa versione?", name=MAPPER_NAME),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
             return
         try:
@@ -166,6 +169,6 @@ class SetupWizard(QWizard):
             tmp.write_bytes(data)  # CRLF like VirtualDJ's own mappers, no BOM
             os.replace(tmp, dest)
         except OSError as e:
-            QMessageBox.warning(self, title, f"Non riesco a scrivere in {dest.parent}:\n{e}")
+            QMessageBox.warning(self, title, tr("Non riesco a scrivere in {folder}:\n{error}", folder=dest.parent, error=e))
             return
         self._refresh()

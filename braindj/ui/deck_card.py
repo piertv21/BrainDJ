@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from braindj.ui import icons, theme
+from braindj.i18n import tr
 from braindj.ui.flow import ElidedLabel
 from braindj.ui.setlist import fmt_time
 
@@ -135,7 +136,7 @@ class DeckCard(QFrame):
             return
         self._shown_play = (playing, theme.current())
         self.toggle.setIcon(icons.icon("pause" if playing else "play", "#ffffff" if playing else theme.tok("text"), 22))
-        self.toggle.setToolTip("Pausa" if playing else "Play")
+        self.toggle.setToolTip(tr("Pausa") if playing else "Play")
         self.toggle.setProperty("active", playing)
         self.toggle.style().unpolish(self.toggle)
         self.toggle.style().polish(self.toggle)
@@ -145,7 +146,7 @@ class DeckCard(QFrame):
         shown = (track.path if track else None, bool(length), theme.current())
         if shown != self._shown_track:
             self._shown_track, self._track = shown, track
-            self.title.setText(track.title if track else ("Brano sconosciuto" if length else "Deck vuoto"))
+            self.title.setText(track.title if track else (tr("Brano sconosciuto") if length else tr("Deck vuoto")))
             self.artist.setText(track.artist if track else "")
             self.cover.setPixmap(icons.cover(track, COVER, 12))
         self.bpm.setText(f"{bpm:.1f}" if length and bpm else "–")
@@ -153,10 +154,10 @@ class DeckCard(QFrame):
         self.elapsed.setText(fmt_time(pos))
         self.remaining.setText("-" + fmt_time(max(length - pos, 0)))
         self.bar.set_state(length, pos, [(c.num, c.pos) for c in track.cues] if track else [], mark)
-        self.countdown.setText("" if countdown is None else f"Inizio transizione tra {fmt_time(countdown)}")
+        self.countdown.setText("" if countdown is None else tr("Inizio transizione tra {time}", time=fmt_time(countdown)))
         self._set_playing(bool(playing))
         self.toggle.setEnabled(bool(length))
-        theme.set_badge(self.live, "IN ONDA" if on_air else ("PLAY" if playing else "STOP"),
+        theme.set_badge(self.live, tr("IN ONDA") if on_air else ("PLAY" if playing else "STOP"),
                         "ok" if on_air else ("warn" if playing else "off"))
         theme.set_badge(self.key, track.camelot or "key –" if track else "key –", "off")
         pitch = (bpm / track.bpm - 1) * 100 if track and track.bpm and bpm else None

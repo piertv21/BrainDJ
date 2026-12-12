@@ -6,6 +6,7 @@ from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidge
 from braindj import library
 from braindj.ui import icons
 from braindj.ui.flow import ElidedLabel
+from braindj.i18n import tr
 
 
 class SearchPanel(QFrame):
@@ -16,11 +17,11 @@ class SearchPanel(QFrame):
         self.setObjectName("card")
         self._lib: dict[str, library.Track] = {}
         self._used: set[str] = set()
-        title = QLabel("Libreria")
+        title = QLabel(tr("Libreria"))
         title.setObjectName("section")
-        hint = ElidedLabel("Clicca un brano per aggiungerlo alla scaletta")
+        hint = ElidedLabel(tr("Clicca un brano per aggiungerlo alla scaletta"))
         hint.setProperty("muted", True)
-        self.box = QLineEdit(placeholderText="Cerca titolo, artista o file…", clearButtonEnabled=True)
+        self.box = QLineEdit(placeholderText=tr("Cerca titolo, artista o file…"), clearButtonEnabled=True)
         self.list = QListWidget()
         self.list.setObjectName("library")
         self.list.setIconSize(QSize(40, 40))
@@ -53,9 +54,9 @@ class SearchPanel(QFrame):
     def set_online_options(self, names: list[str]) -> None:
         """Warns while VirtualDJ also searches streaming catalogs: BrainDJ loads the first search result."""
         self.warn.setVisible(bool(names))
-        self.warn.setText("VirtualDJ cerca anche nei cataloghi online, quindi può caricare la versione in streaming "
-                          "invece di quella locale. In VirtualDJ: Impostazioni → Opzioni, cerca "
-                          + " e ".join(f"«{n}»" for n in names) + " e metti «no».")
+        self.warn.setText(tr("VirtualDJ cerca anche nei cataloghi online, quindi può caricare la versione in streaming "
+                             "invece di quella locale. In VirtualDJ: Impostazioni → Opzioni, cerca {names} e metti «no».",
+                             names=", ".join(f"«{n}»" for n in names)))
 
     def set_used(self, paths: set[str]) -> None:
         if paths != self._used:
@@ -78,5 +79,5 @@ class SearchPanel(QFrame):
             item = QListWidgetItem(QIcon(icons.cover(t, 40, 8)), text)
             item.setData(Qt.UserRole, t.path)
             self.list.addItem(item)
-        self.count.setText(f"{len(hits)} brani (max 50) su {len(self._lib)}" if self.box.text().strip()
-                           else f"Scrivi per cercare fra {len(self._lib)} brani")
+        self.count.setText(tr("{hits} brani (max 50) su {total}", hits=len(hits), total=len(self._lib))
+                           if self.box.text().strip() else tr("Scrivi per cercare fra {total} brani", total=len(self._lib)))

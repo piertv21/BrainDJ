@@ -9,6 +9,8 @@ ramps at once); the next sequential block waits for the longest of the group. De
 """
 from dataclasses import dataclass, field, replace
 
+from .i18n import tr
+
 STEP = {"xf": 5.0, "eq": 5.0, "filter": 5.0, "pitch": 0.2}
 PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
 DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
@@ -25,7 +27,7 @@ BASS_CUT_FILTER = 75.0  # filter % that takes the bass away (bass swap, old "Cas
 
 @dataclass(frozen=True)
 class BlockDef:
-    label: str  # Italian, for the add-block menu
+    label: str  # Italian (translated by the UI with tr), for the add-block menu
     category: str  # UI color group: "mix", "eq" or "fx"
     rampable: bool = False
 
@@ -175,32 +177,40 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
 
 
 def describe(b: Block, out_deck: int) -> str:
-    """Italian label with resolved deck letters, e.g. "Scambia bassi (Deck B → A)"."""
+    """Label with resolved deck letters, e.g. "Scambia bassi (Deck B → A)", in the UI language."""
     p, o, i = b.params, "AB"[out_deck - 1], "AB"[2 - out_deck]
     d = _letter(p["deck"], out_deck) if "deck" in p else ""
     if b.type == "crossfader":
         to = p["to"]
-        side = {"center": "al centro", "outgoing": "verso il deck " + o, "incoming": "verso il deck " + i}
-        return "Crossfader " + (side[to] if isinstance(to, str) else f"al {to:g}%")
+        if not isinstance(to, str):
+            return tr("Crossfader al {pct:g}%", pct=to)
+        return {"center": tr("Crossfader al centro"), "outgoing": tr("Crossfader verso il deck {deck}", deck=o),
+                "incoming": tr("Crossfader verso il deck {deck}", deck=i)}[to]
     if b.type == "play_incoming":
-        return f"Avvia deck {i}" + (" in sync" if p.get("sync") else "")
+        return tr("Avvia deck {deck} in sync", deck=i) if p.get("sync") else tr("Avvia deck {deck}", deck=i)
     if b.type == "pause_outgoing":
-        return f"Pausa deck {o}"
+        return tr("Pausa deck {deck}", deck=o)
     if b.type == "bass_swap":
-        return f"Scambia bassi (Deck {o} → {i})"
+        return tr("Scambia bassi (Deck {o} → {i})", o=o, i=i)
     if b.type == "eq":
-        return f"EQ {BAND_LABEL[p['band']]} deck {d} al {p['pct']:g}%"
+        return tr("EQ {band} deck {deck} al {pct:g}%", band=tr(BAND_LABEL[p["band"]]), deck=d, pct=p["pct"])
     if b.type == "filter":
         v = p["pct"] - 50
-        return f"Filtro deck {d} " + ("neutro" if not v else f"{v:+g} ({'più alti' if v > 0 else 'più bassi'})")
+        if not v:
+            return tr("Filtro deck {deck} neutro", deck=d)
+        return (tr("Filtro deck {deck} {v:+g} (più alti)", deck=d, v=v) if v > 0
+                else tr("Filtro deck {deck} {v:+g} (più bassi)", deck=d, v=v))
     if b.type == "pitch":
-        return f"Pitch deck {d} " + ("originale" if p.get("reset") or not p.get("pct") else f"{p['pct']:+g}%")
+        if p.get("reset") or not p.get("pct"):
+            return tr("Pitch deck {deck} originale", deck=d)
+        return f"Pitch deck {d} {p['pct']:+g}%"
     if b.type == "stems":
         return f"Stem deck {d}: {p['mode']}"
     if b.type == "effect":
-        return f"Effetto {p['effect']} deck {d} " + ("on" if p.get("on", True) else "off")
+        return tr("Effetto {effect} deck {deck} {state}", effect=p["effect"], deck=d,
+                  state="on" if p.get("on", True) else "off")
     if b.type == "loop":
         return f"Loop deck {d}: {p['size']}"
     if b.type == "key":
         return f"Key deck {d}: {p['action']}"
-    return f"{BLOCKS[b.type].label} deck {d}"
+    return f"{tr(BLOCKS[b.type].label)} deck {d}"

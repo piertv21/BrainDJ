@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBo
 
 from braindj import __version__, config, library, storage, updater
 from braindj.app import restart
+from braindj.i18n import tr
 from braindj.model import Entry
 
 from braindj.engine import State, transition_start
@@ -47,7 +48,7 @@ class MainWindow(QMainWindow):
         self.auto = ModeSwitch()
         self.settings_btn = QToolButton(text="⚙")
         self.settings_btn.setObjectName("ghost")
-        self.settings_btn.setToolTip("Impostazioni")
+        self.settings_btn.setToolTip(tr("Impostazioni"))
         top = QHBoxLayout()
         top.setSpacing(12)
         for w in (self.logo, self.vdj):
@@ -57,7 +58,7 @@ class MainWindow(QMainWindow):
             top.addWidget(w)
         self.alarm = QLabel()
         self.alarm.setObjectName("alarm")
-        dismiss = QPushButton("Ignora")  # the alarm bar is the only place engine problems show up
+        dismiss = QPushButton(tr("Ignora"))  # the alarm bar is the only place engine problems show up
         self.alarm_bar = QWidget()
         bar = QHBoxLayout(self.alarm_bar)
         bar.setContentsMargins(0, 0, 0, 0)
@@ -155,13 +156,13 @@ class MainWindow(QMainWindow):
     def _clear_setlist(self) -> None:
         n = len(self.ctl.session.setlist)
         if n and QMessageBox.question(
-                self, "Svuota scaletta", f"Vuoi togliere tutti i {n} brani dalla scaletta?\n"
-                "Le transizioni impostate andranno perse. Quello che sta suonando in VirtualDJ continua.",
+                self, tr("Svuota scaletta"), tr("Vuoi togliere tutti i {n} brani dalla scaletta?\n"
+                "Le transizioni impostate andranno perse. Quello che sta suonando in VirtualDJ continua.", n=n),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
             self.ctl.set_setlist([])
 
     def _import_playlist(self) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Importa playlist", "", "Testo (*.txt);;Tutti i file (*)")
+        path, _ = QFileDialog.getOpenFileName(self, tr("Importa playlist"), "", tr("Testo (*.txt);;Tutti i file (*)"))
         if not path:
             return
         raw = Path(path).read_bytes()
@@ -172,12 +173,12 @@ class MainWindow(QMainWindow):
         found, missing = library.match_playlist(self.ctl.engine.library, text)
         if found:
             self.ctl.set_setlist(self.ctl.session.setlist + [Entry(p) for p in found])
-        msg = f"Aggiunte {len(found)} canzoni alla scaletta."
+        msg = tr("Aggiunte {n} canzoni alla scaletta.", n=len(found))
         if missing:
-            msg += f"\n\nNon trovate nella libreria ({len(missing)}):\n" + "\n".join(f"• {m}" for m in missing)
-            QMessageBox.warning(self, "Importa playlist", msg)
+            msg += tr("\n\nNon trovate nella libreria ({n}):\n", n=len(missing)) + "\n".join(f"• {m}" for m in missing)
+            QMessageBox.warning(self, tr("Importa playlist"), msg)
         else:
-            QMessageBox.information(self, "Importa playlist", msg)
+            QMessageBox.information(self, tr("Importa playlist"), msg)
 
     def _settings(self) -> None:
         self._settings_dialog().exec()
@@ -185,22 +186,22 @@ class MainWindow(QMainWindow):
     def _settings_dialog(self) -> QDialog:
         """Program settings; every change is saved at once."""
         s = self.ctl.session
-        dlg = QDialog(self, windowTitle="Impostazioni")
+        dlg = QDialog(self, windowTitle=tr("Impostazioni"))
         profile = QComboBox()
         for p in BUILTIN.values():  # the engine builds default transitions from the built-in profiles only
             profile.addItem(p.label, p.id)
         profile.setCurrentIndex(max(profile.findData(s.default_profile), 0))
-        profile.setToolTip("Profilo usato per i brani della scaletta che non hanno ancora una transizione")
+        profile.setToolTip(tr("Profilo usato per i brani della scaletta che non hanno ancora una transizione"))
         profile.activated.connect(lambda: (setattr(s, "default_profile", profile.currentData()), self.ctl.save_soon()))
         preroll = QDoubleSpinBox(minimum=2, maximum=60, singleStep=1, decimals=0, suffix=" s", value=s.preview_preroll_s)
-        preroll.setToolTip("Con Preview acceso, il brano uscente riparte questo tempo prima dell'inizio della transizione")
+        preroll.setToolTip(tr("Con Preview acceso, il brano uscente riparte questo tempo prima dell'inizio della transizione"))
         preroll.valueChanged.connect(lambda v: (setattr(s, "preview_preroll_s", v), self.ctl.save_soon()))
         speed = QLabel()
         speed.setProperty("muted", True)
-        show_speed = lambda: speed.setText(f"ritardi tasti {s.key_delays[0]} / {s.key_delays[1]} ms")
+        show_speed = lambda: speed.setText(tr("ritardi tasti {delay} / {press} ms", delay=s.key_delays[0], press=s.key_delays[1]))
         show_speed()
-        calib = QPushButton("Taratura…")
-        calib.setToolTip("Trova i tempi più rapidi con cui VirtualDJ riceve tutti i comandi su questo PC")
+        calib = QPushButton(tr("Taratura…"))
+        calib.setToolTip(tr("Trova i tempi più rapidi con cui VirtualDJ riceve tutti i comandi su questo PC"))
         calib.clicked.connect(lambda: self._calibrate(calib, speed))
         def done(_found):
             show_speed()
@@ -212,44 +213,51 @@ class MainWindow(QMainWindow):
         row.addWidget(calib)
         dark = Switch()
         dark.setChecked(s.theme == "dark")
-        dark.setToolTip("Acceso: tema scuro · spento: tema chiaro")
+        dark.setToolTip(tr("Acceso: tema scuro · spento: tema chiaro"))
         dark.toggled.connect(self._set_dark)
         form = QFormLayout(dlg)
         on_top = Switch()
         on_top.setChecked(s.on_top)
-        on_top.setToolTip("Acceso: BrainDJ resta sopra a VirtualDJ e alle altre finestre")
+        on_top.setToolTip(tr("Acceso: BrainDJ resta sopra a VirtualDJ e alle altre finestre"))
         on_top.toggled.connect(self._set_on_top)
-        form.addRow("Tema scuro", dark)
-        form.addRow("Sempre in primo piano", on_top)
-        form.addRow("Transizione predefinita", profile)
-        form.addRow("Preview: riparti prima della transizione di", preroll)
-        form.addRow("Velocità dei comandi", row)
-        reset = QPushButton("Ripristina disposizione")
-        reset.setToolTip("Riporta le card alle dimensioni iniziali")
+        form.addRow(tr("Tema scuro"), dark)
+        form.addRow(tr("Sempre in primo piano"), on_top)
+        form.addRow(tr("Transizione predefinita"), profile)
+        form.addRow(tr("Preview: riparti prima della transizione di"), preroll)
+        form.addRow(tr("Velocità dei comandi"), row)
+        reset = QPushButton(tr("Ripristina disposizione"))
+        reset.setToolTip(tr("Riporta le card alle dimensioni iniziali"))
         reset.clicked.connect(lambda: self.reset_layout())
-        form.addRow("Disposizione delle card", reset)
-        export, import_ = QPushButton("Esporta…"), QPushButton("Importa…")
-        export.setToolTip("Salva in un file scaletta, transizioni, profili e impostazioni")
-        import_.setToolTip("Sostituisce scaletta, transizioni, profili e impostazioni con quelli di un file esportato")
+        form.addRow(tr("Disposizione delle card"), reset)
+        export, import_ = QPushButton(tr("Esporta…")), QPushButton(tr("Importa…"))
+        export.setToolTip(tr("Salva in un file scaletta, transizioni, profili e impostazioni"))
+        import_.setToolTip(tr("Sostituisce scaletta, transizioni, profili e impostazioni con quelli di un file esportato"))
         export.clicked.connect(self._export)
         import_.clicked.connect(lambda: self._import(dlg))
         row = QHBoxLayout()
         row.addWidget(export)
         row.addWidget(import_)
         form.addRow("Backup", row)
-        guide = QPushButton("Configurazione guidata…")
-        guide.setToolTip("Prepara VirtualDJ per BrainDJ passo per passo e importa la scaletta")
+        guide = QPushButton(tr("Configurazione guidata…"))
+        guide.setToolTip(tr("Prepara VirtualDJ per BrainDJ passo per passo e importa la scaletta"))
         guide.clicked.connect(lambda: (dlg.accept(), self.open_wizard()))
-        form.addRow("Configurazione di VirtualDJ", guide)
-        update = QPushButton("Controlla aggiornamenti")
-        update.setToolTip("Cerca una versione più recente di BrainDJ su GitHub e la installa")
+        form.addRow(tr("Configurazione di VirtualDJ"), guide)
+        update = QPushButton(tr("Controlla aggiornamenti"))
+        update.setToolTip(tr("Cerca una versione più recente di BrainDJ su GitHub e la installa"))
         update.clicked.connect(lambda: self._check_update(update))
         row = QHBoxLayout()
         version = QLabel(f"BrainDJ {__version__}")
         version.setProperty("muted", True)
         row.addWidget(version, 1)
         row.addWidget(update)
-        form.addRow("Versione", row)
+        form.addRow(tr("Versione"), row)
+        language = QComboBox()
+        for value, label in (("system", tr("Lingua del sistema")), ("it", "Italiano"), ("en", "English")):
+            language.addItem(label, value)
+        language.setCurrentIndex(max(language.findData(s.language), 0))
+        language.setToolTip(tr("Lingua del sistema: italiano se Windows è in italiano, altrimenti inglese"))
+        language.activated.connect(lambda: self._set_language(language.currentData(), dlg))
+        form.addRow(tr("Lingua"), language)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
         ok.rejected.connect(dlg.accept)
         form.addRow(ok)
@@ -272,71 +280,86 @@ class MainWindow(QMainWindow):
 
     def _check_update(self, button: QPushButton) -> None:
         button.setEnabled(False)
-        button.setText("Controllo…")
+        button.setText(tr("Controllo…"))
 
         def done(result):
             if shiboken6.isValid(button):  # the settings dialog may have been closed meanwhile
                 button.setEnabled(True)
-                button.setText("Controlla aggiornamenti")
-            title = "Aggiornamenti"
+                button.setText(tr("Controlla aggiornamenti"))
+            title = tr("Aggiornamenti")
             try:
                 if isinstance(result, Exception):
                     raise result
                 tag, url = result
                 newer = updater.is_newer(tag)
             except Exception as e:
-                QMessageBox.warning(self, title, f"Non riesco a controllare gli aggiornamenti su GitHub:\n{e}")
+                QMessageBox.warning(self, title, tr("Non riesco a controllare gli aggiornamenti su GitHub:\n{error}", error=e))
                 return
             if not newer:
-                QMessageBox.information(self, title, f"Hai già l'ultima versione ({__version__}).")
+                QMessageBox.information(self, title, tr("Hai già l'ultima versione ({version}).", version=__version__))
             elif not config.FROZEN:
-                QMessageBox.information(self, title, f"È uscita la versione {tag}. Stai usando BrainDJ dai sorgenti: "
-                                        "aggiornalo con git pull.")
+                QMessageBox.information(self, title, tr("È uscita la versione {tag}. Stai usando BrainDJ dai sorgenti: "
+                                                        "aggiornalo con git pull.", tag=tag))
             elif not url:
-                QMessageBox.warning(self, title, f"La versione {tag} non contiene ancora il programma: riprova più tardi.")
+                QMessageBox.warning(self, title, tr("La versione {tag} non contiene ancora il programma: riprova più tardi.", tag=tag))
             elif QMessageBox.question(
-                    self, title, f"È disponibile la versione {tag} (hai la {__version__}). La scarico e riavvio "
+                    self, title, tr("È disponibile la versione {tag} (hai la {version}). La scarico e riavvio "
                     "BrainDJ? Scaletta, transizioni e impostazioni restano. BrainDJ riparte in modalità manuale.",
+                    tag=tag, version=__version__),
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
                 if shiboken6.isValid(button):
                     button.setEnabled(False)
-                    button.setText(f"Scarico la {tag}…")
+                    button.setText(tr("Scarico la {tag}…", tag=tag))
                 self._in_background(lambda: updater.install(url, Path(sys.executable)), self._update_installed)
 
         self._in_background(updater.latest_release, done)
 
     def _update_installed(self, error) -> None:
         if isinstance(error, Exception):
-            QMessageBox.warning(self, "Aggiornamenti", f"Aggiornamento non riuscito, resta la versione attuale:\n{error}")
+            QMessageBox.warning(self, tr("Aggiornamenti"), tr("Aggiornamento non riuscito, resta la versione attuale:\n{error}",
+                                                              error=error))
             return
         restart(self)
 
-    BACKUP_FILTER = "Backup BrainDJ (*.braindj.json);;Tutti i file (*)"
+    def _set_language(self, lang: str, dlg: QDialog) -> None:
+        """Every text is built in the language chosen at startup: a change applies after a restart."""
+        if lang == self.ctl.session.language:
+            return
+        self.ctl.session.language = lang
+        self.ctl.flush()
+        if QMessageBox.question(self, tr("Lingua"), tr("Riavvio BrainDJ ora per cambiare lingua?"),
+                                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+            dlg.accept()
+            QTimer.singleShot(0, lambda: restart(self))
+
+    BACKUP_FILTER = "Backup BrainDJ (*.braindj.json);;{all} (*)"
 
     def _export(self) -> None:
-        path, _ = QFileDialog.getSaveFileName(self, "Esporta", "BrainDJ.braindj.json", self.BACKUP_FILTER)
+        path, _ = QFileDialog.getSaveFileName(self, tr("Esporta"), "BrainDJ.braindj.json",
+                                              self.BACKUP_FILTER.format(all=tr("Tutti i file")))
         if not path:
             return
         try:
             storage.export_all(Path(path), self.ctl.session, self.ctl.user_profiles)
         except OSError as e:
-            QMessageBox.warning(self, "Esporta", f"Non riesco a scrivere il file:\n{e}")
+            QMessageBox.warning(self, tr("Esporta"), tr("Non riesco a scrivere il file:\n{error}", error=e))
             return
-        QMessageBox.information(self, "Esporta", "Fatto: scaletta, transizioni, profili e impostazioni salvati.")
+        QMessageBox.information(self, tr("Esporta"), tr("Fatto: scaletta, transizioni, profili e impostazioni salvati."))
 
     def _import(self, dlg: QDialog) -> None:
-        path, _ = QFileDialog.getOpenFileName(self, "Importa", "", self.BACKUP_FILTER)
+        path, _ = QFileDialog.getOpenFileName(self, tr("Importa"), "", self.BACKUP_FILTER.format(all=tr("Tutti i file")))
         if not path:
             return
         try:
             session, profiles = storage.import_all(Path(path))
         except (OSError, ValueError):
-            QMessageBox.warning(self, "Importa", "Il file non è un backup valido di BrainDJ: non ho cambiato niente.")
+            QMessageBox.warning(self, tr("Importa"), tr("Il file non è un backup valido di BrainDJ: non ho cambiato niente."))
             return
         if QMessageBox.question(
-                self, "Importa", f"Sostituisco scaletta e transizioni ({len(session.setlist)} brani), profili e "
+                self, tr("Importa"), tr("Sostituisco scaletta e transizioni ({n} brani), profili e "
                 "impostazioni con quelli del file? Quelli attuali andranno persi (esportali prima, se ti servono). "
                 "La velocità dei comandi resta quella tarata su questo PC.\n\nBrainDJ si riavvia in modalità manuale.",
+                n=len(session.setlist)),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
             return
         self.ctl.replace_all(session, profiles)
@@ -346,25 +369,26 @@ class MainWindow(QMainWindow):
     def _calibrate(self, button: QPushButton, label: QLabel) -> None:
         problem = self.ctl.calibration_problem()
         if problem:
-            QMessageBox.warning(self, "Taratura", problem)
+            QMessageBox.warning(self, tr("Taratura"), problem)
             return
         if QMessageBox.question(
-                self, "Taratura", "BrainDJ prova diverse velocità e controlla con la telemetria che VirtualDJ riceva "
+                self, tr("Taratura"), tr("BrainDJ prova diverse velocità e controlla con la telemetria che VirtualDJ riceva "
                 "ogni comando. Durante la prova (fino a un paio di minuti) muove il crossfader e la posizione dei due "
-                "deck in pausa; alla fine il crossfader torna al centro e i deck all'inizio.\n\nProcedo?",
+                "deck in pausa; alla fine il crossfader torna al centro e i deck all'inizio.\n\nProcedo?"),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
             return
         button.setEnabled(False)
-        label.setText("taratura in corso…")
+        label.setText(tr("taratura in corso…"))
         self.ctl.calibrated.connect(self._calibration_done, Qt.SingleShotConnection)
         self.ctl.calibrate()
 
     def _calibration_done(self, found) -> None:
         if found:
-            QMessageBox.information(self, "Taratura", f"Fatto: ritardi tasti {found[0]} / {found[1]} ms, salvati per questo PC.")
+            QMessageBox.information(self, tr("Taratura"), tr("Fatto: ritardi tasti {delay} / {press} ms, salvati per questo PC.",
+                                                             delay=found[0], press=found[1]))
         else:
-            QMessageBox.warning(self, "Taratura", "Nessuna velocità ha passato tutte le prove: restano i tempi di prima. "
-                                "Controlla che VirtualDJ abbia le shortcut di BrainDJ e riprova.")
+            QMessageBox.warning(self, tr("Taratura"), tr("Nessuna velocità ha passato tutte le prove: restano i tempi di prima. "
+                                "Controlla che VirtualDJ abbia le shortcut di BrainDJ e riprova."))
 
     # ---- theme ----
     def _set_on_top(self, on: bool) -> None:
@@ -401,9 +425,9 @@ class MainWindow(QMainWindow):
         self.auto.blockSignals(True)
         self.auto.setChecked(e.auto)
         self.auto.blockSignals(False)
-        theme.set_badge(self.vdj, "VirtualDJ connesso" if ctl.vdj_alive(now) else "VirtualDJ non connesso",
+        theme.set_badge(self.vdj, tr("VirtualDJ connesso") if ctl.vdj_alive(now) else tr("VirtualDJ non connesso"),
                         "ok" if ctl.vdj_alive(now) else "bad")
-        self.state.setText(STATE_TEXT[e.state] if e.auto else "BrainDJ osserva soltanto: non invia comandi")
+        self.state.setText(tr(STATE_TEXT[e.state]) if e.auto else tr("BrainDJ osserva soltanto: non invia comandi"))
         self.alarm_bar.setVisible(bool(e.alarm))
         self.alarm.setText(e.alarm or "")
 

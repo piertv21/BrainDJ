@@ -7,11 +7,11 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtCore import QLibraryInfo, QLocale, QObject, Qt, QTimer, QTranslator, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
 
-from braindj import config, storage
+from braindj import config, i18n, storage
 from braindj.engine import Engine, Load
 from braindj.library import Track, load_library
 from braindj.model import Entry, Session
@@ -153,13 +153,13 @@ class Controller(QObject):
         """Why the key-delay calibration cannot run now (Italian), or None."""
         e = self.engine
         if self.bridge is None or not self.vdj_alive(time.monotonic()):
-            return "VirtualDJ non è connesso."
+            return i18n.tr("VirtualDJ non è connesso.")
         if e.auto:
-            return "Passa prima in modalità manuale (Automix OFF)."
+            return i18n.tr("Passa prima in modalità manuale (Automix OFF).")
         if any(d.playing for d in e.decks.values()):
-            return "Metti in pausa entrambi i deck."
+            return i18n.tr("Metti in pausa entrambi i deck.")
         if not all(d.length for d in e.decks.values()):
-            return "Carica un brano su entrambi i deck."
+            return i18n.tr("Carica un brano su entrambi i deck.")
         return None
 
     def calibrate(self) -> None:
@@ -284,6 +284,13 @@ def main() -> None:
     first_run = not config.SESSION_PATH.exists()
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise
+    system = (QLocale.system().uiLanguages() or [QLocale.system().name()])[0]  # Windows display language first
+    i18n.set_language(i18n.resolve(session.language, system))
+    if not system.lower().startswith(i18n.language()):
+        QLocale.setDefault(QLocale(i18n.language()))  # numbers (0.5 / 0,5) follow the chosen language
+    qt = QTranslator(app)  # Qt's own texts: Yes/No/Close buttons, file dialogs
+    if qt.load(QLocale(i18n.language()), "qtbase", "_", QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
+        app.installTranslator(qt)
     ctl = Controller(session, storage.load_profiles(), AhkBridge())
     win = MainWindow(ctl)
     win.show()

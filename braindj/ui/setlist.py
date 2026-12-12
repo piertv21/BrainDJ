@@ -8,6 +8,7 @@ from braindj import library
 from braindj.model import Entry
 from braindj.ui import icons, theme
 from braindj.ui.flow import ElidedLabel
+from braindj.i18n import tr
 
 CURRENT_ROLE = Qt.UserRole + 2  # True on the cells of the row the engine is on
 LOCKED_ROLE = Qt.UserRole + 3  # True on the trash cell of the row on air: it cannot be removed
@@ -78,7 +79,7 @@ class SetlistView(QFrame):
         self._lib: dict[str, library.Track] = {}
         self._current: tuple[int | None, int | None] = (None, None)
         self.model = QStandardItemModel(0, len(HEADERS))
-        self.model.setHorizontalHeaderLabels(HEADERS)
+        self.model.setHorizontalHeaderLabels([tr(h) for h in HEADERS])
         self.table = _Table()
         self.table.setModel(self.model)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
@@ -100,26 +101,26 @@ class SetlistView(QFrame):
         self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
         for col, w in ((GRIP, 44), (NUM, 32), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
             self.table.setColumnWidth(col, w)
-        play = self.play = QPushButton("▶  Avvia playlist")
+        play = self.play = QPushButton(tr("▶  Avvia playlist"))
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
-        play.setToolTip("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)")
+        play.setToolTip(tr("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)"))
         play.clicked.connect(self.play_requested)
-        imp = QPushButton("Importa playlist…")
+        imp = QPushButton(tr("Importa playlist…"))
         imp.setCursor(Qt.PointingHandCursor)
-        imp.setToolTip("Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)")
+        imp.setToolTip(tr("Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)"))
         imp.clicked.connect(self.import_requested)
-        clear = QPushButton("Svuota")
+        clear = QPushButton(tr("Svuota"))
         clear.setCursor(Qt.PointingHandCursor)
-        clear.setToolTip("Toglie tutti i brani dalla scaletta (chiede conferma)")
+        clear.setToolTip(tr("Toglie tutti i brani dalla scaletta (chiede conferma)"))
         clear.clicked.connect(self.clear_requested)
-        title = QLabel("Scaletta")
+        title = QLabel(tr("Scaletta"))
         title.setObjectName("section")
-        self.hint = ElidedLabel("Trascina ≡ per cambiare l'ordine")
+        self.hint = ElidedLabel(tr("Trascina ≡ per cambiare l'ordine"))
         self.hint.setProperty("muted", True)
-        self.filter = QLineEdit(placeholderText="Cerca nella scaletta…", clearButtonEnabled=True)
+        self.filter = QLineEdit(placeholderText=tr("Cerca nella scaletta…"), clearButtonEnabled=True)
         self.filter.setMaximumWidth(240)  # shrinks with the card
-        self.filter.setToolTip("Mostra solo i brani con tutte le parole nel titolo, nell'artista o nel nome del file")
+        self.filter.setToolTip(tr("Mostra solo i brani con tutte le parole nel titolo, nell'artista o nel nome del file"))
         self.filter.textChanged.connect(self._apply_filter)
         head = QHBoxLayout()
         head.addWidget(title)
@@ -153,8 +154,8 @@ class SetlistView(QFrame):
         for i, e in enumerate(entries):
             t = lib.get(e.path)
             profile = e.transition.profile if e.transition else default_profile  # no transition yet = the default one
-            mix = labels.get(profile, "Personalizzata") if i < len(entries) - 1 else ""
-            cols = ["", str(i + 1), t.title if t else f"(non trovato) {e.path}", t.artist if t else "",
+            mix = labels.get(profile, tr("Personalizzata")) if i < len(entries) - 1 else ""
+            cols = ["", str(i + 1), t.title if t else tr("(non trovato) {path}", path=e.path), t.artist if t else "",
                     fmt_time(t.length) if t else "", f"{t.bpm:.0f}" if t and t.bpm else "", mix, ""]
             items = [QStandardItem(c) for c in cols]
             items[GRIP].setIcon(grip)
@@ -188,7 +189,7 @@ class SetlistView(QFrame):
                 self.model.item(row, col).setData(row == current, CURRENT_ROLE)
             trash = self.model.item(row, TRASH)
             trash.setData(row == on_air, LOCKED_ROLE)
-            trash.setData("In onda: non si può togliere" if row == on_air else "Rimuovi dalla scaletta",
+            trash.setData(tr("In onda: non si può togliere") if row == on_air else tr("Rimuovi dalla scaletta"),
                           Qt.AccessibleTextRole)  # no tooltip: it popped up on every hover
 
     def _apply_filter(self) -> None:
@@ -212,7 +213,7 @@ class SetlistView(QFrame):
         if row < 0:
             return
         menu = QMenu(self)
-        menu.addAction("▶  Avvia playlist da qui", lambda: self.play_from_requested.emit(row))
+        menu.addAction(tr("▶  Avvia playlist da qui"), lambda: self.play_from_requested.emit(row))
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
     def dragging(self) -> bool:

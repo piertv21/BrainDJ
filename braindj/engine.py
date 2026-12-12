@@ -8,7 +8,7 @@ from collections import deque
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
-from . import config
+from . import config, i18n
 from .blocks import Block, expand, timeline
 from .library import Cue, Track
 from .model import CueRef, Session, Transition
@@ -256,7 +256,7 @@ class Engine:
             self.cur_deck = 1
             track = self._track(self.index)
             if track is None:
-                self._raise(f"Brano non trovato nella libreria: {self.session.setlist[self.index].path}")
+                self._raise(i18n.tr("Brano non trovato nella libreria: {path}", path=self.session.setlist[self.index].path))
                 return
             self.log(f"Avvio: carico «{track.title}» sul Deck A")
             out += ["d1.reset", Load(1, track.search_text)]
@@ -316,7 +316,7 @@ class Engine:
             else:
                 self._job = None
                 self.state = State.PLAYING if j.purpose == "preload" else State.IDLE
-                self._raise(f"Caricamento fallito: «{j.track.title}» sul Deck {'AB'[j.deck - 1]}")
+                self._raise(i18n.tr("Caricamento fallito: «{title}» sul Deck {deck}", title=j.track.title, deck="AB"[j.deck - 1]))
 
     def _raise(self, msg: str) -> None:
         self.alarm = msg
@@ -433,8 +433,8 @@ class Engine:
             return True
         self._landing = None
         if not landed:
-            self._raise("Preview: il cursore non è arrivato al punto scelto. Controlla che in VirtualDJ ci siano "
-                        "le shortcut «BDJ dN.seek_…» (docs/virtualdj-shortcuts.md)")
+            self._raise(i18n.tr("Preview: il cursore non è arrivato al punto scelto. Controlla che in VirtualDJ sia "
+                                "attiva la mappatura BrainDJ aggiornata (Impostazioni → Configurazione guidata)."))
         return False
 
     # ---- helpers ----

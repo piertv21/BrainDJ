@@ -4,6 +4,7 @@ from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QLabel, QWidget
 
 from braindj.ui import theme
+from braindj.i18n import tr
 
 
 class Switch(QAbstractButton):
@@ -82,8 +83,8 @@ class ModeSwitch(QWidget):
         self._toggled(False)
 
     def _toggled(self, auto: bool) -> None:
-        self.setToolTip("Automix ON: BrainDJ guida VirtualDJ, segue la scaletta e fa le transizioni" if auto else
-                        "Automix OFF: BrainDJ osserva soltanto, non invia nessun comando a VirtualDJ")
+        self.setToolTip(tr("Automix ON: BrainDJ guida VirtualDJ, segue la scaletta e fa le transizioni") if auto else
+                        tr("Automix OFF: BrainDJ osserva soltanto, non invia nessun comando a VirtualDJ"))
         self.toggled.emit(auto)
 
     def isChecked(self) -> bool:

@@ -27,7 +27,7 @@
 BrainDJ drives **VirtualDJ's free edition** (no Pro, so no remote scripting) from the outside. It sends
 VirtualDJ keyboard shortcuts through AutoHotkey and reads the decks' state back over OS2L. The owner steps in
 only when they want to: the **Automix** switch toggles Automatic (BrainDJ drives) and Manual (BrainDJ only
-watches and sends nothing). The UI is in Italian.
+watches and sends nothing). The UI is in English and Italian.
 
 | Folder | Content |
 |---|---|
@@ -90,12 +90,14 @@ Download `BrainDJ.exe` from the [latest release](https://github.com/piertv21/Bra
 double-click it. AutoHotkey is bundled. Settings live in `%LOCALAPPDATA%\BrainDJ\`, so the exe can sit in any
 folder. On first run, a **setup wizard** walks through VirtualDJ: library, keyboard mapper (installed with one
 click), the four options below, and importing a `.txt` playlist (one `Artist - Title` per line). You can reopen it
-from ⚙ *Impostazioni*, which also holds:
+from ⚙ *Settings*, which also holds:
 
-- **Backup**: *Esporta…* / *Importa…* save and restore the setlist with every transition, your profiles and the
+- **Backup**: *Export…* / *Import…* save and restore the setlist with every transition, your profiles and the
   settings in one `.braindj.json` file. The key-delay calibration stays per PC.
-- **Versione**: *Controlla aggiornamenti* checks the latest GitHub release. If there is a newer one, it downloads
+- **Version**: *Check for updates* checks the latest GitHub release. If there is a newer one, it downloads
   it, swaps the exe and restarts, keeping your data.
+- **Language**: the system language (Italian on an Italian Windows, English otherwise), Italiano or
+  English. The change applies after a restart.
 
 Releases: bump `__version__` in `braindj/__init__.py`, commit, then push a matching tag (`v1.2.0`). The
 `Release` workflow tests, builds the exe and publishes it with automatic notes.
@@ -128,12 +130,12 @@ py -3.12 -m venv .venv
 .venv\Scripts\python -m braindj
 ```
 
-Start BrainDJ and VirtualDJ in any order: the **VirtualDJ connesso** badge turns green within seconds. BrainDJ
-always starts in Manual (Automix OFF). Add songs from *Libreria*, shape each transition, then press
-*Avvia playlist*.
+Start BrainDJ and VirtualDJ in any order: the **VirtualDJ connected** badge turns green within seconds. BrainDJ
+always starts in Manual (Automix OFF). Add songs from *Library*, shape each transition, then press
+*Start playlist*.
 
 **3. On a new PC, calibrate once.** Load a song on both decks, pause them, stay in Manual, then open
-⚙ *Impostazioni* → *Velocità dei comandi* → *Taratura…*. BrainDJ finds the fastest keystrokes this VirtualDJ still
+⚙ *Settings* → *Command speed* → *Calibrate…*. BrainDJ finds the fastest keystrokes this VirtualDJ still
 reads (checked through telemetry) and saves them for this PC. Without it, BrainDJ uses slower, safe timings.
 
 Diagnostics: `python -m braindj.vdj.bridge d1.play` sends one command, `python -m braindj.vdj.os2l` dumps the
@@ -146,9 +148,9 @@ telemetry (with BrainDJ closed). After changing `braindj/vdj/shortcuts.py`, run
 .venv\Scripts\python -m pytest
 ```
 
-145 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
+157 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
 telemetry (every profile, seeks, Manual mid-ramp, failed loads, resuming), the OS2L stream parser, atomic
-storage and backups, the updater, the shortcut catalog (no conflicts, generated files up to date) and
+storage and backups, the updater, the translations (every text has its English version), the shortcut catalog (no conflicts, generated files up to date) and
 offscreen UI smoke tests (setup wizard included). The
 engine was also run end to end against VirtualDJ with a 4-song setlist.
 

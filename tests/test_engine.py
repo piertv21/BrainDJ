@@ -406,7 +406,7 @@ def test_preview_alarm_when_seek_keys_do_nothing():
     e.set_auto(True)
     e.set_preview(0)
     sim.run(until=lambda: e.alarm is not None)
-    assert "seek" in e.alarm
+    assert e.alarm.startswith("Preview: il cursore non è arrivato")
 
 
 def test_sync_kept_for_a_ten_percent_gap():

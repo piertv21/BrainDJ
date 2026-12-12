@@ -395,3 +395,45 @@ def test_check_update_reports_up_to_date(window, monkeypatch):
         QApplication.processEvents()
     assert shown == [f"Hai già l'ultima versione ({__version__})."]
     dlg.done(0)
+
+
+def test_english_ui_builds_everywhere(tmp_path, monkeypatch):
+    from braindj import i18n
+    from braindj.ui.wizard import SetupWizard
+    app = QApplication.instance() or QApplication([])
+    monkeypatch.setattr(Controller, "poll_library", lambda self: None)
+    i18n.set_language("en")
+    try:
+        ctl = Controller(Session(setlist=[Entry(p) for p in list(load_library(FIXTURE))[:3]]), {}, bridge=None, serve=False)
+        ctl.engine.library = load_library(FIXTURE)
+        win = MainWindow(ctl)
+        win.refresh()
+        assert win.setlist.play.text() == "▶  Start playlist" and win.vdj.text() == "VirtualDJ not connected"
+        assert "Transition" not in win.editors[1].title.text() and win.editors[1].list.count() > 0
+        dlg = win._settings_dialog()
+        assert dlg.windowTitle() == "Settings"
+        assert {"Calibrate…", "Export…", "Check for updates"} <= {b.text() for b in dlg.findChildren(QPushButton)}
+        dlg.done(0)
+        wiz = SetupWizard(win)
+        assert wiz.page(wiz.pageIds()[0]).title() == "Welcome to BrainDJ"
+        wiz.done(0)
+        ctl._tick.stop()
+        win.timer.stop()
+        win.deleteLater()
+        app.sendPostedEvents(None, QEvent.DeferredDelete)
+    finally:
+        i18n.set_language("it")
+
+
+def test_language_setting_asks_to_restart(window, monkeypatch):
+    from PySide6.QtWidgets import QComboBox, QMessageBox
+    from braindj.ui import main_window
+    restarted = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    monkeypatch.setattr(main_window, "restart", lambda win: restarted.append(win))
+    dlg = window._settings_dialog()
+    combo = next(c for c in dlg.findChildren(QComboBox) if c.findData("en") >= 0)
+    combo.setCurrentIndex(combo.findData("en"))
+    combo.activated.emit(combo.currentIndex())
+    QApplication.processEvents()
+    assert window.ctl.session.language == "en" and restarted == [window]
