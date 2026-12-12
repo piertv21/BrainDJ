@@ -185,6 +185,20 @@ def online_search_options(settings: Path) -> list[str]:
             if any((e.text or "").strip().lower() == "yes" for e in root.iter(name))]
 
 
+VDJ_OPTIONS = {"os2l": "yes", "os2lDirectIp": f"127.0.0.1:{config.OS2L_PORT}",  # telemetry to our OS2L server
+               "searchInOnlineCatalogs": "no", "OnlineCatalogsWhenEmpty": "no"}  # the search must find local files
+
+
+def vdj_option_values(settings: Path) -> dict[str, str | None]:
+    """Current value of each VDJ_OPTIONS option in settings.xml; None = not there (VirtualDJ's default)."""
+    try:
+        root = ET.parse(settings).getroot()
+    except (OSError, ET.ParseError):
+        root = None
+    found = {e.tag: (e.text or "").strip() for e in root.iter() if e.tag in VDJ_OPTIONS} if root is not None else {}
+    return {name: found.get(name) for name in VDJ_OPTIONS}
+
+
 _cover_index: tuple[Path, float, dict[str, Path], list[tuple[frozenset, Path]]] | None = None
 # (folder, its mtime, lowercase file name -> path, (words of "<artist> <title>" in the name, path))
 

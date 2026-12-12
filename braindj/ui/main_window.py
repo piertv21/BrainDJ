@@ -234,10 +234,18 @@ class MainWindow(QMainWindow):
         row.addWidget(export)
         row.addWidget(import_)
         form.addRow("Backup", row)
+        guide = QPushButton("Configurazione guidata…")
+        guide.setToolTip("Prepara VirtualDJ per BrainDJ passo per passo e importa la scaletta")
+        guide.clicked.connect(lambda: (dlg.accept(), self.open_wizard()))
+        form.addRow("Configurazione di VirtualDJ", guide)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
         ok.rejected.connect(dlg.accept)
         form.addRow(ok)
         return dlg
+
+    def open_wizard(self) -> None:
+        from braindj.ui.wizard import SetupWizard
+        SetupWizard(self).open()
 
     BACKUP_FILTER = "Backup BrainDJ (*.braindj.json);;Tutti i file (*)"
 

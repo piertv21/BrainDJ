@@ -355,3 +355,28 @@ def test_export_then_import_replaces_everything_and_restarts(window, tmp_path, m
     QApplication.processEvents()
     assert [e.path for e in ctl.session.setlist] == [e.path for e in exported]
     assert ctl.session.key_delays == (-1, 10) and saved == [{}] and restarted == [window]
+
+
+def test_setup_wizard_walks_every_page_and_installs_the_mapper(window, tmp_path, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from braindj.ui.wizard import SetupWizard
+    from braindj.vdj.shortcuts import MAPPER_NAME, render_mapper
+    monkeypatch.setattr(config, "VDJ_MAPPERS", tmp_path / "Mappers")
+    monkeypatch.setattr(config, "VDJ_SETTINGS", tmp_path / "settings.xml")
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.Yes)
+    wiz = SetupWizard(window)
+    wiz.show()
+    seen = []
+    while True:
+        wiz.currentPage().refresh()
+        seen.append(wiz.currentPage().status.text())
+        if wiz.currentPage().title().startswith("2 "):
+            assert "non installata" in seen[-1]
+            next(b for b in wiz.currentPage().findChildren(QPushButton) if b.text() == "Installa mappatura").click()
+            assert (tmp_path / "Mappers" / MAPPER_NAME).read_bytes() == render_mapper().encode("utf-8")
+            assert wiz.currentPage().status.text().startswith("✓")
+        if wiz.currentId() == wiz.pageIds()[-1]:
+            break
+        wiz.next()
+    assert len(seen) == 7 and "4 brani" in seen[1] and "3 brani" in seen[5]
+    wiz.done(0)

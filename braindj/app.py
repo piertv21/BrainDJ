@@ -277,11 +277,14 @@ def main() -> None:
     app.setWindowIcon(QIcon(str(config.LOGO)))  # every window and dialog
     app.setEffectEnabled(Qt.UI_AnimateTooltip, False)  # the roll-in animation showed tooltips as an empty box first
     setup_logging()
+    first_run = not config.SESSION_PATH.exists()
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise
     ctl = Controller(session, storage.load_profiles(), AhkBridge())
     win = MainWindow(ctl)
     win.show()
+    if first_run:
+        win.open_wizard()
     code = app.exec()
     if _restart:
         _relaunch()

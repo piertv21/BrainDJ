@@ -95,6 +95,16 @@ def test_online_search_options(tmp_path):
     assert library.online_search_options(tmp_path / "missing.xml") == []
 
 
+
+def test_vdj_option_values(tmp_path):
+    s = tmp_path / "settings.xml"
+    s.write_text('<settings><os2l modified="yes">yes</os2l><os2lDirectIp/><o>'
+                 '<searchInOnlineCatalogs>no</searchInOnlineCatalogs></o></settings>', encoding="utf-8")
+    assert library.vdj_option_values(s) == {"os2l": "yes", "os2lDirectIp": "", "searchInOnlineCatalogs": "no",
+                                            "OnlineCatalogsWhenEmpty": None}
+    assert set(library.vdj_option_values(tmp_path / "missing.xml").values()) == {None}
+
+
 JPEG = b"\xff\xd8\xff\xe0fake-jpeg"
 
 
