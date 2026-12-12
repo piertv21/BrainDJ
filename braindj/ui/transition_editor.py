@@ -99,11 +99,11 @@ class BlockRow(QWidget):
         self.together = QToolButton(checkable=True, text=i18n.tr("∥ insieme"))
         self.together.setObjectName("together")
         self.together.setChecked(block.with_prev and not first)
-        self.together.setVisible(not first)
         self.together.setCursor(Qt.PointingHandCursor)
         self.together.setToolTip(i18n.tr("Parte insieme al blocco sopra invece che dopo (es. crossfader e filtro nello stesso momento)"))
         self.together.toggled.connect(self._together)
         lay.addWidget(self.together)
+        self.together.setVisible(not first)  # after addWidget: shown without a parent it flashes as its own window
         self._indent()
         self.timing = QComboBox()
         self.timing.addItem(i18n.tr("dopo"), "after")

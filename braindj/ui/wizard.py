@@ -32,8 +32,8 @@ class Step(QWizardPage):
             row.addStretch()
             lay.addLayout(row)
         self.status = QLabel(wordWrap=True)
-        self.status.setVisible(check is not None)
         lay.addWidget(self.status)
+        self.status.setVisible(check is not None)  # after addWidget, or it flashes as its own window
         lay.addStretch()
 
     def refresh(self) -> None:

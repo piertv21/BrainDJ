@@ -437,3 +437,28 @@ def test_language_setting_asks_to_restart(window, monkeypatch):
     combo.activated.emit(combo.currentIndex())
     QApplication.processEvents()
     assert window.ctl.session.language == "en" and restarted == [window]
+
+
+def test_no_widget_flashes_as_its_own_window(window):
+    """A child made visible before it has a parent shows up for a moment as a separate window."""
+    from PySide6.QtCore import QObject
+    from braindj.ui.wizard import SetupWizard
+
+    class Spy(QObject):
+        shown = []
+
+        def eventFilter(self, obj, ev):
+            if ev.type() == QEvent.Show and obj.isWidgetType() and obj.isWindow():
+                self.shown.append(type(obj).__name__)
+            return False
+
+    spy, app = Spy(), QApplication.instance()
+    app.installEventFilter(spy)
+    try:
+        window.ctl.play_setlist(1, from_song_start=True)  # the editors rebuild their block rows
+        window.refresh()
+        assert len(window.editors[1].entry.transition.blocks) > 1
+        SetupWizard(window).deleteLater()
+    finally:
+        app.removeEventFilter(spy)
+    assert spy.shown == []
