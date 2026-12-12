@@ -412,8 +412,16 @@ class MainWindow(QMainWindow):
     def _set_on_top(self, on: bool) -> None:
         self.ctl.session.on_top = on
         self.ctl.save_soon()
-        self.setWindowFlag(Qt.WindowStaysOnTopHint, on)
-        self.show()  # changing a window flag hides the window
+        if self.windowHandle():  # in place: setWindowFlag() would hide and show the window, which can bury the
+            self.windowHandle().setFlag(Qt.WindowStaysOnTopHint, on)  # settings dialog behind other windows
+            flags = self.windowFlags()
+            self.overrideWindowFlags(flags | Qt.WindowStaysOnTopHint if on else flags & ~Qt.WindowStaysOnTopHint)
+        else:
+            self.setWindowFlag(Qt.WindowStaysOnTopHint, on)
+        for dlg in self.findChildren(QDialog):
+            if dlg.isVisible():
+                dlg.raise_()
+                dlg.activateWindow()
 
     def _set_dark(self, dark: bool) -> None:
         self.ctl.session.theme = "dark" if dark else "light"
