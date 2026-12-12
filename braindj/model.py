@@ -1,6 +1,7 @@
 """Session data (setlist, transitions, settings) and its JSON form (no Qt)."""
 from dataclasses import asdict, dataclass, field, fields
 
+from . import config
 from .blocks import Block, duration
 from .profiles import CUSTOM
 
@@ -64,6 +65,7 @@ class Session:
     theme: str = "dark"
     default_profile: str = "classic_mix"
     preview_preroll_s: float = 8.0  # preview: the outgoing track restarts this long before the transition
+    key_delays: tuple[int, int] = (config.AHK_KEY_DELAY_MS, config.AHK_PRESS_MS)  # AutoHotkey (delay, press) ms, per PC
     index: int = 0  # current entry
     deck: int = 1  # deck the current entry plays on
     setlist: list[Entry] = field(default_factory=list)
@@ -71,7 +73,8 @@ class Session:
     def to_dict(self) -> dict:
         return {"version": VERSION,
                 "settings": {"auto_mode": self.auto_mode, "theme": self.theme,
-                             "default_profile": self.default_profile, "preview_preroll_s": self.preview_preroll_s},
+                             "default_profile": self.default_profile, "preview_preroll_s": self.preview_preroll_s,
+                             "key_delays": list(self.key_delays)},
                 "current": {"index": self.index, "deck": self.deck},
                 "setlist": [e.to_dict() for e in self.setlist]}
 
@@ -79,4 +82,7 @@ class Session:
     def from_dict(cls, d: dict) -> "Session":
         if d.get("version") != VERSION:
             raise ValueError(f"unsupported session version {d.get('version')!r}")
-        return cls(**d["settings"], **d["current"], setlist=[Entry.from_dict(e) for e in d["setlist"]])
+        settings = dict(d["settings"])
+        if "key_delays" in settings:
+            settings["key_delays"] = tuple(int(v) for v in settings["key_delays"])
+        return cls(**settings, **d["current"], setlist=[Entry.from_dict(e) for e in d["setlist"]])

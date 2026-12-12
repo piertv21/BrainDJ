@@ -7,7 +7,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtCore import QEvent
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QPushButton
 
 from braindj import config, storage
 from braindj.app import Controller
@@ -216,3 +216,13 @@ def test_settings_change_the_default_mix(window):
     combo.activated.emit(combo.currentIndex())
     assert window.ctl.session.default_profile == "echo_out"
     assert window.ctl.engine.transition(2).profile == "echo_out"  # rows without a transition yet
+
+
+def test_calibration_refuses_to_run_without_virtualdj(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: shown.append(a[2]))
+    dlg = window._settings_dialog()
+    next(b for b in dlg.findChildren(QPushButton) if b.text() == "Taratura…").click()
+    assert shown == ["VirtualDJ non è connesso."]
+    dlg.done(0)

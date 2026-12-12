@@ -17,6 +17,8 @@ class AhkBridge:
 
     def __init__(self, target: str = config.VDJ_WINDOW):
         self._target = target
+        self.key_delays = (config.AHK_KEY_DELAY_MS, config.AHK_PRESS_MS)  # a change respawns AutoHotkey at the next command
+        self._proc_delays: tuple[int, int] | None = None
         self._queue: queue.Queue[tuple[str, str, float, float] | None] = queue.Queue()  # (label, AHK keys, pause after, queued at)
         self._proc: subprocess.Popen | None = None
         self._thread = threading.Thread(target=self._run, name="ahk-bridge", daemon=True)
@@ -50,14 +52,17 @@ class AhkBridge:
             self._proc.kill()
 
     def _spawn(self) -> subprocess.Popen:
+        self._proc_delays = delays = self.key_delays
         return subprocess.Popen(
-            [str(config.AHK_EXE), "/ErrorStdOut", str(config.AHK_BRIDGE_SCRIPT), self._target,
-             str(config.AHK_KEY_DELAY_MS), str(config.AHK_PRESS_MS)],
+            [str(config.AHK_EXE), "/ErrorStdOut", str(config.AHK_BRIDGE_SCRIPT), self._target, *map(str, delays)],
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
             text=True, encoding="utf-8", errors="replace", bufsize=1,
         )
 
     def _type(self, keys: str) -> str:
+        if self._proc is not None and self._proc_delays != self.key_delays:
+            self._proc.stdin.close()  # the bridge exits on stdin EOF
+            self._proc = None
         if self._proc is None or self._proc.poll() is not None:
             self._proc = self._spawn()
         self._proc.stdin.write(keys + "\n")

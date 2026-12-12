@@ -12,6 +12,7 @@ def _session():
 def test_session_round_trip(tmp_path):
     p = tmp_path / "session.json"
     s = _session()
+    s.key_delays = (-1, 10)  # calibrated on this PC: back as a tuple, not a JSON list
     save_session(s, p)
     assert load_session(p) == s
     assert '"duration_s": 8.0' in p.read_text(encoding="utf-8")

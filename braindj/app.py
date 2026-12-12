@@ -24,10 +24,13 @@ class Controller(QObject):
     connection = Signal(bool)
     library_loaded = Signal()
     changed = Signal()  # setlist or session changed: views must rebuild
+    calibrated = Signal(object)  # (delay, press) found, or None
 
     def __init__(self, session: Session, user_profiles: dict[str, Profile], bridge=None, serve: bool = True):
         super().__init__()
         self.session, self.user_profiles, self.bridge = session, user_profiles, bridge
+        if bridge is not None:
+            bridge.key_delays = session.key_delays
         self.engine = Engine(session, {}, log=logging.getLogger("braindj.engine").info)
         self._closed = False
         self.connected, self._last_msg, self._last_telemetry = False, float("-inf"), float("-inf")
@@ -141,6 +144,42 @@ class Controller(QObject):
     def deck_command(self, deck: int, action: str) -> None:
         """Play/Pause buttons of a deck card. A click is the user acting, so it is sent in Manual mode too."""
         self._send(f"d{deck}.{action}")
+
+    def calibration_problem(self) -> str | None:
+        """Why the key-delay calibration cannot run now (Italian), or None."""
+        e = self.engine
+        if self.bridge is None or not self.vdj_alive(time.monotonic()):
+            return "VirtualDJ non è connesso."
+        if e.auto:
+            return "Passa prima in modalità manuale (Automix OFF)."
+        if any(d.playing for d in e.decks.values()):
+            return "Metti in pausa entrambi i deck."
+        if not all(d.length for d in e.decks.values()):
+            return "Carica un brano su entrambi i deck."
+        return None
+
+    def calibrate(self) -> None:
+        """Key-delay calibration on a worker thread (it waits for telemetry); `calibrated` reports the result."""
+        from braindj.vdj.calibrate import calibrate
+
+        def read(what):
+            return self.engine.xf if what == "xf" else self.engine.decks[what].pos
+
+        def work():
+            try:
+                found = calibrate(self.bridge, read, log=log.info)
+            except Exception:
+                log.exception("Taratura fallita")
+                found = None
+            QTimer.singleShot(0, self, lambda: self._calibrated(found))  # back to the GUI thread
+
+        threading.Thread(target=work, name="calibrate", daemon=True).start()
+
+    def _calibrated(self, found) -> None:
+        if found:
+            self.session.key_delays = tuple(found)
+            self.save_soon()
+        self.calibrated.emit(found)
 
     def play_setlist(self, index: int = 0, from_song_start: bool = False) -> None:
         """Play button of the setlist card (first song) or "Avvia playlist da qui" (that row, from 0:00): Automatic."""

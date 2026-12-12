@@ -163,13 +163,52 @@ class MainWindow(QMainWindow):
         preroll = QDoubleSpinBox(minimum=2, maximum=60, singleStep=1, decimals=0, suffix=" s", value=s.preview_preroll_s)
         preroll.setToolTip("Con Preview acceso, il brano uscente riparte questo tempo prima dell'inizio della transizione")
         preroll.valueChanged.connect(lambda v: (setattr(s, "preview_preroll_s", v), self.ctl.save_soon()))
+        speed = QLabel()
+        speed.setProperty("muted", True)
+        show_speed = lambda: speed.setText(f"ritardi tasti {s.key_delays[0]} / {s.key_delays[1]} ms")
+        show_speed()
+        calib = QPushButton("Taratura…")
+        calib.setToolTip("Trova i tempi più rapidi con cui VirtualDJ riceve tutti i comandi su questo PC")
+        calib.clicked.connect(lambda: self._calibrate(calib, speed))
+        def done(_found):
+            show_speed()
+            calib.setEnabled(True)
+        self.ctl.calibrated.connect(done)
+        dlg.finished.connect(lambda: self.ctl.calibrated.disconnect(done))  # its widgets are gone after closing
+        row = QHBoxLayout()
+        row.addWidget(speed, 1)
+        row.addWidget(calib)
         form = QFormLayout(dlg)
         form.addRow("Transizione predefinita", profile)
         form.addRow("Preview: riparti prima della transizione di", preroll)
+        form.addRow("Velocità dei comandi", row)
         ok = QDialogButtonBox(QDialogButtonBox.Close)
         ok.rejected.connect(dlg.accept)
         form.addRow(ok)
         return dlg
+
+    def _calibrate(self, button: QPushButton, label: QLabel) -> None:
+        problem = self.ctl.calibration_problem()
+        if problem:
+            QMessageBox.warning(self, "Taratura", problem)
+            return
+        if QMessageBox.question(
+                self, "Taratura", "BrainDJ prova diverse velocità e controlla con la telemetria che VirtualDJ riceva "
+                "ogni comando. Durante la prova (fino a un paio di minuti) muove il crossfader e la posizione dei due "
+                "deck in pausa; alla fine il crossfader torna al centro e i deck all'inizio.\n\nProcedo?",
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
+            return
+        button.setEnabled(False)
+        label.setText("taratura in corso…")
+        self.ctl.calibrated.connect(self._calibration_done, Qt.SingleShotConnection)
+        self.ctl.calibrate()
+
+    def _calibration_done(self, found) -> None:
+        if found:
+            QMessageBox.information(self, "Taratura", f"Fatto: ritardi tasti {found[0]} / {found[1]} ms, salvati per questo PC.")
+        else:
+            QMessageBox.warning(self, "Taratura", "Nessuna velocità ha passato tutte le prove: restano i tempi di prima. "
+                                "Controlla che VirtualDJ abbia le shortcut di BrainDJ e riprova.")
 
     # ---- theme ----
     def _toggle_theme(self) -> None:
