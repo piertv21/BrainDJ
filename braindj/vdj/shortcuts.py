@@ -28,7 +28,7 @@ class Shortcut:
         return mods + "{" + key.capitalize() + "}"
 
 
-STEMS = ("Vocal", "Instru", "Bass")  # Kick (CASSA) and HiHat are never touched
+STEMS = ("Vocal", "Instru", "Bass")  # Kick and HiHat are never touched
 EFFECTS = (  # (command suffix, VirtualDJ effect name)
     ("echo_out", "Echo Out"),
     ("echo", "Echo"),

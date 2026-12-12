@@ -10,7 +10,6 @@ VDJ_DATABASE = VDJ_DIR / "database.xml"
 VDJ_SETTINGS = VDJ_DIR / "settings.xml"  # read-only
 VDJ_COVERS = VDJ_DIR / "Cache" / "Covers"  # read-only: VirtualDJ's cover cache, "IT-<artist> - <title>.jpg"
 VDJ_MAPPERS = VDJ_DIR / "Mappers"
-VDJ_USER_MAPPER = VDJ_MAPPERS / "KEYBOARD - La mia mappatura.xml"
 VDJ_WINDOW = "ahk_exe virtualdj.exe"
 
 FROZEN = getattr(sys, "frozen", False)  # running as the portable BrainDJ.exe (PyInstaller)

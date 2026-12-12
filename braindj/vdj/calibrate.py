@@ -1,7 +1,6 @@
 """Key-delay calibration: finds the fastest AutoHotkey delays this PC's VirtualDJ still reads correctly (no Qt).
 
-VirtualDJ misses keys that are too short (with no delay at all, some crossfader steps and seeks were
-lost). Each preset is checked twice through telemetry: crossfader steps and relative seeks on the paused decks.
+VirtualDJ misses keys that are too short (with no delay at all, some crossfader steps and seeks get lost). Each preset is checked twice through telemetry: crossfader steps and relative seeks on the paused decks.
 """
 import time
 from collections.abc import Callable

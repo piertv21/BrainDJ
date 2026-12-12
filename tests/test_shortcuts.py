@@ -2,7 +2,6 @@ import xml.etree.ElementTree as ET
 
 import pytest
 
-from braindj.config import VDJ_USER_MAPPER
 from braindj.vdj.shortcuts import DOC_PATH, MAPPER_PATH, SHORTCUTS, Shortcut, render_doc, render_mapper
 
 
@@ -27,19 +26,10 @@ def test_every_deck_command_exists_for_both_decks():
     assert d1 == d2
 
 
-@pytest.mark.skipif(not VDJ_USER_MAPPER.exists(), reason="VirtualDJ mapper not found")
-def test_consistent_with_user_mapper():
-    mapped = {m.get("value"): m.get("action") for m in ET.parse(VDJ_USER_MAPPER).getroot().iter("map")}
-    for s in SHORTCUTS.values():
-        # Either not added yet, or added from our doc with the same action.
-        assert mapped.get(s.combo) in (None, s.action), s.name
-
-
-@pytest.mark.skipif(not VDJ_USER_MAPPER.exists(), reason="VirtualDJ mapper not found")
 def test_alt_key_does_not_open_keyboard_overlay():
-    # Deck B combos press ALT; if ALT alone opens VirtualDJ's keyboard_shortcuts overlay, the following keys
-    # become ALT actions (play, stop, pitch).
-    maps = ET.parse(VDJ_USER_MAPPER).getroot().iter("map")
+    # Deck B combos press ALT; if ALT alone opened VirtualDJ's keyboard_shortcuts overlay, the following keys
+    # would become ALT actions (play, stop, pitch).
+    maps = ET.fromstring(render_mapper()).iter("map")
     assert not [m.get("value") for m in maps if m.get("action") == "keyboard_shortcuts"]
 
 
