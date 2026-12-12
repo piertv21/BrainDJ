@@ -1,5 +1,5 @@
 """Library search: a click adds the track to the setlist."""
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QFrame, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
@@ -26,6 +26,7 @@ class SearchPanel(QFrame):
         self.list.setSpacing(1)
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.list.setTextElideMode(Qt.ElideRight)
+        self.list.setUniformItemSizes(True)  # every row is a cover and two lines: no per-row size pass
         self.warn = QLabel(wordWrap=True)
         self.warn.setObjectName("warn")
         self.warn.hide()
@@ -39,7 +40,9 @@ class SearchPanel(QFrame):
         lay.addWidget(self.box)
         lay.addWidget(self.list, 1)
         lay.addWidget(self.count)
-        self.box.textChanged.connect(self._refresh)
+        self._typing = QTimer(self, singleShot=True, interval=150, timeout=self._refresh)  # search once typing pauses
+        self.box.textChanged.connect(self._typing.start)
+        icons.covers().ready.connect(self._cover_ready)
         self.list.itemClicked.connect(lambda it: self.add.emit(it.data(Qt.UserRole)))
 
     def set_library(self, lib: dict[str, library.Track]) -> None:
@@ -54,10 +57,18 @@ class SearchPanel(QFrame):
                           + " e ".join(f"«{n}»" for n in names) + " e metti «no».")
 
     def set_used(self, paths: set[str]) -> None:
-        self._used = paths
-        self._refresh()
+        if paths != self._used:
+            self._used = paths
+            self._refresh()
+
+    def _cover_ready(self, path: str) -> None:
+        for i in range(self.list.count()):
+            it = self.list.item(i)
+            if it.data(Qt.UserRole) == path and (t := self._lib.get(path)):
+                it.setIcon(QIcon(icons.cover(t, 40, 8)))
 
     def _refresh(self) -> None:
+        self._typing.stop()
         self.list.clear()
         hits = library.search(self._lib, self.box.text()) if self.box.text().strip() else []
         for t in hits:

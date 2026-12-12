@@ -132,7 +132,41 @@ def test_import_playlist_appends_matches_and_reports_missing(window, tmp_path, m
 def test_empty_search_lists_nothing(window):
     assert window.search.list.count() == 0
     window.search.box.setText("anna")
+    window.search._refresh()  # skip the typing pause
     assert window.search.list.count() == 1
+
+
+def test_setlist_search_hides_the_other_rows(window):
+    window.refresh()
+    lib, entries = window.ctl.engine.library, window.ctl.session.setlist
+    title = lib[entries[1].path].title
+    window.setlist.filter.setText(title.upper())
+    hidden = [window.setlist.table.isRowHidden(i) for i in range(3)]
+    assert not hidden[1] and hidden.count(False) == sum(lib[e.path].title == title for e in entries)
+    window.ctl.add_track(entries[0].path, None)  # a rebuild keeps the filter
+    window.refresh()
+    assert window.setlist.table.isRowHidden(3) == hidden[0]
+    window.setlist.filter.clear()
+    assert not any(window.setlist.table.isRowHidden(i) for i in range(4))
+
+
+def test_cover_shows_a_placeholder_then_the_real_one(window, monkeypatch, tmp_path):
+    from PySide6.QtGui import QColor, QImage
+    from braindj import library
+    from braindj.ui import icons
+    img = QImage(8, 8, QImage.Format_RGB32)
+    img.fill(QColor("red"))
+    img.save(str(tmp_path / "c.png"))
+    monkeypatch.setattr(library, "cover", lambda t: tmp_path / "c.png")
+    t = next(iter(window.ctl.engine.library.values()))
+    ready = []
+    icons.covers().ready.connect(ready.append)
+    first = icons.cover(t, 33)  # a size no other test uses: not cached yet
+    deadline = time.monotonic() + 5
+    while not ready and time.monotonic() < deadline:
+        QApplication.processEvents()
+    assert ready == [t.path]
+    assert icons.cover(t, 33).toImage().pixelColor(16, 16) == QColor("red") != first.toImage().pixelColor(16, 16)
 
 
 def test_clear_setlist_asks_first(window, monkeypatch):
@@ -160,11 +194,15 @@ def test_setlist_locks_the_row_on_air_and_shows_the_default_mix(window):
     window.refresh()
     labels = {p.id: p.label for p in window.ctl.all_profiles().values()}
     assert window.setlist.model.item(1, S.MIX).text() == labels[window.ctl.session.default_profile]
-    assert window.setlist.table.indexWidget(window.setlist.model.index(0, S.TRASH)).isEnabled()
+    locked = lambda row: window.setlist.model.item(row, S.TRASH).data(S.LOCKED_ROLE)
+    assert not locked(0)
     e.state, e.index = State.PLAYING, 1
     window.refresh()
-    assert not window.setlist.table.indexWidget(window.setlist.model.index(1, S.TRASH)).isEnabled()
-    assert window.setlist.table.indexWidget(window.setlist.model.index(0, S.TRASH)).isEnabled()
+    assert locked(1) and not locked(0)
+    window.setlist._clicked(window.setlist.model.index(1, S.TRASH))  # the row on air stays
+    assert len(window.ctl.session.setlist) == 3
+    window.setlist._clicked(window.setlist.model.index(0, S.TRASH))
+    assert len(window.ctl.session.setlist) == 2
     e.state = State.IDLE
     window.ctl.set_setlist([])
     window.refresh()

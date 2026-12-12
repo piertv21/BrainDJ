@@ -117,11 +117,16 @@ def load_library(database: Path) -> dict[str, Track]:
     return {t.path: t for t in tracks if t}
 
 
+def matches(track: Track, words: list[str]) -> bool:
+    """Every (lowercase) word appears in the title, artist or file name."""
+    hay = f"{track.title} {track.artist} {Path(track.path).name}".lower()
+    return all(w in hay for w in words)
+
+
 def search(tracks: dict[str, Track], query: str, limit: int = 50) -> list[Track]:
     """Every word of the query must appear in title, artist or file name (case-insensitive)."""
     words = query.lower().split()
-    hits = [t for t in tracks.values()
-            if all(w in f"{t.title} {t.artist} {Path(t.path).name}".lower() for w in words)]
+    hits = [t for t in tracks.values() if matches(t, words)]
     return sorted(hits, key=lambda t: (t.artist.lower(), t.title.lower()))[:limit]
 
 

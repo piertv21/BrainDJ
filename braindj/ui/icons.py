@@ -1,10 +1,17 @@
 """Small vector icons and cover thumbnails, drawn with QPainter (no icon font, no image files)."""
-from PySide6.QtCore import QPointF, QRectF, Qt
-from PySide6.QtGui import QColor, QIcon, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
+import functools
+import logging
+import queue
+import threading
+
+from PySide6.QtCore import QObject, QPointF, QRectF, Qt, Signal
+from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PySide6.QtWidgets import QApplication
 
 from braindj import library
 from braindj.ui import theme
+
+log = logging.getLogger("braindj.ui")
 
 
 def _canvas(size: int) -> tuple[QPixmap, QPainter]:
@@ -46,6 +53,7 @@ def _draw(name: str, p: QPainter, color: QColor) -> None:
         raise ValueError(name)
 
 
+@functools.lru_cache(maxsize=128)  # repainted often (trash per row, play/pause): draw each variant once
 def icon(name: str, color: str | None = None, size: int = 20, canvas: int | None = None) -> QIcon:
     """The shape is `size` px, centered in a `canvas` x `canvas` pixmap (a table column wants a bigger icon box)."""
     canvas = canvas or size
@@ -57,36 +65,103 @@ def icon(name: str, color: str | None = None, size: int = 20, canvas: int | None
     return QIcon(pm)
 
 
-_covers: dict[tuple, QPixmap] = {}
+_covers: dict[tuple, QPixmap] = {}  # (path, size, radius, theme) -> thumbnail, or the placeholder while it loads
+_COVER_CACHE_MAX = 1500
 
 
-def cover(track, size: int, radius: int = 8) -> QPixmap:
-    """Square thumbnail of the track's cover (VirtualDJ's cache or the file's own), or a placeholder with a note."""
-    key = (track.path if track else None, size, radius, theme.current())
-    if key in _covers:
-        return _covers[key]
-    src = library.cover(track) if track else None
-    pm, p = _canvas(size)
+def _clip(p: QPainter, size: int, radius: int) -> None:
     clip = QPainterPath()
     clip.addRoundedRect(QRectF(0, 0, size, size), radius, radius)
     p.setClipPath(clip)
-    img = QPixmap()
-    if isinstance(src, bytes):
-        img.loadFromData(src)
-    elif src:
-        img.load(str(src))
-    if not img.isNull():
-        side = min(img.width(), img.height())  # centered square crop
-        p.drawPixmap(QRectF(0, 0, size, size), img, QRectF((img.width() - side) / 2, (img.height() - side) / 2, side, side))
-    else:
+
+
+def _render(track, size: int, radius: int, dpr: float) -> QImage | None:
+    """The cover cropped to a rounded square (worker thread: QImage only, no QPixmap). None = no cover."""
+    src = library.cover(track)
+    img = QImage.fromData(src) if isinstance(src, bytes) else QImage(str(src)) if src else QImage()
+    if img.isNull():
+        return None
+    out = QImage(round(size * dpr), round(size * dpr), QImage.Format_ARGB32_Premultiplied)
+    out.setDevicePixelRatio(dpr)
+    out.fill(Qt.transparent)
+    p = QPainter(out)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.setRenderHint(QPainter.SmoothPixmapTransform)
+    _clip(p, size, radius)
+    side = min(img.width(), img.height())  # centered square crop
+    p.drawImage(QRectF(0, 0, size, size), img, QRectF((img.width() - side) / 2, (img.height() - side) / 2, side, side))
+    p.end()
+    return out
+
+
+class _CoverLoader(QObject):
+    """Reads and scales covers on one worker thread (files and tags inside the songs are slow to read)."""
+    ready = Signal(str)  # track path whose thumbnail is now in the cache
+    _done = Signal(object, object)  # (cache key, QImage | None), emitted on the worker thread, delivered queued
+
+    def __init__(self):
+        super().__init__()
+        self._queue: queue.Queue = queue.Queue()
+        self._done.connect(self._store)
+        threading.Thread(target=self._run, name="covers", daemon=True).start()
+
+    def request(self, key: tuple, track, dpr: float) -> None:
+        self._queue.put((key, track, dpr))
+
+    def _run(self) -> None:
+        while True:
+            key, track, dpr = self._queue.get()
+            try:
+                img = _render(track, key[1], key[2], dpr)
+            except Exception:  # a broken file keeps its placeholder; the worker must survive
+                log.exception("Copertina illeggibile: %s", track.path)
+                img = None
+            self._done.emit(key, img)
+
+    def _store(self, key: tuple, img) -> None:
+        if img is not None and key in _covers:  # not in the cache: dropped meanwhile (theme change, cache full)
+            _covers[key] = QPixmap.fromImage(img)
+            self.ready.emit(key[0])
+
+
+_loader: _CoverLoader | None = None
+
+
+def covers() -> _CoverLoader:
+    """The cover loader: connect to `ready` to refresh a thumbnail that was shown as a placeholder."""
+    global _loader
+    if _loader is None:
+        _loader = _CoverLoader()
+    return _loader
+
+
+def _placeholder(size: int, radius: int) -> QPixmap:
+    key = (None, size, radius, theme.current())
+    if key not in _covers:
+        pm, p = _canvas(size)
+        _clip(p, size, radius)
         p.fillRect(QRectF(0, 0, size, size), QColor(theme.tok("border")))
         f = p.font()
         f.setPixelSize(round(size * 0.5))
         p.setFont(f)
         p.setPen(QColor(theme.tok("muted")))
         p.drawText(QRectF(0, 0, size, size), Qt.AlignCenter, "♪")
-    p.end()
-    if len(_covers) > 400:
+        p.end()
+        _covers[key] = pm
+    return _covers[key]
+
+
+def cover(track, size: int, radius: int = 8) -> QPixmap:
+    """Square thumbnail of the track's cover (VirtualDJ's cache or the file's own). Never blocks: until the worker
+    has read it, this returns a placeholder with a note and `covers().ready` fires later with the track's path."""
+    if track is None:
+        return _placeholder(size, radius)
+    key = (track.path, size, radius, theme.current())
+    if key in _covers:
+        return _covers[key]
+    if len(_covers) > _COVER_CACHE_MAX:
         _covers.clear()
-    _covers[key] = pm
+    pm = _covers[key] = _placeholder(size, radius)
+    screen = QApplication.primaryScreen()
+    covers().request(key, track, screen.devicePixelRatio() if screen else 1.0)
     return pm

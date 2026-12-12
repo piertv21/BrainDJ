@@ -225,13 +225,17 @@ class MainWindow(QMainWindow):
         for ed in self.editors.values():
             ed.set_previewing(cur is not None and ed.entry is cur)
         on_air = e.index if e.state is not State.IDLE else None
-        key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), e.index, on_air, id(lib),
+        key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), id(lib),
                len(ctl.all_profiles()), ctl.session.default_profile)
-        if key != self._setlist_key and not self.setlist.dragging():  # a rebuild would cut the drag
+        if self.setlist.dragging():  # a rebuild would cut the drag
+            return
+        if key != self._setlist_key:
             self._setlist_key = key
             labels = {p.id: p.label for p in ctl.all_profiles().values()}
             self.setlist.refresh(entries, lib, e.index, labels, ctl.session.default_profile, on_air)
             self.search.set_used({x.path for x in entries})
+        else:
+            self.setlist.set_current(e.index, on_air)  # a song change only moves the highlight
 
     def _refresh_editors(self, entries, lib) -> None:
         e = self.ctl.engine
@@ -240,7 +244,7 @@ class MainWindow(QMainWindow):
             base, cur = self.setlist.selected_row() or 0, 1  # nothing plays: follow the selected row
         for n, ed in self.editors.items():
             row = base if n == cur else base + 1
-            key = (row, len(entries), id(entries[row]) if row < len(entries) else None, id(lib))
+            key = (row, *(id(entries[r]) if r < len(entries) else None for r in (row, row + 1)), id(lib))
             if self._editor_keys.get(n) == key:
                 continue
             self._editor_keys[n] = key

@@ -1,14 +1,15 @@
 """Setlist table: drag the grip to reorder, trash to remove, current row highlighted."""
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QAbstractItemView, QFrame, QMenu, QHBoxLayout, QLabel, QPushButton, QStyledItemDelegate,
-                               QTableView, QToolButton, QVBoxLayout)
+from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QStyle,
+                               QStyledItemDelegate, QTableView, QVBoxLayout)
 
 from braindj import library
 from braindj.model import Entry
 from braindj.ui import icons, theme
 
 CURRENT_ROLE = Qt.UserRole + 2  # True on the cells of the row the engine is on
+LOCKED_ROLE = Qt.UserRole + 3  # True on the trash cell of the row on air: it cannot be removed
 HEADERS = ["", "#", "Titolo", "Artista", "Durata", "BPM", "Mix", ""]
 GRIP, NUM, TITLE, ARTIST, LENGTH, BPM, MIX, TRASH = range(8)
 ROW_H, COVER = 56, 40
@@ -19,7 +20,8 @@ def fmt_time(s: float) -> str:
 
 
 class _RowDelegate(QStyledItemDelegate):
-    """Highlights the current row: a style sheet with `::item` rules ignores the items' own background."""
+    """Highlights the current row (a style sheet with `::item` rules ignores the items' own background) and draws
+    the trash button: one painted icon instead of a widget per row, which made every rebuild slow."""
 
     def paint(self, painter, option, index):
         if index.data(CURRENT_ROLE):
@@ -27,6 +29,18 @@ class _RowDelegate(QStyledItemDelegate):
             c.setAlpha(60)
             painter.fillRect(option.rect, c)
         super().paint(painter, option, index)
+        if index.column() == TRASH:
+            locked = bool(index.data(LOCKED_ROLE))
+            box = QRectF(0, 0, 30, 30)
+            box.moveCenter(QRectF(option.rect).center())
+            if option.state & QStyle.State_MouseOver and not locked:
+                painter.save()
+                painter.setRenderHint(painter.RenderHint.Antialiasing)
+                painter.setPen(Qt.NoPen)
+                painter.setBrush(QColor(theme.tok("bad")))
+                painter.drawRoundedRect(box, 8, 8)
+                painter.restore()
+            icons.icon("trash", theme.tok("border" if locked else "muted"), 20).paint(painter, box.toRect())
 
 
 class _Table(QTableView):
@@ -60,6 +74,8 @@ class SetlistView(QFrame):
         self._entries: list[Entry] = []
         self._rebuilding = False
         self._follow: int | None = None  # id of an entry that was just moved: keep it selected
+        self._lib: dict[str, library.Track] = {}
+        self._current: tuple[int | None, int | None] = (None, None)
         self.model = QStandardItemModel(0, len(HEADERS))
         self.model.setHorizontalHeaderLabels(HEADERS)
         self.table = _Table()
@@ -78,6 +94,7 @@ class SetlistView(QFrame):
         self.table.verticalHeader().hide()
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
+        self.table.clicked.connect(self._clicked)
         self.table.verticalHeader().setDefaultSectionSize(ROW_H)
         self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
         for col, w in ((GRIP, 44), (NUM, 32), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
@@ -99,10 +116,15 @@ class SetlistView(QFrame):
         title.setObjectName("section")
         self.hint = QLabel("Trascina ≡ per cambiare l'ordine")
         self.hint.setProperty("muted", True)
+        self.filter = QLineEdit(placeholderText="Cerca nella scaletta…", clearButtonEnabled=True)
+        self.filter.setFixedWidth(220)
+        self.filter.setToolTip("Mostra solo i brani con tutte le parole nel titolo, nell'artista o nel nome del file")
+        self.filter.textChanged.connect(self._apply_filter)
         head = QHBoxLayout()
         head.addWidget(title)
         head.addWidget(self.hint)
         head.addStretch()
+        head.addWidget(self.filter)
         head.addWidget(clear)
         head.addWidget(imp)
         head.addWidget(play)
@@ -112,6 +134,7 @@ class SetlistView(QFrame):
         lay.addWidget(self.table, 1)
         self.table.moved.connect(self._move)
         self.table.selectionModel().currentRowChanged.connect(lambda cur, _: self.selected.emit(cur.row()))
+        icons.covers().ready.connect(self._cover_ready)
 
     def selected_row(self) -> int | None:
         r = self.table.currentIndex().row()
@@ -122,7 +145,8 @@ class SetlistView(QFrame):
         """`on_air` is the row BrainDJ is playing: it cannot be removed (the engine would lose its place)."""
         keep = next((i for i, e in enumerate(entries) if id(e) == self._follow), self.selected_row())
         self._follow = None
-        self._entries, self._rebuilding = list(entries), True
+        self._entries, self._lib, self._rebuilding = list(entries), lib, True
+        self.table.setUpdatesEnabled(False)
         self.model.setRowCount(0)
         grip = icons.icon("grip", theme.tok("muted"), 22, COVER)
         for i, e in enumerate(entries):
@@ -138,27 +162,49 @@ class SetlistView(QFrame):
                 it.setDropEnabled(False)
                 if col in (NUM, LENGTH, BPM):
                     it.setForeground(QBrush(QColor(theme.tok("muted"))))
-                it.setData(i == current, CURRENT_ROLE)
                 if not t:
                     it.setForeground(QBrush(QColor(theme.tok("bad"))))
             self.model.appendRow(items)
-            self.table.setIndexWidget(self.model.index(i, TRASH), self._trash_button(id(e), i == on_air))
+        self._current = (None, None)
+        self.set_current(current, on_air)
+        self._apply_filter()
+        self.table.setUpdatesEnabled(True)
         self._rebuilding = False
         self.play.setEnabled(bool(entries))
         if keep is not None and keep < len(entries):
             self.table.selectRow(keep)
 
-    def _trash_button(self, entry_id: int, locked: bool) -> QToolButton:
-        b = QToolButton()
-        b.setEnabled(not locked)
-        b.setObjectName("icon")
-        b.setProperty("trash", True)
-        b.setIcon(icons.icon("trash", theme.tok("muted"), 20))
-        b.setIconSize(QSize(20, 20))
-        b.setAccessibleName("In onda: non si può togliere" if locked else "Rimuovi dalla scaletta")  # no tooltip: it popped up on every hover
-        b.setCursor(Qt.PointingHandCursor)
-        b.clicked.connect(lambda: self._remove(entry_id))
-        return b
+    def set_current(self, current: int | None, on_air: int | None) -> None:
+        """Highlight the engine's row and lock the one on air, without rebuilding the table."""
+        if (current, on_air) == self._current:
+            return
+        old = self._current
+        self._current = (current, on_air)
+        for row in {*old, current, on_air} - {None}:
+            if row >= self.model.rowCount():
+                continue
+            for col in range(len(HEADERS)):
+                self.model.item(row, col).setData(row == current, CURRENT_ROLE)
+            trash = self.model.item(row, TRASH)
+            trash.setData(row == on_air, LOCKED_ROLE)
+            trash.setData("In onda: non si può togliere" if row == on_air else "Rimuovi dalla scaletta",
+                          Qt.AccessibleTextRole)  # no tooltip: it popped up on every hover
+
+    def _apply_filter(self) -> None:
+        words = self.filter.text().lower().split()
+        for i, e in enumerate(self._entries):
+            t = self._lib.get(e.path)
+            ok = library.matches(t, words) if t else all(w in e.path.lower() for w in words)
+            self.table.setRowHidden(i, not ok)
+
+    def _cover_ready(self, path: str) -> None:
+        for i, e in enumerate(self._entries):
+            if e.path == path and (t := self._lib.get(path)) and i < self.model.rowCount():
+                self.model.item(i, TITLE).setIcon(icons.cover(t, COVER, 8))
+
+    def _clicked(self, index) -> None:
+        if index.column() == TRASH and not index.data(LOCKED_ROLE):
+            self.remove_requested.emit([index.row()])
 
     def _context_menu(self, pos) -> None:
         row = self.table.indexAt(pos).row()
@@ -178,8 +224,3 @@ class SetlistView(QFrame):
         if any(a is not b for a, b in zip(new, self._entries)):
             self._follow = id(entry)
             self.reordered.emit(new)
-
-    def _remove(self, entry_id: int) -> None:
-        row = next((i for i, e in enumerate(self._entries) if id(e) == entry_id), None)
-        if row is not None:
-            self.remove_requested.emit([row])

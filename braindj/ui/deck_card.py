@@ -16,8 +16,9 @@ class ProgressBar(QWidget):
         self.length, self.pos, self.cues, self.mark = 0.0, 0.0, [], None
 
     def set_state(self, length, pos, cues, mark) -> None:
-        self.length, self.pos, self.cues, self.mark = length, pos, cues, mark
-        self.update()
+        if (length, pos, cues, mark) != (self.length, self.pos, self.cues, self.mark):  # a stopped deck: no repaint
+            self.length, self.pos, self.cues, self.mark = length, pos, cues, mark
+            self.update()
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -76,6 +77,9 @@ class DeckCard(QFrame):
         for b in (self.key, self.pitch, self.live):
             b.setProperty("badge", "off")
         self.playing = False
+        self._shown_play: tuple | None = None  # (playing, theme) the button shows
+        self._shown_track: tuple | None = None  # (track path, deck loaded, theme) the title and cover show
+        self._track = None
         self.toggle = self._round()
         self.toggle.clicked.connect(lambda: (self.pause_clicked if self.playing else self.play_clicked).emit())
         self._set_playing(False)
@@ -112,6 +116,7 @@ class DeckCard(QFrame):
         lay.addWidget(self.bar)
         lay.addLayout(times)
         lay.addWidget(self.countdown, alignment=Qt.AlignCenter)
+        icons.covers().ready.connect(self._cover_ready)
 
     @staticmethod
     def _round() -> QToolButton:
@@ -125,6 +130,9 @@ class DeckCard(QFrame):
     def _set_playing(self, playing: bool) -> None:
         """Playing: the button offers Pause (and is highlighted); stopped: it offers Play."""
         self.playing = playing
+        if self._shown_play == (playing, theme.current()):  # polish is slow: only on a change
+            return
+        self._shown_play = (playing, theme.current())
         self.toggle.setIcon(icons.icon("pause" if playing else "play", "#ffffff" if playing else theme.tok("text"), 22))
         self.toggle.setToolTip("Pausa" if playing else "Play")
         self.toggle.setProperty("active", playing)
@@ -133,9 +141,12 @@ class DeckCard(QFrame):
 
     def show_view(self, track, pos, length, bpm, playing, countdown, mark, on_air: bool) -> None:
         """track may be None (a song that is not in the setlist); pos/length/bpm come from telemetry."""
-        self.title.setText(track.title if track else ("Brano sconosciuto" if length else "Deck vuoto"))
-        self.artist.setText(track.artist if track else "")
-        self.cover.setPixmap(icons.cover(track, COVER, 12))
+        shown = (track.path if track else None, bool(length), theme.current())
+        if shown != self._shown_track:
+            self._shown_track, self._track = shown, track
+            self.title.setText(track.title if track else ("Brano sconosciuto" if length else "Deck vuoto"))
+            self.artist.setText(track.artist if track else "")
+            self.cover.setPixmap(icons.cover(track, COVER, 12))
         self.bpm.setText(f"{bpm:.1f}" if length and bpm else "–")
         pos = pos or 0.0
         self.elapsed.setText(fmt_time(pos))
@@ -149,3 +160,7 @@ class DeckCard(QFrame):
         theme.set_badge(self.key, track.camelot or "key –" if track else "key –", "off")
         pitch = (bpm / track.bpm - 1) * 100 if track and track.bpm and bpm else None
         theme.set_badge(self.pitch, "pitch –" if pitch is None else f"pitch {pitch:+.1f}%", "off")
+
+    def _cover_ready(self, path: str) -> None:
+        if self._track and self._track.path == path:
+            self.cover.setPixmap(icons.cover(self._track, COVER, 12))
