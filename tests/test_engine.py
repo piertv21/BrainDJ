@@ -1,4 +1,6 @@
 """Engine simulation: a fake VirtualDJ (virtual clock, positions, loads) drives the engine through tick()."""
+import math
+
 import pytest
 
 from braindj.engine import Engine, Load, State, seek_commands
@@ -21,7 +23,7 @@ def entry(t, profile="quick_mix", **start):
 class Sim:
     """Minimal VirtualDJ: executes the command names the engine returns and reports telemetry back."""
 
-    def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5, key_lag=0.0):
+    def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5, key_lag=0.0, quantize=False, late=0.0):
         self.tracks = {t.search_text: t for t in tracks}
         self.library = {t.path: t for t in tracks}
         self.logs, self.sent, self.now, self.xf = [], [], 0.0, 50.0
@@ -31,6 +33,8 @@ class Sim:
         self.telemetry_on = True
         self.key_lag, self.keys, self._key_free = key_lag, [], 0.0  # AutoHotkey sends one key at a time
         self._fast = self._slow = 0.0
+        self.quantize, self.sync_at, self.started_at = quantize, {}, {}  # play_sync: deck -> other deck's beat to start on
+        self.late, self._samples = late, 0  # every other position sample arrives `late` s old (OS2L queue)
 
     def apply(self, cmd):
         if self.key_lag and isinstance(cmd, str):
@@ -54,7 +58,10 @@ class Sim:
             self.xf = min(100, max(0, self.xf + {"up": 5, "down": -5}.get(cmd[3:], 0)))
             return
         deck, verb = int(cmd[1]), cmd[3:]
-        if verb in ("play", "play_sync"):
+        if verb == "play_sync" and self.quantize:  # VirtualDJ starts on the other deck's next beat
+            beat = 60 / self.loaded[3 - deck].bpm
+            self.sync_at[deck] = math.ceil(self.pos[3 - deck] / beat - 1e-9) * beat
+        elif verb in ("play", "play_sync"):
             self.playing[deck] = True
         elif verb == "pause":
             self.playing[deck] = False
@@ -72,6 +79,10 @@ class Sim:
                 self.pos[n] += TICK
         while self.keys and self.keys[0][0] <= self.now:
             self._apply(self.keys.pop(0)[1])
+        for n, beat_pos in list(self.sync_at.items()):
+            if self.pos[3 - n] >= beat_pos - 1e-9:
+                del self.sync_at[n]
+                self.playing[n], self.started_at[n] = True, self.pos[3 - n]
         for item in [p for p in self.pending if p[0] <= self.now]:
             self.pending.remove(item)
             _, deck, t = item
@@ -79,8 +90,10 @@ class Sim:
         e = self.engine
         if self.telemetry_on and self.now >= self._fast:
             self._fast += 0.2
+            self._samples += 1
+            lag = self.late if self._samples % 2 else 0.0
             for n in (1, 2):
-                e.on_sample(self.now, n, "elapsed_ms", self.pos[n] * 1000)
+                e.on_sample(self.now, n, "elapsed_ms", (self.pos[n] - (lag if self.playing[n] else 0)) * 1000)
         if self.telemetry_on and self.now >= self._slow:
             self._slow += 1.5
             for n in (1, 2):
@@ -135,7 +148,7 @@ def test_ramp_is_spread_over_time():
     e = sim.engine
     e.set_auto(True)
     sim.run(until=lambda: e.state is State.TRANSITION)
-    t0 = sim.now
+    t0 = sim.now + 0.25  # the transition starts half a beat (120 BPM) early for play_sync; the ramp keeps the chosen point
     sim.run(until=lambda: e.state is State.PLAYING and e.index == 1)
     ups = [t - t0 for t, c in sim.sent if c == "xf.up" and t >= t0 - 0.1]
     assert len(ups) == 20 and ups[0] < 0.2 and ups[-1] == pytest.approx(2.0, abs=0.1)
@@ -453,3 +466,20 @@ def test_returning_to_auto_mid_mix_closes_the_transition():
     assert (e.index, e.cur_deck, sim.xf) == (1, 2, 100.0)
     assert "d2.reset" in names(sim) and sim.playing[2]
     assert any("metà mix" in m for m in sim.logs)
+
+
+def test_play_sync_reaches_virtualdj_before_the_chosen_beat():
+    # play_sync waits for the next beat: sent late, the incoming song started one beat late (0.7 s on a 90 BPM song)
+    sim, _ = three_songs(key_lag=0.1, quantize=True)
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: 2 in sim.started_at)
+    assert sim.started_at[2] == pytest.approx(30.0, abs=0.03)  # the end cue, on a beat of the 120 BPM grid
+
+
+def test_late_telemetry_samples_do_not_delay_the_mix():
+    sim, _ = three_songs(late=0.3)
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: "d2.play_sync" in names(sim))
+    sent = next(t for t, c in sim.sent if c == "d2.play_sync")
+    pos = sim.pos[1] - (sim.now - sent)  # outgoing position when play_sync went out
+    assert pos == pytest.approx(30.0 - 0.25 - 0.05, abs=0.05)  # half a beat + latency lead before the end cue

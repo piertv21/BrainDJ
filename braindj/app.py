@@ -20,7 +20,7 @@ SILENT_S = 3.0  # no OS2L message for this long: VirtualDJ is not connected (or 
 
 
 class Controller(QObject):
-    message = Signal(dict)  # OS2L events: emitted on the server thread, delivered queued on the GUI thread
+    message = Signal(float, dict)  # (arrival time, OS2L event): emitted on the server thread, delivered queued on the GUI thread
     connection = Signal(bool)
     library_loaded = Signal()
     changed = Signal()  # setlist or session changed: views must rebuild
@@ -37,12 +37,12 @@ class Controller(QObject):
         self.connection.connect(self._on_connection)
         if serve:
             try:
-                self.server = Os2lServer(lambda m: None if self._closed else self.message.emit(m), on_connect=lambda: self.connection.emit(True),
+                self.server = Os2lServer(lambda m: None if self._closed else self.message.emit(time.monotonic(), m), on_connect=lambda: self.connection.emit(True),
                                          on_disconnect=lambda: self.connection.emit(False))
             except OSError as e:
                 log.error("Porta OS2L %d occupata: %s", config.OS2L_PORT, e)
         self._save = QTimer(self, singleShot=True, interval=500, timeout=self.flush)
-        self._tick = QTimer(self, interval=25, timeout=self._on_tick)
+        self._tick = QTimer(self, interval=25, timeout=self._on_tick, timerType=Qt.PreciseTimer)  # coarse = ~16 ms steps on Windows
         self._db = QTimer(self, interval=5000, timeout=self.poll_library)
         self._tick.start()
         self._db.start()
@@ -88,8 +88,8 @@ class Controller(QObject):
         self.connected = ok
         log.info("VirtualDJ %s", "connesso" if ok else "disconnesso")
 
-    def _on_message(self, msg: dict) -> None:
-        now = time.monotonic()
+    def _on_message(self, now: float, msg: dict) -> None:
+        """`now`: when the server thread read it, so a busy GUI thread does not make the sample look newer."""
         self._last_msg = now
         meta = TELEMETRY_BY_ID.get(msg.get("id")) if msg.get("evt") == "cmd" else None
         if meta and isinstance(msg.get("param"), (int, float)):

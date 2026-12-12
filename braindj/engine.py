@@ -4,7 +4,8 @@ The caller feeds telemetry with `on_sample` and calls `tick(now)` every ~25 ms. 
 to VirtualDJ: command names (str, see vdj/shortcuts.py) and `Load` requests (for AhkBridge.load_track).
 In Manual mode nothing is returned, but telemetry keeps updating the state.
 """
-from dataclasses import dataclass, replace
+from collections import deque
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from . import config
@@ -23,6 +24,8 @@ PREVIEW_LAND_TOL_S = 1.5  # preview: the seek is done when the position is this 
 PREVIEW_LAND_TIMEOUT_S = 5.0  # ...or after this long (the seek keys go out one at a time through AutoHotkey)
 FINISH_MIX_S = 2.0  # back to Automatic in the middle of a mix: crossfade to the incoming track this fast
 PREVIEW_WAIT_S = 3.0  # preview: after the transition, let the incoming track play this long, then rewind
+SYNC_LEAD_BEATS = 0.5  # play_sync waits for the next beat: send it this early, so any latency under half a beat lands on the chosen one
+SAMPLE_WINDOW = 8  # positions kept for the estimate (~1.6 s): a sample stuck in VirtualDJ's OS2L queue arrives late
 
 
 class State(Enum):
@@ -49,11 +52,15 @@ class _Deck:
     length_t: float = -1.0
     bpm: float | None = None
     seen: bool = False
+    recent: deque = field(default_factory=lambda: deque(maxlen=SAMPLE_WINDOW))  # (pos, t) since it last started or seeked
 
     def est(self, now: float, ratio: float) -> float | None:
         if self.pos is None:
             return None
-        return self.pos + (now - self.t) * ratio if self.playing else self.pos
+        if not self.playing:
+            return self.pos
+        # The least delayed sample gives the furthest estimate: a late one must not pull the position back.
+        return max(p + (now - t) * ratio for p, t in self.recent or [(self.pos, self.t)])
 
 
 @dataclass
@@ -182,10 +189,13 @@ class Engine:
             est = d.est(now, self._ratio(n))
             if abs(pos - d.pos) < 0.01:
                 d.playing = d.moved = False
+                d.recent.clear()
             elif abs(pos - est) > config.SEEK_THRESHOLD_S:
                 self.log(f"Seek rilevato su Deck {'AB'[n - 1]} ({pos - est:+.1f}s)")
+                d.recent.clear()
             else:
                 d.playing, d.moved = d.moved, True
+        d.recent.append((pos, now))
         d.seen = d.seen or d.playing or (d.pos is not None and not d.moved)  # play state known: still, or moved twice
         d.pos, d.t = pos, now
 
@@ -334,7 +344,8 @@ class Engine:
         est = d.est(now, ratio)
         if est < start - 1:
             self._missed = None
-        if (start - est) / ratio > config.LATENCY_LEAD_S or self._missed == self.index:
+        lead = config.LATENCY_LEAD_S + self._sync_lead(self._with_safe_sync(self.transition(self.index).blocks, quiet=True))
+        if (start - est) / ratio > lead or self._missed == self.index:
             return
         if self.state is not State.READY:
             self._missed = self.index
@@ -347,9 +358,11 @@ class Engine:
         blocks = self._with_safe_sync(tr.blocks) if blocks is None else blocks
         levels = self._levels = {} if self.xf is None else {"xf": self.xf}
         starts, total = timeline(blocks)
-        self._sched = [(now + s + off, cmd) for b, s in zip(blocks, starts) for off, cmd in expand(b, o, levels)]
+        lead = self._sync_lead(blocks)  # started this early: only play_sync goes now, the rest keeps the chosen point
+        self._sched = [(now + s + off + (0 if self._is_sync_start(b) else lead), cmd)
+                       for b, s in zip(blocks, starts) for off, cmd in expand(b, o, levels)]
         self._sched.sort(key=lambda x: x[0])
-        self._end = t = now + total
+        self._end = t = now + lead + total
         self.state = State.TRANSITION
         self.log(f"Transizione da Deck {'AB'[o - 1]} ({tr.profile}, {t - now:.1f}s)")
         self._run_transition(now, out)
@@ -404,12 +417,24 @@ class Engine:
         return False
 
     # ---- helpers ----
-    def _with_safe_sync(self, blocks: list[Block]) -> list[Block]:
+    @staticmethod
+    def _is_sync_start(b: Block) -> bool:
+        return b.type == "play_incoming" and bool(b.params.get("sync"))
+
+    def _sync_lead(self, blocks: list[Block]) -> float:
+        """Seconds to start the transition early so play_sync reaches VirtualDJ before the chosen beat."""
+        if not any(self._is_sync_start(b) for b in blocks):
+            return 0.0
+        track = self._track(self.index)
+        bpm = self.decks[self.cur_deck].bpm or (track.bpm if track else None)  # telemetry: the tempo it plays at now
+        return SYNC_LEAD_BEATS * 60 / bpm if bpm else 0.0
+
+    def _with_safe_sync(self, blocks: list[Block], quiet: bool = False) -> list[Block]:
         a, b = self._track(self.index), self._track(self.index + 1)
         ok = bool(a and b and a.bpm and b.bpm and max(a.bpm, b.bpm) / min(a.bpm, b.bpm) <= SYNC_MAX_RATIO)
         if ok:
             return blocks
-        if any(x.type == "sync" or x.params.get("sync") for x in blocks):
+        if not quiet and any(x.type == "sync" or x.params.get("sync") for x in blocks):
             self.log("BPM non compatibili: niente sync")
         out, head_dropped = [], False
         for x in blocks:
