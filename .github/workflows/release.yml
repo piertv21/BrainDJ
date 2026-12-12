@@ -49,9 +49,18 @@ jobs:
           (out / "AutoHotkey-license.txt").write_bytes(z.read("license.txt"))
           print("AutoHotkey", rel["tag_name"])
 
+      - name: Drop Qt files a Widgets app does not use
+        # The one-file exe unpacks everything at each start: these halve it (software OpenGL, the virtual keyboard
+        # plugin that pulls in Qt Quick/QML, the PDF image plugin, Qt's texts in languages BrainDJ does not offer).
+        run: |
+          qt=$(python -c "import PySide6, os; print(os.path.dirname(PySide6.__file__))")
+          rm -f "$qt/opengl32sw.dll" "$qt/plugins/platforminputcontexts/qtvirtualkeyboardplugin.dll" "$qt/plugins/imageformats/qpdf.dll"
+          find "$qt/translations" -name '*.qm' ! -name '*_it.qm' ! -name '*_en.qm' -delete
+
       - name: Build BrainDJ.exe
         run: >
           pyinstaller --noconfirm --onefile --windowed --name BrainDJ --icon assets/logo.png --paths .
+          --exclude-module PySide6.QtNetwork
           --add-data "ahk/vdj_bridge.ahk;ahk" --add-data "assets/logo.png;assets"
           --add-binary "build/ahk/AutoHotkey64.exe;ahk" --add-data "build/ahk/AutoHotkey-license.txt;ahk"
           braindj/__main__.py
