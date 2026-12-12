@@ -1,0 +1,54 @@
+# Push a tag like v1.0.0 (equal to braindj.__version__): tests, then the portable BrainDJ.exe is published as a
+# GitHub release with automatic notes. GitHub attaches the source code archives to every release by itself.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: python -m pip install -r requirements.txt pyinstaller pillow
+
+      - name: Tag matches the app version
+        run: |
+          version=$(python -c "import braindj; print(braindj.__version__)")
+          test "${GITHUB_REF_NAME}" = "v${version}" || { echo "Tag ${GITHUB_REF_NAME} != v${version} in braindj/__init__.py"; exit 1; }
+
+      - name: Tests
+        run: python -m pytest -q
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+      - name: AutoHotkey v2 (bundled in the exe)
+        run: |
+          curl -sSfL -o ahk-v2.zip https://www.autohotkey.com/download/ahk-v2.zip
+          unzip -o ahk-v2.zip AutoHotkey64.exe license.txt -d build/ahk
+          mv build/ahk/license.txt build/ahk/AutoHotkey-license.txt
+
+      - name: Build BrainDJ.exe
+        run: >
+          pyinstaller --noconfirm --onefile --windowed --name BrainDJ --icon assets/logo.png --paths .
+          --add-data "ahk/vdj_bridge.ahk;ahk" --add-data "assets/logo.png;assets"
+          --add-binary "build/ahk/AutoHotkey64.exe;ahk" --add-data "build/ahk/AutoHotkey-license.txt;ahk"
+          braindj/__main__.py
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/BrainDJ.exe
+          generate_release_notes: true
