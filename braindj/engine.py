@@ -151,6 +151,11 @@ class Engine:
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
 
+    @property
+    def starting(self) -> bool:
+        """Automatic is beginning the setlist: pausing what plays or loading the first song."""
+        return self.auto and self.state is State.IDLE and (self._restart or self._job is not None)
+
     def _inaudible(self, n: int) -> bool:
         return self.xf is not None and (self.xf >= 100 - SILENT_XF_PCT if n == 1 else self.xf <= SILENT_XF_PCT)
 

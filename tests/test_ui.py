@@ -284,3 +284,28 @@ def test_theme_switch_is_in_the_settings(window):
 def test_automix_switch_click_goes_automatic(window):
     window.auto.switch.click()
     assert window.ctl.engine.auto
+
+
+def test_toggling_automix_keeps_the_transition_card(window):
+    window.setlist.table.selectRow(0)
+    window.ctl.engine.index = 1  # saved position differs from the selected row
+    window.refresh()
+    shown = window.editors[1].entry
+    for on in (True, False, True):
+        window.auto.setChecked(on)
+        window.refresh()
+        assert window.editors[1].entry is shown
+
+
+def test_switch_keeps_its_size_in_a_form():
+    from PySide6.QtWidgets import QFormLayout, QWidget
+    from braindj.ui.mode_switch import Switch
+    w = QWidget()
+    form = QFormLayout(w)
+    sw = Switch()
+    form.addRow("Tema scuro", sw)
+    w.resize(600, 100)
+    w.show()
+    QApplication.processEvents()
+    assert sw.size() == sw.sizeHint()
+    w.deleteLater()

@@ -1,5 +1,5 @@
 """iPhone-like on/off switch, and the Automix switch built on it (off = Manual, on = Automatic)."""
-from PySide6.QtCore import QRectF, QSize, Qt, QVariantAnimation, Signal
+from PySide6.QtCore import QEasingCurve, QRectF, QSize, Qt, QVariantAnimation, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import QAbstractButton, QHBoxLayout, QLabel, QWidget
 
@@ -16,7 +16,9 @@ class Switch(QAbstractButton):
         self.setFocusPolicy(Qt.TabFocus)
         self._pos = 0.0  # knob: 0 = left (off), 1 = right (on)
         self._key_focus = False  # focus ring only when reached with Tab, not when the window gives it focus
-        self._anim = QVariantAnimation(self, duration=140, valueChanged=self._move)
+        self._anim = QVariantAnimation(self, duration=220, valueChanged=self._move)
+        self._anim.setEasingCurve(QEasingCurve.OutCubic)  # fast start, soft landing
+        self.setFixedSize(self.sizeHint())  # a form layout would stretch it into a long, distorted pill
         self.toggled.connect(self._slide)
 
     def sizeHint(self) -> QSize:

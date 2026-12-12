@@ -314,9 +314,9 @@ class MainWindow(QMainWindow):
     def _refresh_editors(self, entries, lib) -> None:
         e = self.ctl.engine
         base, cur = e.index, e.cur_deck
-        if not e.auto and e.state is State.IDLE and not any(d.playing for d in e.decks.values()):
-            base, cur = self.setlist.selected_row() or 0, 1  # Manual and nothing plays: follow the selected row
-            # (in Automatic the engine's row is the truth, also while "Avvia playlist da qui" loads the first song)
+        if not e.starting and e.state is State.IDLE and not any(d.playing for d in e.decks.values()):
+            base, cur = self.setlist.selected_row() or 0, 1  # nothing plays: follow the selected row
+            # (while Automatic starts the setlist, e.g. "Avvia playlist da qui", its row is the truth)
         for n, ed in self.editors.items():
             row = base if n == cur else base + 1
             key = (row, *(id(entries[r]) if r < len(entries) else None for r in (row, row + 1)), id(lib))
