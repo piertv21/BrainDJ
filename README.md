@@ -45,8 +45,8 @@ watches and sends nothing). The UI is in English and Italian.
 - **Setlist autopilot**: loads the next song on the free deck, waits for its cue, mixes, moves on.
 - **Block-built transitions**: crossfader, play/sync, filter, Mel/Vox knob, stems, effects, loops, key and pitch blocks,
   run in sequence or together, instant ("after X") or ramped ("over X"). Seven built-in profiles (Classic Mix,
-  Bass Swap, Quick Mix, Filter Mix, Drop Mix, Vocal Mix, Echo Out), user profiles, and a **Preview** that loops a
-  transition.
+  Bass Swap, Quick Mix, Filter Mix, Drop Mix, Vocal Mix, Echo Out), user profiles, a custom transition per song, and
+  a **Preview** that loops a transition. Edits wait for *Save* (on a profile they apply to every song using it).
 - **Record a mix**: mix two songs by hand in VirtualDJ and BrainDJ turns what you did into a transition's blocks.
 - **Cue points from VirtualDJ**: start and exit points come from the cues saved in `database.xml`.
 - **Reacts to the DJ**: a seek in VirtualDJ is detected within about 0.3 s and the countdown follows. Back in
@@ -97,6 +97,7 @@ folder. On first run, a **setup wizard** walks through VirtualDJ: library, keybo
 click), the four options below, and importing a `.txt` playlist (one `Artist - Title` per line). You can reopen it
 from ⚙ *Settings*, which also holds:
 
+- **Setlist**: import a `.txt` playlist or clear the setlist.
 - **Backup**: *Export…* / *Import…* save and restore the setlist with every transition, your profiles and the
   settings in one `.braindj.json` file. The key-delay calibration stays per PC.
 - **Version**: *Check for updates* checks the latest GitHub release. If there is a newer one, it downloads
@@ -153,7 +154,7 @@ telemetry (with BrainDJ closed). After changing `braindj/vdj/shortcuts.py`, run
 .venv\Scripts\python -m pytest
 ```
 
-169 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
+226 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
 telemetry (every profile, seeks, Manual mid-ramp, failed loads, resuming), the OS2L stream parser, atomic
 storage and backups, the updater, the translations (every text has its English version), the shortcut catalog (no conflicts, generated files up to date) and
 offscreen UI smoke tests (setup wizard included). The
