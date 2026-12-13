@@ -766,3 +766,18 @@ def test_a_song_found_only_without_symbols_loads_on_the_second_search():
     sim.run(until=lambda: sim.engine.state is State.READY)
     loads = [x.search_text for _, x in sim.sent if isinstance(x, Load) and x.deck == 2]
     assert loads == ["rihanna s&m", "rihanna s m"] and sim.loaded[2] == b
+
+
+def test_wait_block_delays_the_ramp_after_it():
+    from braindj.blocks import Block
+    a, b = track("alpha one"), track("bravo two")
+    blocks = [Block("play_incoming", {"sync": False}), Block("wait", seconds=2),
+              Block("crossfader", {"to": "incoming"}, "over", 1)]
+    sim = Sim([a, b], [custom_entry(a, blocks), Entry(b.path)])
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    t0 = sim.now
+    sim.run(until=lambda: e.state is State.PLAYING and e.index == 1)
+    xf = [t - t0 for t, c in sim.sent if c == "xf.up"]
+    assert len(xf) == 20 and xf[0] == pytest.approx(2.05, abs=0.1) and xf[-1] == pytest.approx(3.0, abs=0.1)

@@ -46,6 +46,7 @@ BLOCKS = {
     "loop": BlockDef("Loop", "fx"),
     "key": BlockDef("Key", "fx"),
     "pitch": BlockDef("Pitch", "fx", True),
+    "wait": BlockDef("Attendi", "mix"),  # does nothing for `seconds`: a ramp that starts after a pause
 }
 
 
@@ -120,6 +121,8 @@ def _level(kind, key, anchors, up, down, target, b: Block, levels) -> list[tuple
 def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
     """(offset in seconds from the block start, command name) pairs."""
     p, t = b.params, b.seconds
+    if b.type == "wait":
+        return []
     if b.type == "crossfader":
         to = p["to"]
         pct = {"center": 50, "outgoing": 0 if out_deck == 1 else 100,
@@ -181,6 +184,8 @@ def describe(b: Block, out_deck: int) -> str:
     """Label with resolved deck letters, e.g. "Scambia bassi (Deck B → A)", in the UI language."""
     p, o, i = b.params, "AB"[out_deck - 1], "AB"[2 - out_deck]
     d = _letter(p["deck"], out_deck) if "deck" in p else ""
+    if b.type == "wait":
+        return tr("Attendi {seconds:g} s", seconds=b.seconds)
     if b.type == "crossfader":
         to = p["to"]
         if not isinstance(to, str):
