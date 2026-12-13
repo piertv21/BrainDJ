@@ -161,6 +161,7 @@ EN: dict[str, str] = {
     "Download: {done} di {total} MB": "Download: {done} of {total} MB",
     "Download: {done} MB": "Download: {done} MB",
     "Aggiornamento non riuscito, resta la versione attuale:\n{error}": "Update failed, the current version stays:\n{error}",
+    "il file scaricato non è un programma Windows": "the downloaded file is not a Windows program",
     "Tutti i file": "All files",
     "Non riesco a scrivere il file:\n{error}": "Could not write the file:\n{error}",
     "Fatto: scaletta, transizioni, profili e impostazioni salvati.": "Done: setlist, transitions, profiles and settings saved.",

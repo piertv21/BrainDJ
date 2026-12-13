@@ -7,6 +7,7 @@ import urllib.request
 from pathlib import Path
 
 from braindj import __version__
+from braindj.i18n import tr
 
 API = "https://api.github.com/repos/piertv21/BrainDJ/releases/latest"
 ASSET = "BrainDJ.exe"  # the release workflow publishes the exe under this fixed name
@@ -57,7 +58,7 @@ def install(url: str, exe: Path, progress=lambda stage, done, total: None) -> No
         progress("install", 0, INSTALL_STEPS)
         with open(new, "rb") as f:
             if f.read(2) != b"MZ":
-                raise ValueError("il file scaricato non è un programma Windows")
+                raise ValueError(tr("il file scaricato non è un programma Windows"))  # shown to the user
         progress("install", 1, INSTALL_STEPS)
         old.unlink(missing_ok=True)
         exe.replace(old)
