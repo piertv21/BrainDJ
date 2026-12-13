@@ -22,6 +22,7 @@ ISOLATE = {"vocal": "melody", "melody": "vocal"}  # 100% of one = solo, so the o
 # Bass and treble go through the filter instead: below 50% = more bass (low-pass), above 50% = more treble.
 BAND_LABEL = {"mid": "Mel/Vox (taglio medi)", "vocal": "Voce (100% = solo voce)",
               "melody": "Melodia (100% = solo melodia)"}
+STEMS_LABEL = {"vocal_only": "solo voce", "instrumental": "strumentale", "no_bass": "senza bassi", "reset": "ripristina"}
 BASS_CUT_FILTER = 75.0  # filter % that takes the bass away (bass swap, old "Cassa 0%" blocks)
 
 
@@ -205,12 +206,12 @@ def describe(b: Block, out_deck: int) -> str:
             return tr("Pitch deck {deck} originale", deck=d)
         return f"Pitch deck {d} {p['pct']:+g}%"
     if b.type == "stems":
-        return f"Stem deck {d}: {p['mode']}"
+        return f"Stem deck {d}: {tr(STEMS_LABEL[p['mode']])}"
     if b.type == "effect":
         return tr("Effetto {effect} deck {deck} {state}", effect=p["effect"], deck=d,
                   state="on" if p.get("on", True) else "off")
     if b.type == "loop":
-        return f"Loop deck {d}: {p['size']}"
+        return f"Loop deck {d}: {tr('esci') if p['size'] == 'exit' else p['size']}"
     if b.type == "key":
-        return f"Key deck {d}: {p['action']}"
+        return f"Key deck {d}: {({'up': '+1', 'down': '-1'}).get(p['action']) or tr('originale')}"
     return f"{tr(BLOCKS[b.type].label)} deck {d}"

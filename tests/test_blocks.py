@@ -58,6 +58,13 @@ def test_profiles_expand_to_known_commands(profile, out_deck):
     assert end == duration(list(profile.blocks)) == profile.duration_s
 
 
+def test_descriptions_show_labels_not_internal_values():
+    assert describe(Block("stems", {"deck": "incoming", "mode": "vocal_only"}), 1) == "Stem deck B: solo voce"
+    assert describe(Block("loop", {"deck": "outgoing", "size": "exit"}), 1) == "Loop deck A: esci"
+    assert describe(Block("key", {"deck": "outgoing", "action": "reset"}), 2) == "Key deck B: originale"
+    assert describe(Block("key", {"deck": "outgoing", "action": "up"}), 2) == "Key deck B: +1"
+
+
 def test_profile_durations():
     assert BUILTIN["classic_mix"].duration_s == 8
     assert BUILTIN["quick_mix"].duration_s == 2

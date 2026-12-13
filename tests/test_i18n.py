@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from braindj import i18n
-from braindj.blocks import BAND_LABEL, BLOCKS
+from braindj.blocks import BAND_LABEL, BLOCKS, STEMS_LABEL
 
 ROOT = Path(__file__).parent.parent / "braindj"
 
@@ -26,7 +26,8 @@ def _table_keys() -> set[str]:
     # Translated through a variable: tr(BLOCKS[t].label), tr(STATE_TEXT[state])...
     from braindj.ui.main_window import STATE_TEXT
     from braindj.ui.setlist import HEADERS
-    return {d.label for d in BLOCKS.values()} | set(BAND_LABEL.values()) | {h for h in HEADERS if h} | set(STATE_TEXT.values())
+    return ({d.label for d in BLOCKS.values()} | set(BAND_LABEL.values()) | set(STEMS_LABEL.values())
+            | {h for h in HEADERS if h} | set(STATE_TEXT.values()))
 
 
 def _fields(s: str) -> set[str]:

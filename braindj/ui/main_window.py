@@ -485,7 +485,7 @@ class MainWindow(QMainWindow):
         QApplication.instance().setStyleSheet(theme.stylesheet(name))
         self.logo.setText(f'Brain<span style="color:{theme.tok("accent")}">DJ</span>')
         self.folds.update_icons()
-        self._setlist_key = None  # the row icons are drawn in the theme colors
+        self._setlist_key, self._editor_keys = None, {}  # the row icons are drawn in the theme colors
         for w in self.findChildren(QWidget):
             w.update()
 

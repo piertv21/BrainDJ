@@ -52,10 +52,9 @@ class ProgressBar(QWidget):
             p.drawLine(int(x(self.pos)), int(y - 10), int(x(self.pos)), int(y + 10))
 
 
-def _label(text="", muted=False, mono=False, size=None, bold=False, elide=False) -> QLabel:
+def _label(text="", muted=False, size=None, bold=False, elide=False) -> QLabel:
     lab = (ElidedLabel if elide else QLabel)(text)
     lab.setProperty("muted", muted)
-    lab.setProperty("mono", mono)
     if size or bold:  # a style sheet: the app's "* { font-size }" rule would override setFont()
         lab.setStyleSheet((f"font-size: {size}pt;" if size else "") + ("font-weight: 700;" if bold else ""))
     return lab
@@ -114,13 +113,13 @@ class DeckCard(QFrame):
         self.tag.setObjectName("tag")
         self.tag.setStyleSheet("background: transparent; padding: 0;")  # flush with the cover
         self.title, self.artist = _label(size=14, bold=True, elide=True), _label(muted=True, elide=True)
-        self.bpm = _label("–", mono=True, size=26, bold=True)
+        self.bpm = _label("–", size=26, bold=True)
         self.bpm.setStyleSheet(self.bpm.styleSheet() + f"color: {color};")
-        self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
+        self.elapsed, self.remaining = _label("0:00", size=13), _label("-0:00", size=13)
         self.bar = ProgressBar(color)
         self.countdown = _label(size=10, bold=True)
         self.countdown.setMinimumHeight(18)  # always takes its row, so an idle deck lines up with a playing one
-        self.countdown.setStyleSheet(f"color: {theme.TOKENS['dark']['warn']};")
+        self.countdown.setObjectName("countdown")  # its color is in the theme
         self.key, self.pitch, self.live = QLabel(), QLabel(), QLabel()
         for b in (self.key, self.pitch, self.live):
             b.setProperty("badge", "off")
@@ -211,7 +210,7 @@ class DeckCard(QFrame):
         theme.set_badge(self.live, tr("IN ONDA") if on_air else ("PLAY" if playing else "STOP"),
                         "ok" if on_air else ("warn" if playing else "off"))
         theme.set_badge(self.key, track.camelot or "key –" if track else "key –", "off")
-        pitch = (bpm / track.bpm - 1) * 100 if track and track.bpm and bpm else None
+        pitch = round((bpm / track.bpm - 1) * 100, 1) + 0.0 if track and track.bpm and bpm else None  # + 0.0: no "-0.0%"
         theme.set_badge(self.pitch, "pitch –" if pitch is None else f"pitch {pitch:+.1f}%", "off")
 
     def _fit_live(self) -> None:

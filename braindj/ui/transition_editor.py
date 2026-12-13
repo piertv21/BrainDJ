@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFr
                                QVBoxLayout, QWidget)
 
 from braindj import i18n
-from braindj.blocks import BAND_LABEL, BLOCKS, Block, describe, duration
+from braindj.blocks import BAND_LABEL, BLOCKS, STEMS_LABEL, Block, describe, duration
 from braindj.engine import transition_start
 from braindj.library import Track
 from braindj.model import CueRef, Entry, Transition
@@ -39,9 +39,7 @@ FIELDS = {
            ("pct", "spin", (0, 100, 5, "%"))],
     # shown as -50..+50 around VirtualDJ's 50% (neutral): − = more bass, + = more treble
     "filter": [("deck", "choice", _deck), ("pct", "spin", (-50, 50, 5, "", 50))],
-    "stems": [("deck", "choice", _deck), ("mode", "choice", lambda o, i: [
-        ("vocal_only", i18n.tr("solo voce")), ("instrumental", i18n.tr("strumentale")),
-        ("no_bass", i18n.tr("senza bassi")), ("reset", i18n.tr("ripristina"))])],
+    "stems": [("deck", "choice", _deck), ("mode", "choice", lambda o, i: [(k, i18n.tr(v)) for k, v in STEMS_LABEL.items()])],
     "effect": [("deck", "choice", _deck), ("effect", "choice", lambda o, i: [
         ("echo_out", "Echo Out"), ("echo", "Echo"), ("reverb", "Reverb"), ("brakestart", i18n.tr("BrakeStart (fa partire il deck)")),
         ("backspin", "Backspin"), ("flanger", "Flanger"), ("cut", "Cut"), ("hp8", "HP 8 (FX Fade)"),

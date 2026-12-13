@@ -16,7 +16,6 @@ TOKENS = {
 CATEGORY = {"mix": "#3b82f6", "eq": "#a855f7", "fx": "#10b981"}  # block colors, same in both themes
 CUE_COLORS = ("#ff292e", "#de713b", "#008bf7", "#fad83b", "#00ff00", "#fb40aa", "#40f9fb", "#be78ff")  # VirtualDJ's, cue 1-8
 CARD_MARGIN = 14  # inside every card, on all four sides
-MONO = "Montserrat"  # the whole app uses Montserrat (installed on this PC); Qt falls back if it is missing
 _current = "dark"
 
 
@@ -45,6 +44,7 @@ def _arrow(direction: str, color: str) -> str:
     return path.as_posix()
 
 
+# Qt draws square corners when border-radius is more than half the widget's height: keep pills under that.
 def stylesheet(theme: str) -> str:
     global _current
     _current = theme
@@ -53,9 +53,6 @@ def stylesheet(theme: str) -> str:
 * {{ font-family: "Montserrat"; font-size: 10pt; color: {t['text']}; }}
 QMainWindow, QDialog, QMenu {{ background: {t['bg']}; }}
 QWidget#root {{ background: {t['bg']}; }}
-QMenu {{ border: 1px solid {t['border']}; padding: 4px; }}
-QMenu::item {{ padding: 6px 18px; border-radius: 6px; }}
-QMenu::item:selected {{ background: {t['accent']}; color: white; }}
 QToolTip {{ background: {t['card']}; color: {t['text']}; border: 1px solid {t['border']}; padding: 4px 8px; }}
 QFrame#card {{ background: {t['card']}; border: 1px solid {t['border']}; border-radius: 14px; }}
 QFrame#card QLabel {{ background: transparent; }}
@@ -63,7 +60,7 @@ QFrame#card[glow] {{ border: 2px solid {t['border']}; }}
 QFrame#card[glow="ok"] {{ border-color: {t['ok']}; }}
 QFrame#card[glow="warn"] {{ border-color: {t['warn']}; }}
 QLabel[muted="true"] {{ color: {t['muted']}; }}
-QLabel[mono="true"] {{ font-family: {MONO}; }}
+QLabel#countdown {{ color: {t['warn']}; }}
 QLabel#logo {{ font-size: 17pt; font-weight: 800; }}
 QLabel#section {{ font-size: 12pt; font-weight: 700; }}
 QLabel#tag {{ background: {t['hover']}; color: {t['muted']}; border-radius: 6px; padding: 1px 8px; font-size: 8pt;
@@ -88,10 +85,10 @@ QToolButton#icon {{ background: transparent; border: none; border-radius: 8px; p
 QToolButton#icon:hover {{ background: {t['hover']}; }}
 QToolButton#icon[trash="true"]:enabled:hover {{ background: {t['bad']}; }}
 QPushButton#play {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {t['accent']}, stop:1 {t['accent2']});
-    border: none; color: white; font-weight: 700; padding: 8px 20px; border-radius: 18px; }}
+    border: none; color: white; font-weight: 700; padding: 8px 20px; border-radius: 15px; }}
 QPushButton#play:hover {{ background: {t['accent2']}; }}
 QPushButton#preview {{ background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 {t['accent']}, stop:1 {t['accent2']});
-    border: 2px solid transparent; color: white; font-weight: 700; font-size: 9pt; padding: 2px 12px; border-radius: 12px; }}
+    border: 2px solid transparent; color: white; font-weight: 700; font-size: 9pt; padding: 2px 12px; border-radius: 10px; }}
 QPushButton#preview:hover {{ background: {t['accent2']}; }}
 QPushButton#preview:checked {{ background: {t['accent2']}; border-color: white; }}
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox {{ background: {t['input']}; border: 1px solid {t['border']};
@@ -123,7 +120,7 @@ QWidget[blockrow="true"] QLabel {{ background: transparent; }}
 QWidget[blockrow="true"][run="active"] {{ background: {t['soft']}; border: 1px solid {t['accent']}; }}
 QWidget[blockrow="true"][run="done"] {{ border: 1px solid {t['ok']}; }}
 {"".join(f'QWidget[blockrow="true"][cat="{k}"] {{ border-left: 4px solid {v}; }}' + chr(10) for k, v in CATEGORY.items())}QWidget[blockrow="true"] QComboBox, QWidget[blockrow="true"] QDoubleSpinBox {{ padding: 1px 6px; min-height: 22px; }}
-QPushButton[chip] {{ border-radius: 12px; padding: 2px 11px; font-size: 9pt; background: {t['hover']}; border: 1px solid transparent; }}
+QPushButton[chip] {{ border-radius: 9px; padding: 2px 11px; font-size: 9pt; background: {t['hover']}; border: 1px solid transparent; }}
 QPushButton[chip]:hover {{ border-color: {t['accent']}; }}
 QPushButton[chip="profile"]:checked {{ background: {t['accent']}; color: white; font-weight: 600; }}
 QPushButton[chip="add"] {{ background: transparent; border: 1px dashed {t['border']}; padding: 1px 9px; }}
