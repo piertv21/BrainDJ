@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, Q
 from braindj import library
 from braindj.model import Entry
 from braindj.ui import icons, theme
-from braindj.ui.flow import ElidedLabel
 from braindj.i18n import tr
 
 CURRENT_ROLE = Qt.UserRole + 2  # True on the cells of the row the engine is on
@@ -125,18 +124,15 @@ class SetlistView(QFrame):
         clear.clicked.connect(self.clear_requested)
         title = QLabel(tr("Scaletta"))
         title.setObjectName("section")
-        self.hint = ElidedLabel(tr("Trascina ≡ per cambiare l'ordine"))
-        self.hint.setProperty("muted", True)
         self.filter = QLineEdit(placeholderText=tr("Cerca nella scaletta…"), clearButtonEnabled=True)
-        self.filter.setMaximumWidth(240)  # shrinks with the card
+        self.filter.setMinimumWidth(120)  # takes the room the buttons leave, shrinks with the card
         self.filter.setToolTip(tr("Mostra solo i brani con tutte le parole nel titolo, nell'artista o nel nome del file"))
         self.filter.textChanged.connect(self._apply_filter)
         head = QHBoxLayout()  # the header row: the card folds to it
         head.addWidget(title)
         head.addStretch()
         tools = QHBoxLayout()
-        tools.addWidget(self.filter)
-        tools.addWidget(self.hint, 1)
+        tools.addWidget(self.filter, 1)
         for b in (clear, add, imp, play):
             tools.addWidget(b)
         lay = QVBoxLayout(self)

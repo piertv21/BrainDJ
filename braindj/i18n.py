@@ -217,7 +217,6 @@ EN: dict[str, str] = {
     "Svuota": "Clear",
     "Toglie tutti i brani dalla scaletta (chiede conferma)": "Removes every song from the setlist (asks first)",
     "Scaletta": "Setlist",
-    "Trascina ≡ per cambiare l'ordine": "Drag ≡ to reorder",
     "Cerca nella scaletta…": "Search the setlist…",
     "Mostra solo i brani con tutte le parole nel titolo, nell'artista o nel nome del file":
         "Shows only the songs with every word in the title, artist or file name",
