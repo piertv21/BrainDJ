@@ -61,7 +61,7 @@ QFrame#card[glow="ok"] {{ border-color: {t['ok']}; }}
 QFrame#card[glow="warn"] {{ border-color: {t['warn']}; }}
 QLabel[muted="true"] {{ color: {t['muted']}; }}
 QLabel#countdown {{ color: {t['warn']}; }}
-QLabel#logo {{ font-size: 17pt; font-weight: 800; }}
+QLabel#logo {{ font-size: 20pt; font-weight: 800; }}
 QLabel#section {{ font-size: 12pt; font-weight: 700; }}
 QLabel#tag {{ background: {t['hover']}; color: {t['muted']}; border-radius: 6px; padding: 1px 8px; font-size: 8pt;
     font-weight: 800; letter-spacing: 1px; }}
@@ -70,6 +70,7 @@ QLabel[badge="ok"], QFrame#card QLabel[badge="ok"] {{ background: {t['ok']}; }}
 QLabel[badge="warn"], QFrame#card QLabel[badge="warn"] {{ background: {t['warn']}; }}
 QLabel[badge="bad"], QFrame#card QLabel[badge="bad"] {{ background: {t['bad']}; }}
 QLabel[badge="off"], QFrame#card QLabel[badge="off"] {{ background: {t['hover']}; color: {t['muted']}; }}
+QLabel#pill {{ border-radius: 10px; padding: 0 10px; font-size: 9pt; }}
 QLabel#warn, QFrame#card QLabel#warn {{ background: {t['warn']}; color: #1b1f29; padding: 6px 10px; border-radius: 8px; font-weight: 600; }}
 QLabel#alarm {{ background: {t['bad']}; color: white; padding: 8px 14px; font-weight: 600; border-radius: 10px; }}
 QPushButton, QToolButton {{ background: {t['panel']}; border: 1px solid {t['border']}; border-radius: 8px; padding: 6px 14px; }}

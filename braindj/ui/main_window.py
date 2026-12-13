@@ -27,8 +27,8 @@ from braindj.ui.setlist import SetlistView
 from braindj.ui.transition_editor import TransitionEditor
 
 log = logging.getLogger("braindj.ui")
-STATE_TEXT = {State.IDLE: "in attesa", State.PLAYING: "in riproduzione", State.PRELOADING: "carico il prossimo",
-              State.READY: "prossimo pronto", State.TRANSITION: "transizione"}
+STATE_TEXT = {State.IDLE: "In attesa", State.PLAYING: "In riproduzione", State.PRELOADING: "Carico il prossimo",
+              State.READY: "Prossimo pronto", State.TRANSITION: "Transizione"}
 STATE_KIND = {State.IDLE: "off", State.PLAYING: "off", State.PRELOADING: "warn", State.READY: "ok",
               State.TRANSITION: "warn"}  # badge colors: yellow while it works on the next song, green when it is ready
 BLINK_S = 0.4  # half period of the outgoing deck's blinking border during a transition
@@ -50,6 +50,9 @@ class MainWindow(QMainWindow):
         self.logo = QLabel()
         self.logo.setObjectName("logo")
         self.vdj, self.state = QLabel(), QLabel()
+        for pill in (self.vdj, self.state):
+            pill.setObjectName("pill")
+            pill.setFixedHeight(20)  # = 2 x the style sheet's border-radius: round ends
         self.auto = ModeSwitch()
         self.settings_btn = QToolButton(text="⚙")
         self.settings_btn.setObjectName("ghost")
@@ -554,9 +557,9 @@ class MainWindow(QMainWindow):
         if not e.auto:
             return tr("BrainDJ osserva soltanto: non invia comandi"), "off"
         if e.alarm:
-            return tr("problema"), "bad"
+            return tr("Problema"), "bad"
         if e.late:
-            return tr("mix in ritardo"), "bad"
+            return tr("Mix in ritardo"), "bad"
         return tr(STATE_TEXT[e.state]), "warn" if e.starting else STATE_KIND[e.state]
 
     def _refresh_editors(self, entries, lib) -> None:

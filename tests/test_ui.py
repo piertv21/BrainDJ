@@ -251,7 +251,7 @@ def test_state_badge_colors(window):
     e._missed = e.index
     assert badge() == "bad"
     e._missed, e.alarm = None, "x"
-    assert badge() == "bad" and window.state.text() == "problema"
+    assert badge() == "bad" and window.state.text() == "Problema"
     e.auto = False
     assert badge() == "off"
 
