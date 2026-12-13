@@ -337,7 +337,8 @@ class Engine:
                 and now - self._pause_t > PRELOAD_HOLD_S):
             if not od.playing:
                 tr = self.transition(self.index)
-                out += [f"d{other}.reset", Load(other, nxt.search_text)]  # reset: the new song must not inherit EQ/fx
+                # reset: the new song must not inherit EQ/fx, nor the tempo an earlier sync left on the deck
+                out += [f"d{other}.reset", f"d{other}.pitch_reset", Load(other, nxt.search_text)]
                 self._job = _Job(other, nxt, tr.incoming_cue, "preload", now)
                 self._preloaded = self._next_key()
                 self.state = State.PRELOADING
@@ -457,13 +458,17 @@ class Engine:
         """Seconds to start the transition early so play_sync reaches VirtualDJ before the chosen beat."""
         if not any(self._is_sync_start(b) for b in blocks):
             return 0.0
-        track = self._track(self.index)
-        bpm = self.decks[self.cur_deck].bpm or (track.bpm if track else None)  # telemetry: the tempo it plays at now
+        bpm = self._bpm_now()
         return SYNC_LEAD_BEATS * 60 / bpm if bpm else 0.0
 
+    def _bpm_now(self) -> float | None:
+        """The tempo the outgoing deck plays at (telemetry): an earlier sync may have moved it far from the library's."""
+        track = self._track(self.index)
+        return self.decks[self.cur_deck].bpm or (track.bpm if track else None)
+
     def _with_safe_sync(self, blocks: list[Block], quiet: bool = False) -> list[Block]:
-        a, b = self._track(self.index), self._track(self.index + 1)
-        ok = bool(a and b and a.bpm and b.bpm and max(a.bpm, b.bpm) / min(a.bpm, b.bpm) <= SYNC_MAX_RATIO)
+        a, b = self._bpm_now(), self._track(self.index + 1)  # the incoming deck is at its own tempo (pitch reset on preload)
+        ok = bool(a and b and b.bpm and max(a, b.bpm) / min(a, b.bpm) <= SYNC_MAX_RATIO)
         if ok:
             return blocks
         if not quiet and any(x.type == "sync" or x.params.get("sync") for x in blocks):

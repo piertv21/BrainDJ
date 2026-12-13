@@ -126,7 +126,7 @@ def test_auto_plays_the_whole_setlist():
     sim.engine.set_auto(True)
     sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)
     cmds = names(sim)
-    assert cmds[:6] == ["d1.reset", "d1.goto_cue1", "xf.left", "d1.play", "d2.reset", "d2.goto_cue1"]
+    assert cmds[:7] == ["d1.reset", "d1.goto_cue1", "xf.left", "d1.play", "d2.reset", "d2.pitch_reset", "d2.goto_cue1"]
     assert "d2.play_sync" in cmds and "d1.pause" in cmds and "d2.pause" not in cmds[:cmds.index("d1.pause")]
     assert sim.engine.cur_deck == 1 and sim.xf == 0  # two swaps: back on deck 1, crossfader on its side
     loads = [c for _, c in sim.sent if isinstance(c, Load)]
@@ -368,6 +368,17 @@ def test_dropped_sync_hands_its_group_to_the_next_block():
     out = e._with_safe_sync(blocks)
     assert [(x.type, x.with_prev, x.params.get("sync")) for x in out] == [
         ("crossfader", False, False), ("play_incoming", False, False), ("pause_outgoing", True, False)]
+
+
+def test_sync_check_uses_the_tempo_the_outgoing_deck_plays_at():
+    # an earlier sync left the 126 BPM song at 99: VirtualDJ's sync toward another 126 BPM song may pick a tempo multiple
+    a, b = track("alpha one", bpm=126.0), track("bravo two", bpm=126.0)
+    e = Sim([a, b], [entry(a, "classic_mix"), Entry(b.path)]).engine
+    blocks = e.transition(0).blocks
+    e.decks[1].bpm = 99.0
+    assert not any(x.type == "sync" or x.params.get("sync") for x in e._with_safe_sync(blocks))
+    e.decks[1].bpm = 120.0
+    assert e._with_safe_sync(blocks) == blocks
 
 
 def test_seek_commands_anchor_on_the_nearest_cue():
