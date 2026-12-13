@@ -99,6 +99,10 @@ class DeckCard(QFrame):
         super().__init__()
         self.setObjectName("card")
         self.setProperty("glow", "off")  # always 2 px, so a color change never moves the content
+        color = DECK_COLORS[letter]  # on air, the BPM and the play button wear the deck's color
+        self.setStyleSheet(f'QFrame#card[glow="ok"] {{ border-color: {color}; }} '
+                           f'QLabel[badge="ok"] {{ background: {color}; }} '
+                           f'QToolButton#round[active="true"] {{ background: {color}; }}')
         self.cover = QLabel()
         self.cover.setFixedSize(COVER, COVER)
         self.tag = QLabel(f"DECK {letter}")
@@ -106,8 +110,9 @@ class DeckCard(QFrame):
         self.tag.setStyleSheet("background: transparent; padding: 0;")  # flush with the cover
         self.title, self.artist = _label(size=14, bold=True, elide=True), _label(muted=True, elide=True)
         self.bpm = _label("–", mono=True, size=26, bold=True)
+        self.bpm.setStyleSheet(self.bpm.styleSheet() + f"color: {color};")
         self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
-        self.bar = ProgressBar(DECK_COLORS[letter])
+        self.bar = ProgressBar(color)
         self.countdown = _label(size=10, bold=True)
         self.countdown.setMinimumHeight(18)  # always takes its row, so an idle deck lines up with a playing one
         self.countdown.setStyleSheet(f"color: {theme.TOKENS['dark']['warn']};")
