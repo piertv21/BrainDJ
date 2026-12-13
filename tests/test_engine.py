@@ -1,4 +1,5 @@
 """Engine simulation: a fake VirtualDJ (virtual clock, positions, loads) drives the engine through tick()."""
+import itertools
 import math
 
 import pytest
@@ -11,7 +12,12 @@ from braindj.profiles import BUILTIN
 TICK = 0.025
 
 
-def track(name, length=40.0, bpm=120.0, cues=((1, 2.0), (2, 30.0))):
+_LENGTHS = itertools.count()
+
+
+def track(name, length=None, bpm=120.0, cues=((1, 2.0), (2, 30.0))):
+    if length is None:  # about 40 s, a little different for each song: the engine tells songs apart by their length
+        length = 40.0 + 0.1 * (next(_LENGTHS) % 10)
     return Track(f"C:\\{name}.mp3", name, "artist", length, bpm, None, tuple(Cue(n, p) for n, p in cues), None)
 
 
@@ -271,14 +277,14 @@ def test_silent_telemetry_is_restarted():
 
 
 def test_song_end_choice_starts_before_the_end_even_with_an_end_cue():
-    a, b = track("alpha one"), track("bravo two")  # end cue at 30 s of 40
+    a, b = track("alpha one", length=40.0), track("bravo two")  # end cue at 30 s of 40
     e = Engine(Session(setlist=[entry(a, start_at_s=30.0), Entry(b.path)]), {a.path: a, b.path: b})
     e.session.setlist[0].transition.start.cue_num = 0
     assert e._start_at(0) == pytest.approx(38.0)  # length 40 minus the 2 s quick mix, not the saved 30 s
 
 
 def test_missing_end_cue_starts_before_the_end():
-    a, b = track("alpha one", cues=()), track("bravo two")
+    a, b = track("alpha one", length=40.0, cues=()), track("bravo two")
     e = Engine(Session(setlist=[entry(a), Entry(b.path)]), {a.path: a, b.path: b})
     assert e._start_at(0) == pytest.approx(38.0)  # length 40 minus the 2 s quick mix
 
@@ -592,3 +598,60 @@ def test_block_activity_follows_the_running_transition():
     assert act()[:2] == [1.0, 1.0] and act()[2] == pytest.approx(0.5, abs=0.05)
     sim.run(until=lambda: e.state is State.PLAYING)
     assert e.block_activity(sim.now) == {}
+
+
+def played(sim):
+    return [x.played for x in sim.engine.session.setlist]
+
+
+def test_songs_that_went_on_air_are_marked_played():
+    sim, _ = three_songs()
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 0 and sim.engine.state is State.TRANSITION)
+    sim.run(1.5)
+    assert played(sim) == [True, True, False]  # the incoming song counts as soon as it is heard
+    sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)
+    sim.run(2)
+    assert played(sim) == [True, True, True]
+
+
+def test_a_played_song_is_skipped():
+    sim, (a, b, c) = three_songs()
+    sim.engine.session.setlist[1].played = True
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.TRANSITION)
+    assert sim.loaded[2] == c
+    sim.run(until=lambda: sim.engine.state is State.PLAYING and sim.engine.index == 2)
+
+
+def test_a_setlist_song_played_by_hand_is_skipped_afterwards():
+    sim, (a, b, c) = three_songs()
+    e = sim.engine
+    sim.loaded[1], sim.xf, sim.playing[1], sim.pos[1] = b, 0.0, True, 5.0  # Manual: song 2 by hand
+    sim.run(3)
+    assert played(sim) == [False, True, False]
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    assert e.index == 1 and sim.loaded[2] == c
+
+
+def test_preview_marks_nothing():
+    sim, _ = three_songs()
+    sim.engine.set_auto(True)
+    sim.engine.set_preview(0)
+    sim.run(until=lambda: sim.engine.state is State.TRANSITION)
+    sim.run(until=lambda: sim.engine.state is State.READY)
+    assert played(sim) == [False, False, False]
+
+
+def test_back_to_automatic_after_the_last_played_song_does_not_replay_it():
+    sim, (a, b, c) = three_songs()
+    e = sim.engine
+    e.session.setlist[0].played = True  # it played, then stopped: nothing on the decks plays now
+    e.set_auto(True)
+    sim.run(until=lambda: any(isinstance(x, Load) for _, x in sim.sent))
+    assert next(x for _, x in sim.sent if isinstance(x, Load)).search_text == b.search_text
+
+
+def test_played_is_not_saved():
+    assert "played" not in Entry("x", None, True).to_dict()

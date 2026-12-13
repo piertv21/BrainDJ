@@ -188,8 +188,11 @@ class Controller(QObject):
             self.save_soon()
         self.calibrated.emit(found)
 
-    def play_setlist(self, index: int = 0, from_song_start: bool = False) -> None:
-        """Play button of the setlist card (first song) or "Avvia playlist da qui" (that row, from 0:00): Automatic."""
+    def play_setlist(self, index: int | None = None, from_song_start: bool = False) -> None:
+        """Play button of the setlist card (first song not played yet) or "Avvia playlist da qui" (that row, from 0:00,
+        even if played): Automatic."""
+        if index is None:
+            index = next((i for i, x in enumerate(self.session.setlist) if not x.played), 0)
         if self.engine.preview:  # the setlist plays on, it does not loop one transition
             self.engine.set_preview(None)
         self.engine.start(index, from_song_start)
@@ -200,8 +203,10 @@ class Controller(QObject):
         """New order/content: the engine keeps following the entry that is currently playing."""
         old, e = self.session.setlist, self.engine
         cur = old[e.index] if 0 <= e.index < len(old) else None
+        to = old[e._to] if e._to is not None and e._to < len(old) else None  # a running transition's incoming entry
         self.session.setlist = entries
         e.index = next((i for i, x in enumerate(entries) if x is cur), min(e.index, max(len(entries) - 1, 0)))
+        e._to = next((i for i, x in enumerate(entries) if x is to), None)
         e.on_setlist_changed()
         self.save_soon()
         self.changed.emit()

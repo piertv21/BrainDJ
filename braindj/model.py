@@ -49,6 +49,7 @@ class Transition:
 class Entry:
     path: str
     transition: Transition | None = None  # None for the last track
+    played: bool = field(default=False, compare=False)  # went on air in this run of BrainDJ: skipped, never saved
 
     def to_dict(self) -> dict:
         return {"path": self.path, "transition": self.transition.to_dict() if self.transition else None}

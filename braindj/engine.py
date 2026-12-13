@@ -55,6 +55,7 @@ class _Deck:
     length_t: float = -1.0
     bpm: float | None = None
     seen: bool = False
+    since: float = 0.0  # when it last started playing
     recent: deque = field(default_factory=lambda: deque(maxlen=SAMPLE_WINDOW))  # (pos, t) since it last started or seeked
 
     def est(self, now: float, ratio: float) -> float | None:
@@ -135,7 +136,10 @@ class Engine:
         self._restart = False  # start() asked to begin the setlist: stop what plays, then load the entry
         self._first_cue = CueRef("start_cue")  # where the first song of start() begins
         self._hold_until = float("-inf")  # after those pauses, ignore the last samples that still show motion
-        self.foreign: Track | None = None  # the current deck plays a song not in the setlist: after it, entry index + 1
+        self.foreign: Track | None = None  # the current deck plays a song not in the setlist: after it, after(index)
+        self._to: int | None = None  # running transition: the entry coming in
+        self._to_track: Track | None = None
+        self._chosen = False  # start() picked the entry: play it even if it was played already
 
     # ---- control ----
     def set_auto(self, auto: bool) -> None:
@@ -164,6 +168,7 @@ class Engine:
         self.auto = True
         self._restart = True
         self._sched, self._job, self.alarm, self.state, self.foreign = [], None, None, State.IDLE, None
+        self._chosen = True
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
 
@@ -191,13 +196,13 @@ class Engine:
 
     def _next_key(self) -> tuple[str, int | None] | None:
         """What the preload puts on the free deck: the next song and the cue it starts from."""
-        if not 0 <= self.index + 1 < len(self.session.setlist):
+        if (k := self._next()) is None:
             return None
-        return self.session.setlist[self.index + 1].path, self.transition(self.index).incoming_cue.cue_num
+        return self.session.setlist[k].path, self.transition(self.index).incoming_cue.cue_num
 
     def countdown(self, now: float) -> float | None:
         """Seconds until the next transition starts, or None."""
-        if self.state in (State.IDLE, State.TRANSITION) or self._track(self.index + 1) is None:
+        if self.state in (State.IDLE, State.TRANSITION) or self._track(self._next()) is None:
             return None
         d = self.decks[self.cur_deck]
         est = d.est(now, self._ratio(self.cur_deck))
@@ -226,6 +231,8 @@ class Engine:
                 self.log(f"Seek rilevato su Deck {'AB'[n - 1]} ({pos - est:+.1f}s)")
                 d.recent.clear()
             else:
+                if d.moved and not d.playing:
+                    d.since = now
                 d.playing, d.moved = d.moved, True
         d.recent.append((pos, now))
         d.seen = d.seen or d.playing or (d.pos is not None and not d.moved)  # play state known: still, or moved twice
@@ -236,6 +243,7 @@ class Engine:
         out: list = []
         if self._t0 is None:
             self._t0 = now
+        self._mark_played()
         if not self.auto:
             return out
         self._watch_telemetry(now, out)
@@ -279,6 +287,11 @@ class Engine:
             self._resync(now, playing, out)
         elif self.session.setlist and not self.alarm:
             self.index = min(max(self.index, 0), len(self.session.setlist) - 1)
+            if self.session.setlist[self.index].played and not self._chosen:  # back to Automatic after the last song
+                if (k := self.after(self.index)) is None:
+                    return
+                self.index = k
+            self._chosen = False
             self.cur_deck = 1
             track = self._track(self.index)
             if track is None:
@@ -299,7 +312,7 @@ class Engine:
                     self.index, self.cur_deck, self.foreign = k, o, None
                     self.log(f"Ripresa a metà mix: chiudo la transizione verso il Deck {'AB'[2 - o]}")
                     out.append(f"d{3 - o}.reset")  # filter/EQ/stems the interrupted blocks left on the incoming track
-                    self._begin_transition(now, out, [Block("crossfader", {"to": "incoming"}, "over", FINISH_MIX_S)])
+                    self._begin_transition(now, out, [Block("crossfader", {"to": "incoming"}, "over", FINISH_MIX_S)], k + 1)
                     return
         if len(playing) == 2:  # both playing: the deck the crossfader opens toward is the current one
             xf = 50.0 if self.xf is None else self.xf
@@ -314,7 +327,8 @@ class Engine:
         else:
             # not in the setlist (put on by hand): let it play, then mix into the entry after the last one played
             self.foreign = track or Track("", i18n.tr("Brano fuori libreria"), "", d.length, d.bpm, None, (), None)
-            after = f"alla fine mixo nel brano n. {self.index + 2}" if self._track(self.index + 1) else "nessun brano dopo"
+            k = self._next()
+            after = "nessun brano dopo" if k is None else f"alla fine mixo nel brano n. {k + 1}"
             self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda «{self.foreign.title}», fuori scaletta: {after}")
         self.state = State.PLAYING
 
@@ -350,7 +364,7 @@ class Engine:
         self.log("ALLARME: " + msg)
 
     def _playing(self, now, out) -> None:
-        nxt = self._track(self.index + 1)
+        nxt = self._track(self._next())
         other = 3 - self.cur_deck
         od = self.decks[other]
         if (self.state is State.PLAYING and nxt and not self._job and not self.alarm and od.seen
@@ -391,8 +405,10 @@ class Engine:
             self.log("Prossimo brano pronto: il mix parte ora, in ritardo")
         self._begin_transition(now, out)
 
-    def _begin_transition(self, now, out, blocks: list[Block] | None = None) -> None:
+    def _begin_transition(self, now, out, blocks: list[Block] | None = None, to: int | None = None) -> None:
         tr, o = self.transition(self.index), self.cur_deck
+        self._to = to if to is not None else self._next()
+        self._to_track = self._track(self._to)
         if blocks is None:
             blocks = self._with_safe_sync(tr.blocks)
             # the blocks the editor shows: the same list, minus the sync blocks a BPM mismatch dropped
@@ -436,8 +452,10 @@ class Engine:
         if left:
             self.log(f"Fine transizione: filtro/EQ del Deck {'AB'[2 - o]} tornano neutri")
         self._pause_t = now
-        self.foreign = None
-        self.index += 1
+        if self._to is None:  # the incoming entry was removed from the setlist during the mix: it plays on anyway
+            self.foreign = self._to_track
+        else:
+            self.foreign, self.index = None, self._to
         self.cur_deck = 3 - o
         self.state = State.PLAYING
         self.log(f"Transizione finita: ora in onda il brano n. {self.index + 1} sul Deck {'AB'[self.cur_deck - 1]}")
@@ -445,7 +463,7 @@ class Engine:
     def _preview_rewind(self, now) -> list:
         """Preview: incoming deck back to its start cue (paused), outgoing PREVIEW_PREROLL_S before the transition."""
         o, i = self.cur_deck, 3 - self.cur_deck
-        cur, nxt, tr = self._track(self.index), self._track(self.index + 1), self.transition(self.index)
+        cur, nxt, tr = self._track(self.index), self._track(self._next()), self.transition(self.index)
         preroll = self.session.preview_preroll_s
         target = max(self._start_at(self.index) - preroll, 0.0)
         self._preview_armed, self._missed, self.state = True, None, State.READY
@@ -488,7 +506,7 @@ class Engine:
         return self.decks[self.cur_deck].bpm or (track.bpm if track else None)
 
     def _with_safe_sync(self, blocks: list[Block], quiet: bool = False) -> list[Block]:
-        a, b = self._bpm_now(), self._track(self.index + 1)  # the incoming deck is at its own tempo (pitch reset on preload)
+        a, b = self._bpm_now(), self._track(self._next())  # the incoming deck is at its own tempo (pitch reset on preload)
         if sync_ok(a, b and b.bpm):
             return blocks
         if not quiet and wants_sync(blocks):
@@ -503,7 +521,30 @@ class Engine:
             head_dropped = False
         return out
 
-    def _track(self, i: int) -> Track | None:
+    def after(self, i: int) -> int | None:
+        """The first setlist entry after i that has not been played: the next song."""
+        return next((k for k in range(i + 1, len(self.session.setlist)) if not self.session.setlist[k].played), None)
+
+    def following(self, i: int) -> int | None:
+        """The entry played after entry i (for the UI)."""
+        return self._next() if i == self.index else self.after(i)
+
+    def _next(self) -> int | None:
+        """The entry that follows the current one (fixed while a transition runs: the incoming one is played by then)."""
+        return self._to if self.state is State.TRANSITION else self.after(self.index)
+
+    def _mark_played(self) -> None:
+        """A setlist song on air is played. Its length must be sampled after it started: a song loaded just before
+        play still reports the old song's length for a moment. The preview loop plays nothing for real."""
+        if self.preview:
+            return
+        for n, d in self.decks.items():
+            if d.playing and d.length_t > d.since and not self._inaudible(n) and (k := self.identify(n)[0]) is not None:
+                self.session.setlist[k].played = True
+
+    def _track(self, i: int | None) -> Track | None:
+        if i is None:
+            return None
         if self.foreign and i == self.index:
             return self.foreign
         if 0 <= i < len(self.session.setlist):
@@ -517,7 +558,7 @@ class Engine:
 
     def _ratio(self, n: int) -> float:
         """Playback speed vs the original tempo (for extrapolating the position)."""
-        track = self._track(self.index if n == self.cur_deck else self.index + 1)
+        track = self._track(self.index if n == self.cur_deck else self._next())
         bpm = self.decks[n].bpm
         r = bpm / track.bpm if track and track.bpm and bpm else 1.0
         return r if 0.5 < r < 2 else 1.0
@@ -562,7 +603,7 @@ class Engine:
         A song listed twice: the entry nearest `want` (default: where deck n is expected)."""
         found = {t.path: t for t in self._matches(n)}
         if want is None:
-            want = self.index if n == self.cur_deck else self.index + 1
+            want = self.index if n == self.cur_deck else (self._next() or self.index + 1)
         hits = [i for i, e in enumerate(self.session.setlist) if e.path in found]
         if hits:
             i = min(hits, key=lambda i: abs(i - want))

@@ -519,7 +519,7 @@ class MainWindow(QMainWindow):
             playing = d.playing
             on_air = playing and (e.xf is None or (e.xf <= 50 if n == 1 else e.xf >= 50))
             mark = countdown = None
-            if track and idx is not None and idx + 1 < len(entries):
+            if track and idx is not None and e.following(idx) is not None:
                 mark = transition_start(track, e.transition(idx))
                 if n == e.cur_deck and e.state is not State.IDLE:
                     countdown = e.countdown(now)
@@ -547,6 +547,7 @@ class MainWindow(QMainWindow):
             self.search.set_used({x.path for x in entries})
         else:
             self.setlist.set_current(e.index, on_air)  # a song change only moves the highlight
+        self.setlist.set_played({i for i, x in enumerate(entries) if x.played})
 
     @staticmethod
     def _state_badge(e) -> tuple[str, str]:
@@ -565,12 +566,14 @@ class MainWindow(QMainWindow):
             base, cur = self.setlist.selected_row() or 0, 1  # nothing plays: follow the selected row
             # (while Automatic starts the setlist, e.g. "Avvia playlist da qui", its row is the truth)
         for n, ed in self.editors.items():
-            row = base if n == cur else base + 1
-            key = (row, *(id(entries[r]) if r < len(entries) else None for r in (row, row + 1)), id(lib))
+            row = base if n == cur else e.following(base)  # played songs are skipped
+            after = e.following(row) if row is not None else None
+            key = (row, after, *(id(entries[r]) if r is not None and r < len(entries) else None for r in (row, after)),
+                   id(lib))
             if self._editor_keys.get(n) == key:
                 continue
             self._editor_keys[n] = key
-            entry = entries[row] if row < len(entries) else None
+            entry = entries[row] if row is not None and row < len(entries) else None
             track = lib.get(entry.path) if entry else None
-            nxt = lib.get(entries[row + 1].path) if entry and row + 1 < len(entries) else None
+            nxt = lib.get(entries[after].path) if entry and after is not None else None
             ed.show_entry(entry, track, nxt, n, self.ctl.all_profiles(), self.ctl.session.default_profile)

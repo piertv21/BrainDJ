@@ -599,3 +599,29 @@ def test_editor_warns_when_sync_will_be_skipped(window):
     assert not ed.sync_warn.isHidden() and "130 → 90" in ed.sync_warn.text()
     ed.show_entry(Entry(a.path), replace(a, bpm=100.0), replace(b, bpm=110.0), 1, profiles)
     assert ed.sync_warn.isHidden()
+
+
+def test_played_rows_are_darkened_and_play_starts_after_them(window):
+    from braindj.ui import setlist as S
+    entries = window.ctl.session.setlist
+    assert len(entries) >= 2
+    entries[0].played = True
+    window.refresh()
+    assert window.setlist.model.item(0, S.TITLE).data(S.PLAYED_ROLE)
+    assert not window.setlist.model.item(1, S.TITLE).data(S.PLAYED_ROLE)
+    window.ctl.play_setlist()
+    assert window.ctl.engine.index == 1
+    window.ctl.play_setlist(0, from_song_start=True)  # "Avvia playlist da qui": that row, even if played
+    assert window.ctl.engine.index == 0
+
+
+def test_removing_the_incoming_song_during_a_mix_keeps_it_playing(window):
+    from braindj.engine import State
+    e, ctl = window.ctl.engine, window.ctl
+    e.state, e.index, e.cur_deck, e._to = State.TRANSITION, 0, 1, 1
+    e._to_track = e._track(1)
+    ctl.remove_rows([1])
+    assert e._to is None
+    e._sched, e._end = [], 0.0
+    e._run_transition(1.0, [])
+    assert e.state is State.PLAYING and e.cur_deck == 2 and e.foreign is not None

@@ -12,6 +12,7 @@ from braindj.i18n import tr
 
 CURRENT_ROLE = Qt.UserRole + 2  # True on the cells of the row the engine is on
 LOCKED_ROLE = Qt.UserRole + 3  # True on the trash cell of the row on air: it cannot be removed
+PLAYED_ROLE = Qt.UserRole + 4  # True on the cells of a song already played: darkened, the engine skips it
 HEADERS = ["", "#", "Titolo", "Artista", "Durata", "BPM", "Mix", ""]
 GRIP, NUM, TITLE, ARTIST, LENGTH, BPM, MIX, TRASH = range(8)
 ROW_H, COVER = 56, 40
@@ -31,6 +32,8 @@ class _RowDelegate(QStyledItemDelegate):
             c.setAlpha(60)
             painter.fillRect(option.rect, c)
         super().paint(painter, option, index)
+        if index.data(PLAYED_ROLE):
+            painter.fillRect(option.rect, QColor(0, 0, 0, 120))
         if index.column() == TRASH:
             locked = bool(index.data(LOCKED_ROLE))
             box = QRectF(0, 0, 30, 30)
@@ -78,6 +81,7 @@ class SetlistView(QFrame):
         self._follow: int | None = None  # id of an entry that was just moved: keep it selected
         self._lib: dict[str, library.Track] = {}
         self._current: tuple[int | None, int | None] = (None, None)
+        self._played: set[int] = set()
         self.model = QStandardItemModel(0, len(HEADERS))
         self.model.setHorizontalHeaderLabels([tr(h) for h in HEADERS])
         self.table = _Table()
@@ -167,7 +171,7 @@ class SetlistView(QFrame):
                 if not t:
                     it.setForeground(QBrush(QColor(theme.tok("bad"))))
             self.model.appendRow(items)
-        self._current = (None, None)
+        self._current, self._played = (None, None), set()
         self.set_current(current, on_air)
         self._apply_filter()
         self.table.setUpdatesEnabled(True)
@@ -191,6 +195,16 @@ class SetlistView(QFrame):
             trash.setData(row == on_air, LOCKED_ROLE)
             trash.setData(tr("In onda: non si può togliere") if row == on_air else tr("Rimuovi dalla scaletta"),
                           Qt.AccessibleTextRole)  # no tooltip: it popped up on every hover
+
+    def set_played(self, rows: set[int]) -> None:
+        """Darken the rows of the songs already played, without rebuilding the table."""
+        if rows == self._played:
+            return
+        for row in rows ^ self._played:
+            for col in range(len(HEADERS)):
+                if item := self.model.item(row, col):
+                    item.setData(row in rows, PLAYED_ROLE)
+        self._played = set(rows)
 
     def _apply_filter(self) -> None:
         words = self.filter.text().lower().split()
