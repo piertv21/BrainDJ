@@ -64,6 +64,9 @@ TELEMETRY_SLOW = (  # ids 3 and 4 were the unused position fractions: every quer
 # Recording a hand-made mix: the knobs BrainDJ's blocks drive, read every TELEMETRY_REC_MS but sent only when they
 # change (the slow loop pauses meanwhile), so a still mixer costs nothing on the wire.
 TELEMETRY_REC_MS = 200
+# (effect block's effect, query: on or off). The FX Fade pads HP 8 / LP 8 run the "filter hp" / "filter lp" effects.
+REC_FX = tuple((suffix, f"effect_active '{fx}'") for suffix, fx in EFFECTS) + (
+    ("hp8", "effect_active 'filter hp'"), ("lp8", "effect_active 'filter lp'"), ("loop_out", "padfx 'loop out'"))
 TELEMETRY_REC = ((20, 0, "rec_xf", "crossfader"),) + tuple(
     (base + k, n, field, f"deck {n} {query}")
     for n, base in ((1, 21), (2, 41))
@@ -72,7 +75,7 @@ TELEMETRY_REC = ((20, 0, "rec_xf", "crossfader"),) + tuple(
         *[(f"rec_stem_{s}", f"stem '{s}'") for s in STEMS],
         ("rec_pitch", "get_pitch"), ("rec_bpm", "get_bpm"), ("rec_loop", "get_active_loop"),
         ("rec_key", "get_key_modifier"),
-        *[(f"rec_fx_{suffix}", f"effect_active '{fx}'") for suffix, fx in EFFECTS],
+        *[(f"rec_fx_{suffix}", query) for suffix, query in REC_FX],
     ])
 )
 TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW + TELEMETRY_REC

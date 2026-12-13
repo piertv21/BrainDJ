@@ -14,7 +14,7 @@ from .i18n import tr
 from .library import Track
 from .model import CueRef, Transition
 from .profiles import CUSTOM
-from .vdj.shortcuts import EFFECTS, TELEMETRY_REC_MS
+from .vdj.shortcuts import REC_FX, TELEMETRY_REC_MS
 
 GAP_S = 0.6  # changes of one knob closer than this are one move
 RAMP_MIN_S = 0.4  # a move at least this long becomes a ramp ("in X s")
@@ -48,15 +48,24 @@ def _at(trace: list, base, t: float):
     return v
 
 
+def _dir(a, b) -> tuple:
+    """Direction of each component from a to b (numbers or tuples of numbers): 1, 0 or -1."""
+    a, b = (a, b) if isinstance(a, tuple) else ((a,), (b,))
+    return tuple((y > x) - (y < x) for x, y in zip(a, b))
+
+
 def _moves(trace: list, start, same) -> list[tuple[float, float, object]]:
-    """(first change, last change, final value) of each move; a move that ends where it began is dropped."""
-    out, group = [], []
+    """(first change, last change, final value) of each move: changes closer than GAP_S, split where the knob turns
+    back (a sweep up and down is two moves). A move that ends where it began is dropped. Values must be quantized."""
+    out, group, sign = [], [], ()
     for t, v in trace + [(math.inf, None)]:
-        if group and t - group[-1][0] > GAP_S:
+        d = _dir(group[-1][1], v) if group and v is not None else ()
+        if group and (t - group[-1][0] > GAP_S or any(a * b < 0 for a, b in zip(sign, d))):
             if not same(group[-1][1], start):
                 out.append((group[0][0], group[-1][0], group[-1][1]))
-            start, group = group[-1][1], []
+            start, group, sign = group[-1][1], [], ()
         group.append((t, v))
+        sign = tuple(b or a for a, b in zip(sign, d)) if sign else d
     return out
 
 
@@ -112,7 +121,8 @@ class Recorder:
         base, trace = self._trace(n, field, scale)
         if base is None:
             return
-        for t0, t1, v in _moves(trace, base, lambda a, b: _q(a, step) == _q(b, step)):
+        trace = [(t, _q(v, step)) for t, v in trace]
+        for t0, t1, v in _moves(trace, _q(base, step), lambda a, b: a == b):
             ramp = t1 - t0 >= RAMP_MIN_S
             t = t0 - POLL_S if ramp else t0
             block = sync(n, t0, t1) if sync else None
@@ -155,14 +165,13 @@ class Recorder:
         bases = [self._trace(n, f)[0] for f in names]
         if all(b is None for b in bases):
             return
-        cur = [50.0 if b is None else b * 100 for b in bases]
+        cur = [50.0 if b is None else _q(b * 100, 5) for b in bases]
         base, trace = tuple(cur), []
         for t, k, v in sorted((t, k, v) for k, f in enumerate(names) for t, v in self.changes.get((n, f), [])):
-            cur[k] = v * 100
+            cur[k] = _q(v * 100, 5)
             trace.append((t, tuple(cur)))
         cut = False  # the bass stem alone is off: replayed as the filter cutting the bass
-        near = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) < 5
-        for t0, t1, v in _moves(trace, base, near):
+        for t0, t1, v in _moves(trace, base, lambda a, b: a == b):
             even = _knob_moved(v)
             block, ramp = self._stem_block(n, v, [] if even else notes), t1 - t0 >= RAMP_MIN_S
             if block.type == "stems" and block.params["mode"] == "reset" and cut:
@@ -204,7 +213,7 @@ class Recorder:
                 events += [_Event(t, 0.0, Block("key", {"deck": spec, "action": "up" if v > prev else "down"}))
                            for _ in range(abs(v - prev))]
             prev = v
-        for suffix, _ in EFFECTS:
+        for suffix, _ in REC_FX:
             prev, trace = self._trace(n, f"fx_{suffix}")
             for t, v in trace:
                 on = v >= 0.5

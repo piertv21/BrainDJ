@@ -6,7 +6,7 @@ import pytest
 from braindj.blocks import Block, duration
 from braindj.library import Cue, Track
 from braindj.recorder import Recorder, _Event, layout
-from braindj.vdj.shortcuts import EFFECTS
+from braindj.vdj.shortcuts import REC_FX
 
 OUT = Track("C:\\out.mp3", "out", "a", 200.0, 120.0, None, (Cue(1, 2.0), Cue(2, 120.0)), None)
 IN = Track("C:\\in.mp3", "in", "a", 200.0, 120.0, None, (Cue(1, 4.0), Cue(2, 150.0)), None)
@@ -24,7 +24,7 @@ class Mix:
         for n in (1, 2):
             base.update({(n, f): 0.5 for f in ("filter", "eq_mid", "stem_Vocal", "stem_Instru", "stem_Bass")})
             base.update({(n, "pitch"): 0.0, (n, "bpm"): 120.0, (n, "loop"): 0.0, (n, "key"): 0.0})
-            base.update({(n, f"fx_{s}"): 0.0 for s, _ in EFFECTS})
+            base.update({(n, f"fx_{s}"): 0.0 for s, _ in REC_FX})
         base.update(start or {})
         for (n, f), v in base.items():
             self.rec.sample(0.0, n, f"rec_{f}", v)
@@ -206,3 +206,24 @@ def test_bass_stem_off_and_back_is_the_filter():
     assert [(x.type, x.params) for x in m.result()[0].blocks] == [
         ("filter", {"deck": "incoming", "pct": 75.0}), ("filter", {"deck": "incoming", "pct": 50})]
 
+
+def test_sweep_up_and_back_is_two_moves():
+    m = Mix()
+    m.ramp(2, "filter", 1.0, 3.0, 0.5, 0.8)  # no pause at the top: it used to be one move ending where it began
+    m.ramp(2, "filter", 3.0, 5.0, 0.8, 0.5)
+    m.run_to(6.0)
+    b = m.result()[0].blocks
+    assert [(x.type, x.params["pct"], x.timing) for x in b] == [("filter", 80.0, "over"), ("filter", 50.0, "over")]
+    assert duration(b) == pytest.approx(4.0, abs=0.3)
+
+
+def test_fx_fade_pads_are_recorded():
+    m = Mix()
+    m.at(1.0, 1, "fx_hp8", 1.0)
+    m.at(3.0, 1, "fx_hp8", 0.0)
+    m.at(4.0, 2, "fx_loop_out", 1.0)
+    m.run_to(5.0)
+    assert [(x.type, x.params) for x in m.result()[0].blocks] == [
+        ("effect", {"deck": "outgoing", "effect": "hp8", "on": True}),
+        ("effect", {"deck": "outgoing", "effect": "hp8", "on": False}),
+        ("effect", {"deck": "incoming", "effect": "loop_out", "on": True})]
