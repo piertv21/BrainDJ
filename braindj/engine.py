@@ -283,7 +283,7 @@ class Engine:
         """The setlist entry whose song has this length (the one nearest the saved index)."""
         cands = [i for i, e in enumerate(self.session.setlist)
                  if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
-        return min(cands, key=lambda i: abs(i - self.index)) if cands else None
+        return min(cands, key=lambda i: (self._length_miss(i, length), abs(i - self.index))) if cands else None
 
     def _resync(self, now, playing: list[int], out) -> None:
         if len(playing) == 2:  # two consecutive songs playing: a mix was left half-done, close it
@@ -534,4 +534,9 @@ class Engine:
         want = self.index if n == self.cur_deck else self.index + 1
         cands = [i for i, e in enumerate(self.session.setlist)
                  if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
-        return min(cands, key=lambda i: abs(i - want)) if cands and length > 0 else None
+        return min(cands, key=lambda i: (self._length_miss(i, length), abs(i - want))) if cands and length > 0 else None
+
+    def _length_miss(self, i: int, length: float) -> float:
+        """0 when VirtualDJ's length (rounded to the second) is this entry's own rounded length: of two songs that
+        last 223.5 s and 224.6 s, a reported 224 is the first one, whatever the setlist order."""
+        return abs(round(self.library[self.session.setlist[i].path].length) - length)

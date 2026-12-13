@@ -388,6 +388,14 @@ def test_sync_check_uses_the_tempo_the_outgoing_deck_plays_at():
     assert e._with_safe_sync(blocks) == blocks
 
 
+def test_songs_of_almost_the_same_length_are_told_apart():
+    a, b = track("roar", length=223.54), track("worth it", length=224.57)
+    e = Engine(Session(setlist=[Entry(a.path), Entry(b.path)], index=1), {a.path: a, b.path: b})
+    assert e._entry_with_length(224.0) == 0  # VirtualDJ rounds: 223.54 -> 224, 224.57 -> 225
+    e.decks[1].length = 224.0
+    assert e.deck_index(1) == 0
+
+
 def test_seek_commands_anchor_on_the_nearest_cue():
     t = track("x", length=200.0, cues=((3, 10.0), (1, 150.0)))
     assert seek_commands(1, t, 143.0) == ["d1.goto_cue1"] + ["d1.seek_back1"] * 7
