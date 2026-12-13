@@ -129,6 +129,13 @@ def test_play_button_always_starts_from_the_first_song(window):
     assert window.auto.isChecked()
 
 
+def test_play_button_ends_a_running_preview(window):
+    window.ctl.set_preview(window.ctl.session.setlist[1])
+    assert window.ctl.engine.preview
+    window.setlist.play.click()
+    assert not window.ctl.engine.preview and window.ctl.engine.index == 0
+
+
 def test_start_playlist_from_a_row(window):
     window.setlist.play_from_requested.emit(2)  # what "Avvia playlist da qui" emits for the third row
     assert window.ctl.engine.auto and window.ctl.engine.index == 2

@@ -1,5 +1,6 @@
 """Qt wiring: controller (engine + bridge + OS2L + persistence) and application entry point."""
 import logging
+import logging.handlers
 import os
 import subprocess
 import sys
@@ -189,6 +190,8 @@ class Controller(QObject):
 
     def play_setlist(self, index: int = 0, from_song_start: bool = False) -> None:
         """Play button of the setlist card (first song) or "Avvia playlist da qui" (that row, from 0:00): Automatic."""
+        if self.engine.preview:  # the setlist plays on, it does not loop one transition
+            self.engine.set_preview(None)
         self.engine.start(index, from_song_start)
         self.session.auto_mode = True
         self.save_soon()
@@ -247,7 +250,8 @@ def setup_logging() -> None:
     root = logging.getLogger("braindj")
     root.setLevel(logging.INFO)
     config.DATA_DIR.mkdir(parents=True, exist_ok=True)
-    fh = logging.FileHandler(config.LOG_PATH, encoding="utf-8")
+    # bounded: with VirtualDJ closed a failed telemetry restart is logged every few seconds
+    fh = logging.handlers.RotatingFileHandler(config.LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     root.addHandler(fh)
 
