@@ -103,7 +103,8 @@ class SetlistView(QFrame):
         self.table.clicked.connect(self._clicked)
         self.table.verticalHeader().setDefaultSectionSize(ROW_H)
         self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
-        for col, w in ((GRIP, 44), (NUM, 32), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
+        num_w = self.table.fontMetrics().horizontalAdvance("000") + 28  # three digits + the cell padding
+        for col, w in ((GRIP, 44), (NUM, num_w), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
             self.table.setColumnWidth(col, w)
         play = self.play = QPushButton(tr("▶  Avvia playlist"))
         play.setObjectName("play")
