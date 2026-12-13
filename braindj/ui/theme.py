@@ -61,7 +61,7 @@ QFrame#card[glow="ok"] {{ border-color: {t['ok']}; }}
 QFrame#card[glow="warn"] {{ border-color: {t['warn']}; }}
 QLabel[muted="true"] {{ color: {t['muted']}; }}
 QLabel#countdown {{ color: {t['warn']}; }}
-QLabel#logo {{ font-size: 20pt; font-weight: 800; }}
+QLabel#logo {{ font-size: 23pt; font-weight: 800; }}
 QLabel#section {{ font-size: 12pt; font-weight: 700; }}
 QLabel#tag {{ background: {t['hover']}; color: {t['muted']}; border-radius: 6px; padding: 1px 8px; font-size: 8pt;
     font-weight: 800; letter-spacing: 1px; }}
