@@ -114,6 +114,7 @@ class Sim:
                 t = self.loaded[n]
                 e.on_sample(self.now, n, "length_ms", round(t.length * 1000) if t else 0)
                 e.on_sample(self.now, n, "bpm", t.bpm if t else 120.0)
+                e.on_sample(self.now, n, "base_bpm", t.bpm if t else 120.0)
             e.on_sample(self.now, 0, "crossfader", self.xf / 100)
         for cmd in e.tick(self.now):
             self.apply(cmd)
@@ -402,8 +403,9 @@ def test_sync_check_uses_the_tempo_the_outgoing_deck_plays_at():
     assert e._with_safe_sync(blocks) == blocks
 
 
-def _on_deck(e, n, length, bpm):
+def _on_deck(e, n, length, bpm, base=None):
     e.decks[n].length, e.decks[n].length_t, e.decks[n].bpm = length, 0.0, bpm
+    e.decks[n].base_bpm = base or bpm
 
 
 def test_songs_a_tenth_of_a_second_apart_are_told_apart():
@@ -418,8 +420,23 @@ def test_songs_a_tenth_of_a_second_apart_are_told_apart():
 def test_songs_of_the_same_length_are_told_apart_by_tempo():
     a, b = track("fireball", length=146.7501, bpm=126.01), track("noventa", length=146.7501, bpm=100.0)
     e = Engine(Session(setlist=[Entry(a.path), Entry(b.path)]), {t.path: t for t in (a, b)})
-    _on_deck(e, 1, 146.750, 104.0)  # pitched up 4%
+    _on_deck(e, 1, 146.750, 104.0, base=100.0)  # pitched up 4%
     assert e.identify(1) == (1, b)
+
+
+def test_pitch_does_not_turn_a_song_into_another_of_the_same_length():
+    calma, ladies = track("con calma", length=193.2, bpm=94.0), track("single ladies", length=193.21, bpm=97.0)
+    e = Engine(Session(setlist=[Entry(calma.path), Entry(ladies.path)]), {t.path: t for t in (calma, ladies)})
+    _on_deck(e, 1, 193.2, 98.7, base=94.0)  # pitched up 5%: it now plays faster than the other song
+    assert e.identify(1) == (0, calma)
+    assert e._ratio(1) == pytest.approx(1.05)
+
+
+def test_the_speed_comes_from_the_deck_even_if_it_holds_another_song():
+    a, b = track("alpha one", bpm=120.0), track("bravo two", bpm=90.0)
+    e = Engine(Session(setlist=[Entry(a.path), Entry(b.path)]), {t.path: t for t in (a, b)})
+    _on_deck(e, 1, b.length, 94.5, base=90.0)  # the setlist expects alpha on deck 1, bravo plays +5%
+    assert e._ratio(1) == pytest.approx(1.05)
 
 
 def test_a_song_outside_the_setlist_is_not_taken_for_one_in_it():

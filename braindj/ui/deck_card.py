@@ -189,8 +189,8 @@ class DeckCard(QFrame):
             self.style().unpolish(self)
             self.style().polish(self)
 
-    def show_view(self, track, pos, length, bpm, playing, countdown, mark, on_air: bool) -> None:
-        """track may be None (a song that is not in the setlist); pos/length/bpm come from telemetry."""
+    def show_view(self, track, pos, length, bpm, base_bpm, playing, countdown, mark, on_air: bool) -> None:
+        """track may be None (a song that is not in the setlist); pos/length/bpm/base_bpm come from telemetry."""
         shown = (track.path if track else None, bool(length), theme.current())
         if shown != self._shown_track:
             self._shown_track, self._track = shown, track
@@ -210,7 +210,8 @@ class DeckCard(QFrame):
         theme.set_badge(self.live, tr("IN ONDA") if on_air else ("PLAY" if playing else "STOP"),
                         "ok" if on_air else ("warn" if playing else "off"))
         theme.set_badge(self.key, track.camelot or "key –" if track else "key –", "off")
-        pitch = round((bpm / track.bpm - 1) * 100, 1) + 0.0 if track and track.bpm and bpm else None  # + 0.0: no "-0.0%"
+        base = base_bpm or (track.bpm if track else None)
+        pitch = round((bpm / base - 1) * 100, 1) + 0.0 if base and bpm else None  # + 0.0: no "-0.0%"
         theme.set_badge(self.pitch, "pitch –" if pitch is None else f"pitch {pitch:+.1f}%", "off")
 
     def _fit_live(self) -> None:

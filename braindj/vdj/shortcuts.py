@@ -56,6 +56,9 @@ TELEMETRY_SLOW = (  # ids 3 and 4 were the unused position fractions: every quer
     (7, 1, "bpm", "deck 1 get_bpm"),
     (8, 2, "bpm", "deck 2 get_bpm"),
     (9, 0, "crossfader", "crossfader"),
+    # the song's own tempo, which pitch does not move: what identifies the song against the library
+    (10, 1, "base_bpm", "deck 1 get_bpm 'absolute'"),
+    (11, 2, "base_bpm", "deck 2 get_bpm 'absolute'"),
 )
 TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW
 

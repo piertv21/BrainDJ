@@ -16,7 +16,7 @@ from .model import CueRef, Entry, Session, Transition
 from .profiles import BUILTIN
 
 LENGTH_TOLERANCE_S = 0.05  # telemetry song length (ms) vs database.xml's SongLength
-TEMPO_STEP = 0.03  # identify: a 3% tempo gap (pitch, sync) weighs like a length 50 ms off
+TEMPO_STEP = 0.03  # identify: a 3% gap between the song's own tempo and the library's weighs like a length 50 ms off
 SAME_SONG_MISS = 0.1  # identify: matches this close to the best are copies of one song (another folder)
 SYNC_MAX_RATIO = 1.25  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple (130 vs 90 went to 180): do not sync
 PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
@@ -55,7 +55,8 @@ class _Deck:
     moved: bool = False  # the last sample moved (a load nudges a stopped deck from 0.0 to 0.1 s once)
     length: float = 0.0
     length_t: float = -1.0
-    bpm: float | None = None
+    bpm: float | None = None  # tempo it plays at (pitch and sync included)
+    base_bpm: float | None = None  # the song's own tempo (pitch does not move it)
     seen: bool = False
     since: float = 0.0  # when it last started playing
     recent: deque = field(default_factory=lambda: deque(maxlen=SAMPLE_WINDOW))  # (pos, t) since it last started or seeked
@@ -238,6 +239,8 @@ class Engine:
             d.length, d.length_t = value / 1000, now
         elif field == "bpm":
             d.bpm = value
+        elif field == "base_bpm":
+            d.base_bpm = value
         elif field == "elapsed_ms":
             self._position(now, deck, d, value / 1000)
 
@@ -347,7 +350,7 @@ class Engine:
             self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda, brano n. {k + 1} «{track.title}»")
         else:
             # not in the setlist (put on by hand): let it play, then mix into the entry after the last one played
-            self.foreign = track or Track("", i18n.tr("Brano fuori libreria"), "", d.length, d.bpm, None, (), None)
+            self.foreign = track or Track("", i18n.tr("Brano fuori libreria"), "", d.length, d.base_bpm or d.bpm, None, (), None)
             k = self._next()
             after = "nessun brano dopo" if k is None else f"alla fine mixo nel brano n. {k + 1}"
             self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda «{self.foreign.title}», fuori scaletta: {after}")
@@ -589,9 +592,12 @@ class Engine:
 
     def _ratio(self, n: int) -> float:
         """Playback speed vs the original tempo (for extrapolating the position)."""
-        track = self._track(self.index if n == self.cur_deck else self._next())
-        bpm = self.decks[n].bpm
-        r = bpm / track.bpm if track and track.bpm and bpm else 1.0
+        d = self.decks[n]
+        if d.bpm and d.base_bpm:
+            r = d.bpm / d.base_bpm  # from VirtualDJ itself: right even when the deck holds another song than expected
+        else:
+            track = self._track(self.index if n == self.cur_deck else self._next())
+            r = d.bpm / track.bpm if track and track.bpm and d.bpm else 1.0
         return r if 0.5 < r < 2 else 1.0
 
     @staticmethod
@@ -615,14 +621,15 @@ class Engine:
         return self.decks[n].est(now, self._ratio(n))
 
     def _matches(self, n: int) -> list[Track]:
-        """Library tracks that fit deck n's telemetry, best first: length to the ms, then tempo (pitch and sync move
-        it a little; songs of the same length rarely share it). More than one only for copies of a song."""
+        """Library tracks that fit deck n's telemetry, best first: length to the ms, then the song's own tempo (songs
+        of the same length rarely share it). Both ignore pitch and sync. More than one only for copies of a song."""
         d = self.decks[n]
         if d.length <= 0:
             return []
 
         def miss(t: Track) -> float:
-            tempo = abs(math.log(d.bpm / t.bpm)) if d.bpm and t.bpm else 0.0
+            # never the tempo it plays at: pitch would move it toward another song of the same length
+            tempo = abs(math.log(d.base_bpm / t.bpm)) if d.base_bpm and t.bpm else 0.0
             return tempo / TEMPO_STEP + abs(t.length - d.length) / LENGTH_TOLERANCE_S
 
         scored = sorted((miss(t), t.path, t) for t in self.library.values()
