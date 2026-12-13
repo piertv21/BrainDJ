@@ -1,7 +1,7 @@
 import pytest
 
 from braindj.blocks import Block, describe, duration, expand
-from braindj.profiles import BUILTIN
+from braindj.profiles import STARTER
 from braindj.vdj.shortcuts import SHORTCUTS
 
 
@@ -45,7 +45,7 @@ def test_only_rampable_blocks_ramp():
         Block("nope")
 
 
-@pytest.mark.parametrize("profile", BUILTIN.values(), ids=lambda p: p.id)
+@pytest.mark.parametrize("profile", STARTER.values(), ids=lambda p: p.id)
 @pytest.mark.parametrize("out_deck", [1, 2])
 def test_profiles_expand_to_known_commands(profile, out_deck):
     levels, end = {}, 0.0
@@ -66,9 +66,9 @@ def test_descriptions_show_labels_not_internal_values():
 
 
 def test_profile_durations():
-    assert BUILTIN["classic_mix"].duration_s == 8
-    assert BUILTIN["quick_mix"].duration_s == 2
-    assert len(BUILTIN) == 7
+    assert STARTER["classic_mix"].duration_s == 8
+    assert STARTER["quick_mix"].duration_s == 2
+    assert len(STARTER) == 7
 
 
 def test_vox_and_mel_behave_like_eq_bands():
@@ -110,11 +110,11 @@ def test_parallel_blocks_share_a_start_and_the_longest_sets_the_pace():
 
 
 def test_cassa_and_hihat_are_never_touched():
-    from braindj.profiles import BUILTIN
+    from braindj.profiles import STARTER
     from braindj.vdj.shortcuts import SHORTCUTS
     assert not any("eq_low" in s.action or "eq_high" in s.action or "Kick" in s.action or "HiHat" in s.action
                    for s in SHORTCUTS.values())
-    for p in BUILTIN.values():
+    for p in STARTER.values():
         for b in p.blocks:
             assert all("eq_low" not in c and "eq_high" not in c for _, c in expand(b, 1, {}))
 

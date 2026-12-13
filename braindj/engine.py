@@ -13,7 +13,7 @@ from . import config, i18n
 from .blocks import Block, expand, timeline
 from .library import Cue, Track, search_results
 from .model import CueRef, Entry, Session, Transition
-from .profiles import BUILTIN
+from .profiles import STARTER, Profile, default_profile
 
 LENGTH_TOLERANCE_S = 0.05  # telemetry song length (ms) vs database.xml's SongLength
 TEMPO_STEP = 0.03  # identify: a 3% gap between the song's own tempo and the library's weighs like a length 50 ms off
@@ -114,8 +114,9 @@ def seek_commands(deck: int, track: Track, target: float) -> list[str]:
 
 
 class Engine:
-    def __init__(self, session: Session, library: dict[str, Track], log=None):
+    def __init__(self, session: Session, library: dict[str, Track], log=None, profiles: dict[str, Profile] | None = None):
         self.session, self.library = session, library
+        self.profiles = dict(STARTER) if profiles is None else profiles  # the user's: the default transition comes from them
         self.log = log or (lambda msg: None)
         self.auto = False
         self.preview = False  # loop the current transition: restart PREVIEW_PREROLL_S before it, again and again
@@ -590,8 +591,10 @@ class Engine:
 
     def transition(self, i: int) -> Transition:
         tr = None if self.foreign and i == self.index else self.session.setlist[i].transition
-        return tr or Transition(CueRef("end_cue"), CueRef("start_cue"), self.session.default_profile,
-                                BUILTIN[self.session.default_profile].copy_blocks())
+        if tr:
+            return tr
+        p = default_profile(self.profiles, self.session.default_profile)
+        return Transition(CueRef("end_cue"), CueRef("start_cue"), p.id, p.copy_blocks())
 
     def _ratio(self, n: int) -> float:
         """Playback speed vs the original tempo (for extrapolating the position)."""

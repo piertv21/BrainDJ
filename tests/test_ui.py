@@ -383,6 +383,7 @@ def test_editor_lights_up_the_blocks_as_they_play(window):
 
 
 def test_export_then_import_replaces_everything_and_restarts(window, tmp_path, monkeypatch):
+    from braindj.profiles import STARTER
     from PySide6.QtWidgets import QFileDialog, QMessageBox
     from braindj.ui import main_window
     backup, saved, restarted = tmp_path / "b.braindj.json", [], []
@@ -401,7 +402,7 @@ def test_export_then_import_replaces_everything_and_restarts(window, tmp_path, m
     next(b for b in dlg.findChildren(QPushButton) if b.text() == "Importa…").click()
     QApplication.processEvents()
     assert [e.path for e in ctl.session.setlist] == [e.path for e in exported]
-    assert ctl.session.key_delays == (-1, 10) and saved == [{}] and restarted == [window]
+    assert ctl.session.key_delays == (-1, 10) and saved == [STARTER] and restarted == [window]
 
 
 def test_setup_wizard_walks_every_page_and_installs_the_mapper(window, tmp_path, monkeypatch):
@@ -591,10 +592,10 @@ def test_bundled_font_loads():
 
 def test_editor_warns_when_sync_will_be_skipped(window):
     from dataclasses import replace
-    from braindj.profiles import BUILTIN
+    from braindj.profiles import STARTER
     ed = window.editors[1]
     a, b = list(window.ctl.engine.library.values())[:2]
-    profiles = {"classic_mix": BUILTIN["classic_mix"]}  # its play_incoming asks for sync
+    profiles = {"classic_mix": STARTER["classic_mix"]}  # its play_incoming asks for sync
     ed.show_entry(Entry(a.path), replace(a, bpm=130.0), replace(b, bpm=90.0), 1, profiles)
     assert not ed.sync_warn.isHidden() and "130 → 90" in ed.sync_warn.text()
     ed.show_entry(Entry(a.path), replace(a, bpm=100.0), replace(b, bpm=110.0), 1, profiles)
@@ -635,3 +636,24 @@ def test_play_from_here_with_a_song_on_air_queues_it(window):
     e.decks[1].playing = False
     window.ctl.play_setlist(1, from_song_start=True)
     assert e._restart and e.index == 1  # nothing plays: it starts now
+
+
+def test_profiles_are_the_users_to_rename_update_and_delete(window):
+    from braindj.blocks import Block
+    ctl, s = window.ctl, window.ctl.session
+    assert s.starter_profiles and set(ctl.user_profiles) >= {"classic_mix", "quick_mix", "echo_out"}
+    s.setlist[0].transition = ctl.engine.transition(0)
+    assert s.setlist[0].transition.profile == "classic_mix"
+    ctl.rename_profile("classic_mix", "Il mio classico")
+    assert ctl.user_profiles["classic_mix"].label == "Il mio classico"
+    ctl.update_profile("classic_mix", [Block("play_incoming", {"sync": False})])
+    assert [b.type for b in s.setlist[0].transition.blocks] == ["play_incoming"]  # who uses it follows
+    s.default_profile = "classic_mix"
+    s.setlist[1].transition = None  # a row without a transition gets the default profile
+    ctl.delete_profile("classic_mix")
+    assert "classic_mix" not in ctl.user_profiles and s.setlist[0].transition.profile == "custom"
+    assert s.default_profile in ctl.user_profiles and ctl.engine.transition(1).profile == s.default_profile
+    for pid in list(ctl.user_profiles):
+        ctl.delete_profile(pid)
+    assert ctl.engine.transition(1).profile == "custom" and ctl.engine.transition(1).blocks  # a plain quick mix
+    window._force_refresh()  # the editors and the setlist cope with no profiles at all

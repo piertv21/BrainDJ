@@ -17,7 +17,6 @@ from braindj.i18n import tr
 from braindj.model import Entry
 
 from braindj.engine import State, transition_start
-from braindj.profiles import BUILTIN
 from braindj.ui import theme
 from braindj.ui.deck_card import DeckCard
 from braindj.ui.fold import Folds, holder
@@ -116,6 +115,9 @@ class MainWindow(QMainWindow):
         for ed in self.editors.values():
             ed.changed.connect(ctl.transition_edited)
             ed.profile_saved.connect(ctl.save_profile)
+            ed.profile_renamed.connect(ctl.rename_profile)
+            ed.profile_updated.connect(ctl.update_profile)
+            ed.profile_deleted.connect(ctl.delete_profile)
             ed.preview_toggled.connect(lambda on, ed=ed: ctl.set_preview(ed.entry if on else None))
             ed.record_toggled.connect(self._record)
         ctl.library_loaded.connect(self._library_loaded)
@@ -249,8 +251,9 @@ class MainWindow(QMainWindow):
         s = self.ctl.session
         dlg = QDialog(self, windowTitle=tr("Impostazioni"))
         profile = QComboBox()
-        for p in BUILTIN.values():  # the engine builds default transitions from the built-in profiles only
+        for p in self.ctl.user_profiles.values():
             profile.addItem(p.label, p.id)
+        profile.setEnabled(bool(self.ctl.user_profiles))  # none left: a plain quick mix
         profile.setCurrentIndex(max(profile.findData(s.default_profile), 0))
         profile.setToolTip(tr("Profilo usato per i brani della scaletta che non hanno ancora una transizione"))
         profile.activated.connect(lambda: (setattr(s, "default_profile", profile.currentData()), self.ctl.save_soon()))
@@ -574,7 +577,7 @@ class MainWindow(QMainWindow):
             ed.set_activity(activity if running is not None and ed.entry is running else {})
         on_air = e.index if e.state is not State.IDLE else None
         key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), id(lib),
-               len(ctl.all_profiles()), ctl.session.default_profile)
+               tuple((p.id, p.label) for p in ctl.all_profiles().values()), ctl.session.default_profile)
         if self.setlist.dragging():  # a rebuild would cut the drag
             return
         if key != self._setlist_key:

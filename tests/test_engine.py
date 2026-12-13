@@ -7,7 +7,7 @@ import pytest
 from braindj.engine import Engine, Load, State, seek_commands
 from braindj.library import Cue, Track
 from braindj.model import CueRef, Entry, Session, Transition
-from braindj.profiles import BUILTIN
+from braindj.profiles import STARTER
 
 TICK = 0.025
 
@@ -22,7 +22,7 @@ def track(name, length=None, bpm=120.0, cues=((1, 2.0), (2, 30.0))):
 
 
 def entry(t, profile="quick_mix", **start):
-    tr = Transition(CueRef("end_cue", **start), CueRef("start_cue"), profile, BUILTIN[profile].copy_blocks())
+    tr = Transition(CueRef("end_cue", **start), CueRef("start_cue"), profile, STARTER[profile].copy_blocks())
     return Entry(t.path, tr)
 
 
@@ -299,7 +299,7 @@ def test_missing_end_cue_starts_before_the_end():
 
 
 def test_every_profile_runs_to_the_end():
-    for pid in BUILTIN:
+    for pid in STARTER:
         a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
         sim = Sim([a, b, c], [entry(a, pid), entry(b, pid), Entry(c.path)])
         sim.engine.set_auto(True)

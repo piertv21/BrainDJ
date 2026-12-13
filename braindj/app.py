@@ -16,7 +16,10 @@ from braindj import config, i18n, storage
 from braindj.engine import Engine, Load
 from braindj.library import Track, load_library
 from braindj.model import Entry, Session, Transition
-from braindj.profiles import BUILTIN, Profile
+from dataclasses import replace
+
+from braindj.blocks import Block
+from braindj.profiles import CUSTOM, STARTER, Profile
 from braindj.recorder import Recorder
 from braindj.vdj.os2l import TELEMETRY_BY_ID, Os2lServer
 from braindj.vdj.shortcuts import MAPPER_NAME, TELEMETRY_SCALE, render_mapper
@@ -37,7 +40,13 @@ class Controller(QObject):
         self.session, self.user_profiles, self.bridge = session, user_profiles, bridge
         if bridge is not None:
             bridge.key_delays = session.key_delays
-        self.engine = Engine(session, {}, log=logging.getLogger("braindj.engine").info)
+        if not session.starter_profiles:  # the profiles that used to be built in become the user's, once
+            for p in STARTER.values():
+                user_profiles.setdefault(p.id, p)
+            session.starter_profiles = True
+            storage.save_profiles(user_profiles)
+            storage.save_session(session)
+        self.engine = Engine(session, {}, log=logging.getLogger("braindj.engine").info, profiles=user_profiles)
         self._closed = False
         self.connected, self._last_msg, self._last_telemetry = False, float("-inf"), float("-inf")
         self._db_mtime: float | None = None
@@ -61,10 +70,33 @@ class Controller(QObject):
 
     # ---- profiles, library ----
     def all_profiles(self) -> dict[str, Profile]:
-        return {**BUILTIN, **self.user_profiles}
+        return self.user_profiles
 
     def save_profile(self, p: Profile) -> None:
         self.user_profiles[p.id] = p
+        storage.save_profiles(self.user_profiles)
+        self.save_soon()
+        self.changed.emit()
+
+    def rename_profile(self, pid: str, label: str) -> None:
+        self.save_profile(replace(self.user_profiles[pid], label=label))
+
+    def update_profile(self, pid: str, blocks: list[Block]) -> None:
+        """New blocks for a profile: the transitions that use it get them too (a profile is what they follow)."""
+        p = replace(self.user_profiles[pid], blocks=tuple(b.copy() for b in blocks))
+        for e in self.session.setlist:
+            if e.transition and e.transition.profile == pid:
+                e.transition.blocks = p.copy_blocks()
+        self.save_profile(p)
+
+    def delete_profile(self, pid: str) -> None:
+        """Transitions made from it keep their blocks, as custom ones."""
+        self.user_profiles.pop(pid, None)
+        for e in self.session.setlist:
+            if e.transition and e.transition.profile == pid:
+                e.transition.profile = CUSTOM
+        if self.session.default_profile == pid:
+            self.session.default_profile = next(iter(self.user_profiles), "")
         storage.save_profiles(self.user_profiles)
         self.save_soon()
         self.changed.emit()

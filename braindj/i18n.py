@@ -399,4 +399,15 @@ EN: dict[str, str] = {
     "(fino al riavvio di BrainDJ) · spento: nessun brano viene segnato":
         "On: setlist songs that already went on air are darkened and skipped (until BrainDJ restarts) "
         "· off: no song is marked",
+    "Clic: usa questo profilo · tasto destro: rinomina, aggiorna o elimina":
+        "Click: use this profile · right click: rename, update or delete",
+    "Rinomina…": "Rename…",
+    "Rinomina profilo": "Rename profile",
+    "Aggiorna con i blocchi di questa transizione": "Update with this transition's blocks",
+    "Elimina": "Delete",
+    "Il profilo «{name}» prende i blocchi di questa transizione. Cambiano anche le altre transizioni della scaletta "
+    "che lo usano.":
+        "The profile “{name}” takes this transition's blocks. The other setlist transitions that use it change too.",
+    "Elimino il profilo «{name}»? Le transizioni che lo usano tengono i loro blocchi, come personalizzate.":
+        "Delete the profile “{name}”? The transitions that use it keep their blocks, as custom ones.",
 }

@@ -1,4 +1,5 @@
-"""Built-in transition profiles: templates of blocks copied into a transition (no Qt)."""
+"""Transition profiles: templates of blocks copied into a transition (no Qt). All of them belong to the user (renamed,
+edited, deleted at will); STARTER is the set every user gets once, the first time this version starts."""
 from dataclasses import dataclass
 
 from .blocks import BASS_CUT_FILTER, Block, duration
@@ -38,7 +39,7 @@ class Profile:
 
 _PLAY = _b("play_incoming", sync=True)
 
-BUILTIN = {p.id: p for p in (
+STARTER = {p.id: p for p in (
     Profile("classic_mix", "Classic Mix", (
         _xf("outgoing"), _no_bass("incoming"), _PLAY,
         _xf("center", "over", 3), _no_bass("outgoing", "over", 1.5), _flat("incoming", "over", 1.5),
@@ -60,3 +61,10 @@ BUILTIN = {p.id: p for p in (
         _xf("outgoing"), _PLAY, _b("effect", deck="outgoing", effect="echo_out", on=True),
         _xf("incoming", seconds=2))),
 )}
+
+FALLBACK = Profile(CUSTOM, "Personalizzata", STARTER["quick_mix"].blocks)  # every profile was deleted
+
+
+def default_profile(profiles: dict[str, Profile], pid: str) -> Profile:
+    """The profile for songs without a transition: the chosen one, else the first one left, else a plain quick mix."""
+    return profiles.get(pid) or next(iter(profiles.values()), FALLBACK)

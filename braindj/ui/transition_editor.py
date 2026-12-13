@@ -2,7 +2,7 @@
 from PySide6.QtCore import QRectF, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QPainter
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFrame, QHBoxLayout, QInputDialog,
-                               QLabel, QListWidget, QListWidgetItem, QPushButton, QStyle, QStyleOption, QToolButton,
+                               QLabel, QListWidget, QListWidgetItem, QMenu, QMessageBox, QPushButton, QStyle, QStyleOption, QToolButton,
                                QVBoxLayout, QWidget)
 
 from braindj import i18n
@@ -10,7 +10,7 @@ from braindj.blocks import BAND_LABEL, BLOCKS, STEMS_LABEL, Block, describe, dur
 from braindj.engine import SYNC_MAX_RATIO, sync_ok, transition_start, wants_sync
 from braindj.library import Track
 from braindj.model import CueRef, Entry, Transition
-from braindj.profiles import CUSTOM, Profile
+from braindj.profiles import CUSTOM, Profile, default_profile
 from braindj.ui import icons, theme
 from braindj.ui.flow import ElidedLabel, FlowLayout
 from braindj.ui.setlist import fmt_time
@@ -192,6 +192,9 @@ class BlockRow(QWidget):
 class TransitionEditor(QFrame):
     changed = Signal(bool)  # True when the incoming track must be reloaded (its start cue changed)
     profile_saved = Signal(object)  # Profile
+    profile_renamed = Signal(str, str)  # id, new name
+    profile_updated = Signal(str, list)  # id, its new blocks
+    profile_deleted = Signal(str)  # id
     preview_toggled = Signal(bool)
     record_toggled = Signal(bool)
 
@@ -310,7 +313,7 @@ class TransitionEditor(QFrame):
 
     # ---- loading an entry ----
     def show_entry(self, entry: Entry | None, track: Track | None, nxt: Track | None, out_deck: int,
-                   profiles: dict[str, Profile], default_profile: str = "classic_mix") -> None:
+                   profiles: dict[str, Profile], default_profile_id: str = "classic_mix") -> None:
         self.entry, self._track, self._next, self._out_deck, self._profiles = entry, track, nxt, out_deck, profiles
         self.setEnabled(bool(entry and track and nxt))
         self.sync_warn.hide()
@@ -325,7 +328,7 @@ class TransitionEditor(QFrame):
             self.list.clear()
             return
         if entry.transition is None:
-            p = profiles[default_profile]
+            p = default_profile(profiles, default_profile_id)
             entry.transition = Transition(CueRef("end_cue"), CueRef("start_cue"), p.id, p.copy_blocks())
         tr = entry.transition
         o, i = "AB"[out_deck - 1], "AB"[2 - out_deck]
@@ -353,6 +356,10 @@ class TransitionEditor(QFrame):
         for pid, label in [(p.id, p.label) for p in profiles.values()] + [(CUSTOM, i18n.tr("Personalizzata"))]:
             b = _chip(label, "profile", checkable=True)
             b.clicked.connect(lambda _=False, pid=pid: self._pick_profile(pid))
+            if pid != CUSTOM:
+                b.setToolTip(i18n.tr("Clic: usa questo profilo · tasto destro: rinomina, aggiorna o elimina"))
+                b.setContextMenuPolicy(Qt.CustomContextMenu)
+                b.customContextMenuRequested.connect(lambda pos, pid=pid, b=b: self._profile_menu(pid, b.mapToGlobal(pos)))
             self._chips[pid] = b
             flow.addWidget(b)
         save = _chip(i18n.tr("Salva profilo…"), "ghost")
@@ -464,6 +471,32 @@ class TransitionEditor(QFrame):
             self._rebuild()
             self._edited()
             self.list.scrollToBottom()
+
+    def _profile_menu(self, pid: str, at) -> None:
+        p = self._profiles.get(pid)
+        if p is None:
+            return
+        menu = QMenu(self)
+        rename = menu.addAction(i18n.tr("Rinomina…"))
+        update = menu.addAction(i18n.tr("Aggiorna con i blocchi di questa transizione"))
+        update.setEnabled(bool(self.entry and self.entry.transition and self.entry.transition.blocks))
+        delete = menu.addAction(i18n.tr("Elimina"))
+        chosen = menu.exec(at)
+        if chosen is rename:
+            name, ok = QInputDialog.getText(self, i18n.tr("Rinomina profilo"), i18n.tr("Nome del profilo:"), text=p.label)
+            if ok and name.strip() and name.strip() != p.label:
+                self.profile_renamed.emit(pid, name.strip())
+        elif chosen is update and QMessageBox.question(
+                self, p.label, i18n.tr("Il profilo «{name}» prende i blocchi di questa transizione. Cambiano anche le altre "
+                                       "transizioni della scaletta che lo usano.", name=p.label),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+            self.entry.transition.profile = pid
+            self.profile_updated.emit(pid, self.entry.transition.blocks)
+        elif chosen is delete and QMessageBox.question(
+                self, p.label, i18n.tr("Elimino il profilo «{name}»? Le transizioni che lo usano tengono i loro blocchi, "
+                                       "come personalizzate.", name=p.label),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+            self.profile_deleted.emit(pid)
 
     def _save_profile(self) -> None:
         if not (self.entry and self.entry.transition):
