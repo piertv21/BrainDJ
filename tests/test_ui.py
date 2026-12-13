@@ -277,7 +277,7 @@ def test_state_badge_colors(window):
 
 def test_settings_change_the_default_mix(window):
     from PySide6.QtWidgets import QComboBox
-    combo = window._settings_dialog().findChild(QComboBox)
+    combo = next(c for c in window._settings_dialog().findChildren(QComboBox) if c.findData("echo_out") >= 0)
     combo.setCurrentIndex(combo.findData("echo_out"))
     combo.activated.emit(combo.currentIndex())
     assert window.ctl.session.default_profile == "echo_out"

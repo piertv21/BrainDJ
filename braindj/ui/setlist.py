@@ -69,8 +69,6 @@ class SetlistView(QFrame):
     selected = Signal(int)
     play_requested = Signal()  # play button: from the first song
     play_from_requested = Signal(int)  # "Riproduci playlist da qui": that row next (now, at 0:00, if nothing plays)
-    import_requested = Signal()
-    clear_requested = Signal()
     add_requested = Signal()
 
     def __init__(self):
@@ -110,18 +108,10 @@ class SetlistView(QFrame):
         play.setCursor(Qt.PointingHandCursor)
         play.setToolTip(tr("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)"))
         play.clicked.connect(self.play_requested)
-        imp = QPushButton(tr("Importa playlist…"))
-        imp.setCursor(Qt.PointingHandCursor)
-        imp.setToolTip(tr("Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)"))
-        imp.clicked.connect(self.import_requested)
         add = QPushButton(tr("+ Aggiungi brano"))
         add.setCursor(Qt.PointingHandCursor)
         add.setToolTip(tr("Cerca nella libreria di VirtualDJ e aggiunge i brani scelti in fondo alla scaletta"))
         add.clicked.connect(self.add_requested)
-        clear = QPushButton(tr("Svuota"))
-        clear.setCursor(Qt.PointingHandCursor)
-        clear.setToolTip(tr("Toglie tutti i brani dalla scaletta (chiede conferma)"))
-        clear.clicked.connect(self.clear_requested)
         title = QLabel(tr("Scaletta"))
         title.setObjectName("section")
         self.filter = QLineEdit(placeholderText=tr("Cerca nella scaletta…"), clearButtonEnabled=True)
@@ -133,7 +123,7 @@ class SetlistView(QFrame):
         head.addStretch()
         tools = QHBoxLayout()
         tools.addWidget(self.filter, 1)
-        for b in (clear, add, imp, play):
+        for b in (add, play):
             tools.addWidget(b)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)

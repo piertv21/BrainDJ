@@ -215,6 +215,10 @@ EN: dict[str, str] = {
     "Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)":
         "Appends the songs of a .txt file to the setlist (one per line, e.g. “Artist - Title”)",
     "Svuota": "Clear",
+    "Aspetto": "Appearance",
+    "Importa da file": "Import from file",
+    "Transizioni": "Transitions",
+    "Backup e versione": "Backup and version",
     "Toglie tutti i brani dalla scaletta (chiede conferma)": "Removes every song from the setlist (asks first)",
     "Scaletta": "Setlist",
     "Cerca nella scaletta…": "Search the setlist…",
