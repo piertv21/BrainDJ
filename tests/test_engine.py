@@ -193,6 +193,23 @@ def test_seek_past_the_start_fires_immediately():
     sim.run(until=lambda: e.state is State.TRANSITION, limit=1)
 
 
+def test_setlist_edit_reloads_the_next_song_only_when_it_changed():
+    sim, (a, b, c) = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.READY)
+    loads = lambda: [cmd.search_text for _, cmd in sim.sent if isinstance(cmd, Load)]
+    before = loads()
+    e.session.setlist.append(Entry(track("delta four").path))  # a song added at the end
+    e.on_setlist_changed()
+    sim.run(1)
+    assert loads() == before and e.state is State.READY
+    e.session.setlist[1], e.session.setlist[2] = e.session.setlist[2], e.session.setlist[1]  # a new next song
+    e.on_setlist_changed()
+    sim.run(until=lambda: e.state is State.READY)
+    assert loads() == before + [c.search_text]
+
+
 def test_wrong_song_loaded_raises_alarm_and_never_mixes():
     sim, (a, b, c) = three_songs()
     sim.engine.set_auto(True)

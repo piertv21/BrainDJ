@@ -110,6 +110,7 @@ class Engine:
         self.xf: float | None = None  # crossfader %, 0 = left
         self.decks = {1: _Deck(), 2: _Deck()}
         self._job: _Job | None = None
+        self._preloaded: tuple | None = None  # _next_key() when the preload began
         self._sched: list[tuple[float, str]] = []
         self._levels: dict[str, float] = {}  # knob levels the running transition left (blocks.expand)
         self._end = 0.0
@@ -164,10 +165,16 @@ class Engine:
         self.alarm = None
 
     def on_setlist_changed(self) -> None:
-        """The next track may have changed: drop a preloaded/loading next track (its deck is not playing)."""
-        self._preview_armed = False
-        if self.state in (State.PRELOADING, State.READY):
-            self._job, self.state = None, State.PLAYING
+        """If the next track or its start cue changed, drop the preloaded/loading one (its deck is not playing).
+        An unrelated edit (a song added at the end) must not type the search and load it again."""
+        if self.state in (State.PRELOADING, State.READY) and self._preloaded != self._next_key():
+            self._job, self.state, self._preview_armed = None, State.PLAYING, False
+
+    def _next_key(self) -> tuple[str, int | None] | None:
+        """What the preload puts on the free deck: the next song and the cue it starts from."""
+        if not 0 <= self.index + 1 < len(self.session.setlist):
+            return None
+        return self.session.setlist[self.index + 1].path, self.transition(self.index).incoming_cue.cue_num
 
     def countdown(self, now: float) -> float | None:
         """Seconds until the next transition starts, or None."""
@@ -332,6 +339,7 @@ class Engine:
                 tr = self.transition(self.index)
                 out += [f"d{other}.reset", Load(other, nxt.search_text)]  # reset: the new song must not inherit EQ/fx
                 self._job = _Job(other, nxt, tr.incoming_cue, "preload", now)
+                self._preloaded = self._next_key()
                 self.state = State.PRELOADING
                 self.log(f"Precarico «{nxt.title}» sul Deck {'AB'[other - 1]}")
             elif self._inaudible(other):
