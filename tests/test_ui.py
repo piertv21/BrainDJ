@@ -74,7 +74,7 @@ def test_follows_telemetry(window):
     for k in range(3):  # playing = moved in two samples in a row
         e.on_sample(now + k * 0.2, 1, "elapsed_ms", 20000 + k * 200)
         e.on_sample(now + k * 0.2, 2, "elapsed_ms", 0)
-    e.on_sample(now, 1, "length", int(t.length))
+    e.on_sample(now, 1, "length_ms", round(t.length * 1000))
     window.refresh()
     assert window.decks[1].title.text() == t.title
     assert window.decks[1].live.text() == "IN ONDA"

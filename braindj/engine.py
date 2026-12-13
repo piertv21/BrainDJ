@@ -4,6 +4,7 @@ The caller feeds telemetry with `on_sample` and calls `tick(now)` every ~25 ms. 
 to VirtualDJ: command names (str, see vdj/shortcuts.py) and `Load` requests (for AhkBridge.load_track).
 In Manual mode nothing is returned, but telemetry keeps updating the state.
 """
+import math
 from collections import deque
 from dataclasses import dataclass, field, replace
 from enum import Enum
@@ -14,7 +15,9 @@ from .library import Cue, Track
 from .model import CueRef, Session, Transition
 from .profiles import BUILTIN
 
-LENGTH_TOLERANCE_S = 1.0  # VirtualDJ reports the song length in whole seconds
+LENGTH_TOLERANCE_S = 0.05  # telemetry song length (ms) vs database.xml's SongLength
+TEMPO_STEP = 0.03  # identify: a 3% tempo gap (pitch, sync) weighs like a length 50 ms off
+SAME_SONG_MISS = 0.1  # identify: matches this close to the best are copies of one song (another folder)
 SYNC_MAX_RATIO = 1.25  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple (130 vs 90 went to 180): do not sync
 PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
@@ -132,6 +135,7 @@ class Engine:
         self._restart = False  # start() asked to begin the setlist: stop what plays, then load the entry
         self._first_cue = CueRef("start_cue")  # where the first song of start() begins
         self._hold_until = float("-inf")  # after those pauses, ignore the last samples that still show motion
+        self.foreign: Track | None = None  # the current deck plays a song not in the setlist: after it, entry index + 1
 
     # ---- control ----
     def set_auto(self, auto: bool) -> None:
@@ -140,6 +144,7 @@ class Engine:
             return
         self.auto = auto
         self._sched, self._job, self.state, self._preview_armed = [], None, State.IDLE, False
+        self.foreign = None
         self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
 
     def set_preview(self, index: int | None) -> None:
@@ -158,7 +163,7 @@ class Engine:
         self._first_cue = CueRef("start_cue", 0 if from_song_start else None)
         self.auto = True
         self._restart = True
-        self._sched, self._job, self.alarm, self.state = [], None, None, State.IDLE
+        self._sched, self._job, self.alarm, self.state, self.foreign = [], None, None, State.IDLE, None
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
 
@@ -198,8 +203,8 @@ class Engine:
         d = self.decks.get(deck)
         if field == "crossfader":
             self.xf = value * 100
-        elif field == "length":
-            d.length, d.length_t = value, now
+        elif field == "length_ms":
+            d.length, d.length_t = value / 1000, now
         elif field == "bpm":
             d.bpm = value
         elif field == "elapsed_ms":
@@ -279,18 +284,14 @@ class Engine:
             self._job = _Job(1, track, self._first_cue, "start", now)
             self._first_cue = CueRef("start_cue")
 
-    def _entry_with_length(self, length: float) -> int | None:
-        """The setlist entry whose song has this length (the one nearest the saved index)."""
-        cands = [i for i, e in enumerate(self.session.setlist)
-                 if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
-        return min(cands, key=lambda i: (self._length_miss(i, length), abs(i - self.index))) if cands else None
-
     def _resync(self, now, playing: list[int], out) -> None:
+        if any(self.decks[n].length_t < 0 or self.decks[n].bpm is None for n in playing):
+            return  # identify needs the slow telemetry (length, tempo)
         if len(playing) == 2:  # two consecutive songs playing: a mix was left half-done, close it
             for o in (1, 2):
-                k, nxt = self._entry_with_length(self.decks[o].length), None
-                if k is not None and (nxt := self._track(k + 1)) and abs(self.decks[3 - o].length - nxt.length) <= LENGTH_TOLERANCE_S:
-                    self.index, self.cur_deck = k, o
+                k = self.identify(o, self.index)[0]
+                if k is not None and self.identify(3 - o, k + 1)[0] == k + 1:
+                    self.index, self.cur_deck, self.foreign = k, o, None
                     self.log(f"Ripresa a metà mix: chiudo la transizione verso il Deck {'AB'[2 - o]}")
                     out.append(f"d{3 - o}.reset")  # filter/EQ/stems the interrupted blocks left on the incoming track
                     self._begin_transition(now, out, [Block("crossfader", {"to": "incoming"}, "over", FINISH_MIX_S)])
@@ -300,12 +301,17 @@ class Engine:
             deck = 1 if 100 - xf >= xf else 2
         else:
             deck = playing[0]
-        self.cur_deck = deck
-        k = self._entry_with_length(self.decks[deck].length)
+        self.cur_deck, d = deck, self.decks[deck]
+        k, track = self.identify(deck, self.index)
         if k is not None:
-            self.index = k
+            self.index, self.foreign = k, None
+            self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda, brano n. {k + 1} «{track.title}»")
+        else:
+            # not in the setlist (put on by hand): let it play, then mix into the entry after the last one played
+            self.foreign = track or Track("", i18n.tr("Brano fuori libreria"), "", d.length, d.bpm, None, (), None)
+            after = f"alla fine mixo nel brano n. {self.index + 2}" if self._track(self.index + 1) else "nessun brano dopo"
+            self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda «{self.foreign.title}», fuori scaletta: {after}")
         self.state = State.PLAYING
-        self.log(f"Ripresa: Deck {'AB'[deck - 1]} in onda, brano n. {self.index + 1} (ipotesi dalla durata)")
 
     def _service_job(self, now, out) -> None:
         j = self._job
@@ -315,7 +321,7 @@ class Engine:
         if d.playing:  # never touch a playing deck: somebody started it by hand
             self._job, self.state = None, (State.PLAYING if j.purpose == "preload" else State.IDLE)
             self.log(f"Deck {'AB'[j.deck - 1]} è in play: caricamento annullato")
-        elif abs(d.length - j.track.length) <= LENGTH_TOLERANCE_S and d.length_t > j.sent_t:
+        elif d.length_t > j.sent_t and any(t.path == j.track.path for t in self._matches(j.deck)):
             out.append(self._goto(j.deck, j.track, j.cue))
             self._job = None
             if j.purpose == "start":
@@ -425,6 +431,7 @@ class Engine:
         if left:
             self.log(f"Fine transizione: filtro/EQ del Deck {'AB'[2 - o]} tornano neutri")
         self._pause_t = now
+        self.foreign = None
         self.index += 1
         self.cur_deck = 3 - o
         self.state = State.PLAYING
@@ -492,12 +499,14 @@ class Engine:
         return out
 
     def _track(self, i: int) -> Track | None:
+        if self.foreign and i == self.index:
+            return self.foreign
         if 0 <= i < len(self.session.setlist):
             return self.library.get(self.session.setlist[i].path)
         return None
 
     def transition(self, i: int) -> Transition:
-        tr = self.session.setlist[i].transition
+        tr = None if self.foreign and i == self.index else self.session.setlist[i].transition
         return tr or Transition(CueRef("end_cue"), CueRef("start_cue"), self.session.default_profile,
                                 BUILTIN[self.session.default_profile].copy_blocks())
 
@@ -528,15 +537,29 @@ class Engine:
         """Estimated position (s) of deck n."""
         return self.decks[n].est(now, self._ratio(n))
 
-    def deck_index(self, n: int) -> int | None:
-        """Setlist index of the track on deck n, guessed from its telemetry length (nearest to the expected one)."""
-        length = self.decks[n].length
-        want = self.index if n == self.cur_deck else self.index + 1
-        cands = [i for i, e in enumerate(self.session.setlist)
-                 if (t := self.library.get(e.path)) and abs(t.length - length) <= LENGTH_TOLERANCE_S]
-        return min(cands, key=lambda i: (self._length_miss(i, length), abs(i - want))) if cands and length > 0 else None
+    def _matches(self, n: int) -> list[Track]:
+        """Library tracks that fit deck n's telemetry, best first: length to the ms, then tempo (pitch and sync move
+        it a little; songs of the same length rarely share it). More than one only for copies of a song."""
+        d = self.decks[n]
+        if d.length <= 0:
+            return []
 
-    def _length_miss(self, i: int, length: float) -> float:
-        """0 when VirtualDJ's length (rounded to the second) is this entry's own rounded length: of two songs that
-        last 223.5 s and 224.6 s, a reported 224 is the first one, whatever the setlist order."""
-        return abs(round(self.library[self.session.setlist[i].path].length) - length)
+        def miss(t: Track) -> float:
+            tempo = abs(math.log(d.bpm / t.bpm)) if d.bpm and t.bpm else 0.0
+            return tempo / TEMPO_STEP + abs(t.length - d.length) / LENGTH_TOLERANCE_S
+
+        scored = sorted((miss(t), t.path, t) for t in self.library.values()
+                        if abs(t.length - d.length) <= LENGTH_TOLERANCE_S)
+        return [t for m, _, t in scored if m <= scored[0][0] + SAME_SONG_MISS]
+
+    def identify(self, n: int, want: int | None = None) -> tuple[int | None, Track | None]:
+        """Setlist index (None when the song is not in the setlist) and library track (None: unknown) on deck n.
+        A song listed twice: the entry nearest `want` (default: where deck n is expected)."""
+        found = {t.path: t for t in self._matches(n)}
+        if want is None:
+            want = self.index if n == self.cur_deck else self.index + 1
+        hits = [i for i, e in enumerate(self.session.setlist) if e.path in found]
+        if hits:
+            i = min(hits, key=lambda i: abs(i - want))
+            return i, found[self.session.setlist[i].path]
+        return None, next(iter(found.values()), None)

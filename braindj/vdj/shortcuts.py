@@ -50,8 +50,9 @@ TELEMETRY_FAST = (
     (2, 2, "elapsed_ms", "deck 2 get_time 'elapsed' 'absolute'"),
 )
 TELEMETRY_SLOW = (  # ids 3 and 4 were the unused position fractions: every query delays the samples queued behind it
-    (5, 1, "length", "deck 1 get_songlength"),
-    (6, 2, "length", "deck 2 get_songlength"),
+    # get_songlength gives whole seconds: too coarse to tell songs apart (224.57 s and 224.70 s both read 224)
+    (5, 1, "length_ms", "deck 1 get_time 'total' 'absolute' 1000"),
+    (6, 2, "length_ms", "deck 2 get_time 'total' 'absolute' 1000"),
     (7, 1, "bpm", "deck 1 get_bpm"),
     (8, 2, "bpm", "deck 2 get_bpm"),
     (9, 0, "crossfader", "crossfader"),

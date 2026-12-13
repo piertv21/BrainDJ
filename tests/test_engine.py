@@ -98,7 +98,7 @@ class Sim:
             self._slow += 1.5
             for n in (1, 2):
                 t = self.loaded[n]
-                e.on_sample(self.now, n, "length", int(t.length) if t else 0)
+                e.on_sample(self.now, n, "length_ms", round(t.length * 1000) if t else 0)
                 e.on_sample(self.now, n, "bpm", t.bpm if t else 120.0)
             e.on_sample(self.now, 0, "crossfader", self.xf / 100)
         for cmd in e.tick(self.now):
@@ -245,7 +245,7 @@ def test_returning_to_auto_finds_the_current_track():
     e.set_auto(True)
     sim.run(until=lambda: e.state is not State.IDLE)
     assert (e.index, e.cur_deck) == (1, 2)
-    assert any("ipotesi" in m for m in sim.logs)
+    assert any("Ripresa" in m and "«bravo two»" in m for m in sim.logs)
 
 
 def test_never_syncs_incompatible_bpm():
@@ -388,12 +388,49 @@ def test_sync_check_uses_the_tempo_the_outgoing_deck_plays_at():
     assert e._with_safe_sync(blocks) == blocks
 
 
-def test_songs_of_almost_the_same_length_are_told_apart():
-    a, b = track("roar", length=223.54), track("worth it", length=224.57)
-    e = Engine(Session(setlist=[Entry(a.path), Entry(b.path)], index=1), {a.path: a, b.path: b})
-    assert e._entry_with_length(224.0) == 0  # VirtualDJ rounds: 223.54 -> 224, 224.57 -> 225
-    e.decks[1].length = 224.0
-    assert e.deck_index(1) == 0
+def _on_deck(e, n, length, bpm):
+    e.decks[n].length, e.decks[n].length_t, e.decks[n].bpm = length, 0.0, bpm
+
+
+def test_songs_a_tenth_of_a_second_apart_are_told_apart():
+    worth, limbo = track("worth it", length=224.566, bpm=100.0), track("limbo", length=224.697, bpm=125.01)
+    e = Engine(Session(setlist=[Entry(limbo.path), Entry(worth.path)]), {t.path: t for t in (worth, limbo)})
+    _on_deck(e, 1, 224.566, 100.0)
+    assert e.identify(1) == (1, worth)
+    _on_deck(e, 1, 224.697, 125.01)
+    assert e.identify(1) == (0, limbo)
+
+
+def test_songs_of_the_same_length_are_told_apart_by_tempo():
+    a, b = track("fireball", length=146.7501, bpm=126.01), track("noventa", length=146.7501, bpm=100.0)
+    e = Engine(Session(setlist=[Entry(a.path), Entry(b.path)]), {t.path: t for t in (a, b)})
+    _on_deck(e, 1, 146.750, 104.0)  # pitched up 4%
+    assert e.identify(1) == (1, b)
+
+
+def test_a_song_outside_the_setlist_is_not_taken_for_one_in_it():
+    worth, limbo = track("worth it", length=224.566, bpm=100.0), track("limbo", length=224.697, bpm=125.01)
+    e = Engine(Session(setlist=[Entry(limbo.path)]), {t.path: t for t in (worth, limbo)})
+    _on_deck(e, 1, 224.566, 100.0)
+    assert e.identify(1) == (None, worth)
+    _on_deck(e, 1, 180.0, 100.0)  # not in the library either (streaming)
+    assert e.identify(1) == (None, None)
+
+
+def test_a_song_put_on_by_hand_plays_to_its_end_then_the_setlist_resumes():
+    a, b, c, x = track("alpha one"), track("bravo two", length=50.0), track("charlie three", length=60.0), \
+        track("xray hand", length=45.0, cues=())
+    sim = Sim([a, b, c, x], [entry(a), entry(b), Entry(c.path)])
+    e = sim.engine
+    sim.loaded[1], sim.xf, sim.playing[1], sim.pos[1] = x, 0.0, True, 5.0  # by hand, after song 1 (index 0)
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is not State.IDLE)
+    assert e.foreign == x and e.index == 0
+    assert any("fuori scaletta" in m and "brano n. 2" in m for m in sim.logs)
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    assert sim.loaded[2] == b and sim.pos[1] > 30  # the hand-played song mixed out near its end, into entry 2
+    sim.run(until=lambda: e.state is State.PLAYING)
+    assert (e.index, e.cur_deck, e.foreign) == (1, 2, None)
 
 
 def test_seek_commands_anchor_on_the_nearest_cue():

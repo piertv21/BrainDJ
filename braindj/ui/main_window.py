@@ -512,12 +512,13 @@ class MainWindow(QMainWindow):
         self.alarm.setText(e.alarm or "")
 
         for n, card in self.decks.items():
-            d, idx = e.decks[n], e.deck_index(n)
-            track = lib.get(entries[idx].path) if idx is not None else None
+            d, (idx, track) = e.decks[n], e.identify(n)
+            if n == e.cur_deck and e.foreign and e.state is not State.IDLE:  # a song outside the setlist, then entry index + 1
+                idx, track = e.index, e.foreign
             playing = d.playing
             on_air = playing and (e.xf is None or (e.xf <= 50 if n == 1 else e.xf >= 50))
             mark = countdown = None
-            if track and idx + 1 < len(entries):
+            if track and idx is not None and idx + 1 < len(entries):
                 mark = transition_start(track, e.transition(idx))
                 if n == e.cur_deck and e.state is not State.IDLE:
                     countdown = e.countdown(now)

@@ -39,6 +39,7 @@ EN: dict[str, str] = {
         "Preview: the playhead did not reach the chosen point. Check that VirtualDJ uses the up-to-date BrainDJ "
         "mapping (Settings → Setup guide).",
     "Brano non trovato nella libreria: {path}": "Song not found in the library: {path}",
+    "Brano fuori libreria": "Song not in the library",
     "Caricamento fallito: «{title}» sul Deck {deck}": "Loading failed: “{title}” on Deck {deck}",
     # blocks
     "Crossfader": "Crossfader",
