@@ -108,8 +108,8 @@ class Recorder:
         base = self.first.get((n, field))
         return (None if base is None else base * scale), [(t, v * scale) for t, v in self.changes.get((n, field), [])]
 
-    def _knob(self, n, field, step, make, events, sync=None) -> None:
-        base, trace = self._trace(n, field, 100)
+    def _knob(self, n, field, step, make, events, sync=None, scale=100) -> None:
+        base, trace = self._trace(n, field, scale)
         if base is None:
             return
         for t0, t1, v in _moves(trace, base, lambda a, b: _q(a, step) == _q(b, step)):
@@ -156,9 +156,10 @@ class Recorder:
             trace.append((t, tuple(cur)))
         near = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) < 5
         for t0, t1, v in _moves(trace, base, near):
-            block, ramp = self._stem_block(n, v, notes), t1 - t0 >= RAMP_MIN_S
+            even = _knob_moved(v)
+            block, ramp = self._stem_block(n, v, [] if even else notes), t1 - t0 >= RAMP_MIN_S
             ramp = ramp and block.type == "eq"
-            events.append(_Event(t0 - POLL_S if ramp else t0, t1 - t0 + POLL_S if ramp else 0.0, block))
+            events.append((_Event(t0 - POLL_S if ramp else t0, t1 - t0 + POLL_S if ramp else 0.0, block), even))
 
     def _stem_block(self, n, levels, notes) -> Block:
         vocal, instru, bass = levels
@@ -204,15 +205,19 @@ class Recorder:
         out = []
         for n in (1, 2):
             spec = self._spec(n)
-            for field, make in (("filter", lambda p: Block("filter", {"deck": spec, "pct": p})),
-                                ("eq_mid", lambda p: Block("eq", {"deck": spec, "band": "mid", "pct": p}))):
-                base = self._trace(n, field, 100)[0]
-                if base is not None and _q(base, 5) != 50:
-                    out.append(_Event(t, 0.0, make(_q(base, 5))))
+            base = self._trace(n, "filter", 100)[0]
+            if base is not None and _q(base, 5) != 50:
+                out.append(_Event(t, 0.0, Block("filter", {"deck": spec, "pct": _q(base, 5)})))
+            mid = self._trace(n, "eq_mid", 100)[0]
             stems = [self._trace(n, f, 100)[0] for f in ("stem_Vocal", "stem_Instru", "stem_Bass")]
             if None not in stems and sum(abs(s - 50) for s in stems) >= 5:
-                out.append(_Event(t, 0.0, self._stem_block(n, stems, [])))
-            pitch = self._trace(n, "pitch", 100)[0]
+                if mid is not None and _knob_moved(stems):
+                    out.append(_Event(t, 0.0, Block("eq", {"deck": spec, "band": "mid", "pct": _q(mid, 5)})))
+                else:
+                    out.append(_Event(t, 0.0, self._stem_block(n, stems, [])))
+            elif mid is not None and _q(mid, 5) != 50:
+                out.append(_Event(t, 0.0, Block("eq", {"deck": spec, "band": "mid", "pct": _q(mid, 5)})))
+            pitch = self._trace(n, "pitch")[0]
             if n != self.out and pitch is not None and _q(pitch, 0.2):  # the incoming track beat-matched by hand
                 out.append(_Event(t, 0.0, self._pitch_block(n, _q(pitch, 0.2))))
         return out
@@ -223,9 +228,11 @@ class Recorder:
         for n in (1, 2):
             spec = self._spec(n)
             self._knob(n, "filter", 5.0, lambda n, p: Block("filter", {"deck": self._spec(n), "pct": p}), ev)
-            self._knob(n, "eq_mid", 5.0, lambda n, p: Block("eq", {"deck": self._spec(n), "band": "mid", "pct": p}), ev)
-            self._knob(n, "pitch", 0.2, self._pitch_block, ev, sync=self._sync)
-            self._stems(n, ev, notes)
+            self._knob(n, "pitch", 0.2, self._pitch_block, ev, sync=self._sync, scale=1)  # get_pitch is in %
+            mids, stems = [], []
+            self._knob(n, "eq_mid", 5.0, lambda n, p: Block("eq", {"deck": self._spec(n), "band": "mid", "pct": p}), mids)
+            self._stems(n, stems, notes)
+            ev += _untangle(mids, stems)
             self._discrete(n, ev, notes)
         started = False
         for t, n, playing in self.flips:
@@ -277,6 +284,21 @@ class Recorder:
         if start and num == start.num:
             num = None  # the automatic start cue
         return CueRef("start_cue", num, 0.0, round(at, 1))
+
+
+def _knob_moved(stems) -> bool:
+    """The MEL/VOX knob (eq_mid) moves the three stem pads together; a stem moved alone moves the knob too."""
+    return max(stems) - min(stems) < 5
+
+
+def _untangle(mids: list[_Event], stems: list[tuple[_Event, bool]]) -> list[_Event]:
+    """One deck's eq_mid and stem moves at the same moment are one action seen twice: keep its cause.
+    `stems`: (event, the three stems ended level, i.e. the knob moved them)."""
+    def near(a: _Event, b: _Event) -> bool:
+        return a.t - GAP_S <= b.t + b.dur and b.t - GAP_S <= a.t + a.dur
+    keep_mid = [m for m in mids if not any(near(m, e) for e, even in stems if not even)]
+    keep_stems = [e for e, even in stems if not (even and any(near(m, e) for m in mids))]
+    return keep_mid + keep_stems
 
 
 def layout(events: list[_Event]) -> list[Block]:

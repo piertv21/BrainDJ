@@ -137,9 +137,9 @@ def test_stems_become_presets_or_the_isolate_eq():
 
 def test_sync_absorbs_its_pitch_move_and_plain_pitch_stays():
     m = Mix({(2, "bpm"): 118.0})
-    m.at(2.0, 2, "pitch", 0.017)  # the sync button: pitch and tempo jump to the outgoing one
+    m.at(2.0, 2, "pitch", 1.7)  # the sync button: pitch and tempo jump to the outgoing one
     m.at(2.0, 2, "bpm", 120.0)
-    m.ramp(2, "pitch", 4.0, 5.0, 0.017, 0.03)  # then a hand nudge
+    m.ramp(2, "pitch", 4.0, 5.0, 1.7, 3.0)  # then a hand nudge
     m.at(5.0, 2, "bpm", 121.6)
     m.run_to(7.0)
     b = m.result()[0].blocks
@@ -148,7 +148,7 @@ def test_sync_absorbs_its_pitch_move_and_plain_pitch_stays():
 
 
 def test_start_state_away_from_neutral_is_set_first():
-    m = Mix({(2, "filter"): 0.3, (2, "pitch"): 0.012, (1, "pitch"): 0.05})
+    m = Mix({(2, "filter"): 0.3, (2, "pitch"): 1.2, (1, "pitch"): 5.0})
     m.at(2.0, 0, "xf", 0.5)
     m.run_to(3.0)
     b = m.result()[0].blocks
@@ -182,3 +182,16 @@ def test_start_far_from_a_cue_uses_the_nearest_with_an_offset():
     m.run_to(41.0)
     tr = m.result()[0]
     assert (tr.start.cue_num, tr.start.offset_s) == (None, pytest.approx(20.0, abs=0.3))
+
+
+def test_mel_vox_knob_and_stems_seen_twice_keep_the_cause():
+    m = Mix()
+    m.at(1.0, 1, "eq_mid", 0.0)  # the MEL/VOX knob to 0: VirtualDJ also mutes the three stem pads
+    for f in ("stem_Vocal", "stem_Instru", "stem_Bass"):
+        m.at(1.0, 1, f, 0.0)
+    m.at(4.0, 2, "stem_Vocal", 0.0)  # the vocal pad alone: VirtualDJ also turns the knob to 30%
+    m.at(4.0, 2, "eq_mid", 0.3)
+    m.run_to(6.0)
+    tr, notes = m.result()
+    assert [(x.type, x.params) for x in tr.blocks] == [
+        ("eq", {"deck": "outgoing", "band": "mid", "pct": 0.0}), ("stems", {"deck": "incoming", "mode": "instrumental"})]
