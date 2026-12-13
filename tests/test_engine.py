@@ -655,3 +655,45 @@ def test_back_to_automatic_after_the_last_played_song_does_not_replay_it():
 
 def test_played_is_not_saved():
     assert "played" not in Entry("x", None, True).to_dict()
+
+
+def four_songs():
+    a, b, c, d = track("alpha one"), track("bravo two"), track("charlie three"), track("delta four")
+    return Sim([a, b, c, d], [entry(a), entry(b), entry(c), Entry(d.path)]), (a, b, c, d)
+
+
+def test_play_next_with_a_song_on_air_mixes_the_chosen_one_at_the_mix_point():
+    sim, (a, b, c, d) = four_songs()
+    e = sim.engine
+    sim.loaded[1], sim.xf, sim.playing[1], sim.pos[1] = a, 0.0, True, 5.0  # Manual: song 1 on air
+    sim.run(1)
+    e.play_next(e.session.setlist[2])
+    assert e.auto
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    assert sim.loaded[2] == c and not any(x == "d1.pause" for _, x in sim.sent)
+    assert sim.pos[1] == pytest.approx(30.0, abs=0.3)  # song 1's own mix point (end cue)
+    sim.run(until=lambda: e.state is State.PLAYING)
+    assert e.index == 2 and e._next() == 3  # the setlist goes on after the chosen song
+
+
+def test_play_next_replaces_the_preloaded_song():
+    sim, (a, b, c, d) = four_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.READY)
+    assert sim.loaded[2] == b
+    e.play_next(e.session.setlist[2])
+    sim.run(until=lambda: e.state is State.READY and sim.loaded[2] == c)
+    sim.run(until=lambda: e.state is State.PLAYING and e.index == 2)
+
+
+def test_the_chosen_next_song_follows_moves_and_removals():
+    sim, (a, b, c, d) = four_songs()
+    e = sim.engine
+    sl = e.session.setlist
+    e.play_next(sl[3])
+    assert e._next() == 3
+    sl.insert(1, sl.pop(3))  # moved right after the current song
+    assert e._next() == 1
+    del sl[1]  # removed: back to the setlist order
+    assert e._next() == 1 and sl[1].path == b.path

@@ -137,7 +137,7 @@ def test_play_button_ends_a_running_preview(window):
 
 
 def test_start_playlist_from_a_row(window):
-    window.setlist.play_from_requested.emit(2)  # what "Avvia playlist da qui" emits for the third row
+    window.setlist.play_from_requested.emit(2)  # what "Riproduci playlist da qui" emits for the third row
     assert window.ctl.engine.auto and window.ctl.engine.index == 2
 
 
@@ -300,7 +300,7 @@ def test_card_sizes_are_saved_restored_and_reset(window):
 def test_start_from_a_row_shows_its_transition_at_once(window):
     window.setlist.table.selectRow(0)
     window.refresh()
-    window.ctl.play_setlist(1, from_song_start=True)  # "Avvia playlist da qui" on row 2: nothing plays yet
+    window.ctl.play_setlist(1, from_song_start=True)  # "Riproduci playlist da qui" on row 2: nothing plays yet
     window.refresh()
     assert window.editors[1].entry is window.ctl.session.setlist[1]
 
@@ -611,7 +611,7 @@ def test_played_rows_are_darkened_and_play_starts_after_them(window):
     assert not window.setlist.model.item(1, S.TITLE).data(S.PLAYED_ROLE)
     window.ctl.play_setlist()
     assert window.ctl.engine.index == 1
-    window.ctl.play_setlist(0, from_song_start=True)  # "Avvia playlist da qui": that row, even if played
+    window.ctl.play_setlist(0, from_song_start=True)  # "Riproduci playlist da qui": that row, even if played
     assert window.ctl.engine.index == 0
 
 
@@ -625,3 +625,13 @@ def test_removing_the_incoming_song_during_a_mix_keeps_it_playing(window):
     e._sched, e._end = [], 0.0
     e._run_transition(1.0, [])
     assert e.state is State.PLAYING and e.cur_deck == 2 and e.foreign is not None
+
+
+def test_play_from_here_with_a_song_on_air_queues_it(window):
+    e = window.ctl.engine
+    e.decks[1].playing = True
+    window.ctl.play_setlist(1, from_song_start=True)
+    assert e.auto and not e._restart and e._next() == 1  # nothing is paused: row 2 comes after the song on air
+    e.decks[1].playing = False
+    window.ctl.play_setlist(1, from_song_start=True)
+    assert e._restart and e.index == 1  # nothing plays: it starts now

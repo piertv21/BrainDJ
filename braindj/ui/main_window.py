@@ -564,7 +564,7 @@ class MainWindow(QMainWindow):
         base, cur = e.index, e.cur_deck
         if not e.starting and e.state is State.IDLE and not any(d.playing for d in e.decks.values()):
             base, cur = self.setlist.selected_row() or 0, 1  # nothing plays: follow the selected row
-            # (while Automatic starts the setlist, e.g. "Avvia playlist da qui", its row is the truth)
+            # (while Automatic starts the setlist, e.g. "Riproduci playlist da qui", its row is the truth)
         for n, ed in self.editors.items():
             row = base if n == cur else e.following(base)  # played songs are skipped
             after = e.following(row) if row is not None else None

@@ -206,7 +206,7 @@ EN: dict[str, str] = {
     "BPM": "BPM",
     "Mix": "Mix",
     "▶  Avvia playlist": "▶  Start playlist",
-    "▶  Avvia playlist da qui": "▶  Start playlist from here",
+    "▶  Riproduci playlist da qui": "▶  Play playlist from here",
     "Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)":
         "Switches to Automatic and starts the setlist from the first song (pauses whatever is playing)",
     "Importa playlist…": "Import playlist…",

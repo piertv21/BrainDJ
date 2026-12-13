@@ -189,13 +189,16 @@ class Controller(QObject):
         self.calibrated.emit(found)
 
     def play_setlist(self, index: int | None = None, from_song_start: bool = False) -> None:
-        """Play button of the setlist card (first song not played yet) or "Avvia playlist da qui" (that row, from 0:00,
-        even if played): Automatic."""
+        """Play button of the setlist card (first song not played yet) or "Riproduci playlist da qui" (that row, even
+        if played): Automatic. With a song on air the chosen one comes next, mixed in; otherwise it starts now."""
         if index is None:
             index = next((i for i, x in enumerate(self.session.setlist) if not x.played), 0)
         if self.engine.preview:  # the setlist plays on, it does not loop one transition
             self.engine.set_preview(None)
-        self.engine.start(index, from_song_start)
+        if any(d.playing for d in self.engine.decks.values()) and index < len(self.session.setlist):
+            self.engine.play_next(self.session.setlist[index])
+        else:
+            self.engine.start(index, from_song_start)
         self.session.auto_mode = True
         self.save_soon()
 

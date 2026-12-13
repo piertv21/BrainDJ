@@ -12,7 +12,7 @@ from enum import Enum
 from . import config, i18n
 from .blocks import Block, expand, timeline
 from .library import Cue, Track
-from .model import CueRef, Session, Transition
+from .model import CueRef, Entry, Session, Transition
 from .profiles import BUILTIN
 
 LENGTH_TOLERANCE_S = 0.05  # telemetry song length (ms) vs database.xml's SongLength
@@ -140,6 +140,7 @@ class Engine:
         self._to: int | None = None  # running transition: the entry coming in
         self._to_track: Track | None = None
         self._chosen = False  # start() picked the entry: play it even if it was played already
+        self._queued: Entry | None = None  # "Riproduci playlist da qui" with a song on air: the next one, chosen by hand
 
     # ---- control ----
     def set_auto(self, auto: bool) -> None:
@@ -149,6 +150,8 @@ class Engine:
         self.auto = auto
         self._sched, self._job, self.state, self._preview_armed = [], None, State.IDLE, False
         self.foreign = None
+        if not auto:
+            self._queued = None  # the DJ took over: the song chosen as next is forgotten
         self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
 
     def set_preview(self, index: int | None) -> None:
@@ -168,9 +171,18 @@ class Engine:
         self.auto = True
         self._restart = True
         self._sched, self._job, self.alarm, self.state, self.foreign = [], None, None, State.IDLE, None
-        self._chosen = True
+        self._chosen, self._queued = True, None
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
+
+    def play_next(self, entry: Entry) -> None:
+        """A song is on air: `entry` comes after it, mixed at its usual mix point; then the setlist goes on from it."""
+        self._queued = entry
+        self.log(f"Prossimo brano scelto: n. {self._next() + 1}")
+        if self.auto:
+            self.on_setlist_changed()  # a different song preloaded: drop it, the free deck gets the chosen one
+        else:
+            self.set_auto(True)
 
     @property
     def starting(self) -> bool:
@@ -456,6 +468,8 @@ class Engine:
             self.foreign = self._to_track
         else:
             self.foreign, self.index = None, self._to
+        if self._queued is not None and self._queued is self.session.setlist[self.index]:
+            self._queued = None
         self.cur_deck = 3 - o
         self.state = State.PLAYING
         self.log(f"Transizione finita: ora in onda il brano n. {self.index + 1} sul Deck {'AB'[self.cur_deck - 1]}")
@@ -531,7 +545,10 @@ class Engine:
 
     def _next(self) -> int | None:
         """The entry that follows the current one (fixed while a transition runs: the incoming one is played by then)."""
-        return self._to if self.state is State.TRANSITION else self.after(self.index)
+        if self.state is State.TRANSITION:
+            return self._to
+        q = next((i for i, x in enumerate(self.session.setlist) if x is self._queued), None)
+        return q if q is not None else self.after(self.index)
 
     def _mark_played(self) -> None:
         """A setlist song on air is played. Its length must be sampled after it started: a song loaded just before

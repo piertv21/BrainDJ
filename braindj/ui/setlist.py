@@ -69,7 +69,7 @@ class SetlistView(QFrame):
     remove_requested = Signal(list)  # rows
     selected = Signal(int)
     play_requested = Signal()  # play button: from the first song
-    play_from_requested = Signal(int)  # "Avvia playlist da qui": from that row, at 0:00
+    play_from_requested = Signal(int)  # "Riproduci playlist da qui": that row next (now, at 0:00, if nothing plays)
     import_requested = Signal()
     clear_requested = Signal()
 
@@ -227,7 +227,7 @@ class SetlistView(QFrame):
         if row < 0:
             return
         menu = QMenu(self)
-        menu.addAction(tr("▶  Avvia playlist da qui"), lambda: self.play_from_requested.emit(row))
+        menu.addAction(tr("▶  Riproduci playlist da qui"), lambda: self.play_from_requested.emit(row))
         menu.exec(self.table.viewport().mapToGlobal(pos))
 
     def dragging(self) -> bool:
