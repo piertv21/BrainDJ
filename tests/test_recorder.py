@@ -207,6 +207,13 @@ def test_bass_stem_off_and_back_is_the_filter():
         ("filter", {"deck": "incoming", "pct": 75.0}), ("filter", {"deck": "incoming", "pct": 50})]
 
 
+def test_bass_stem_off_from_the_start_comes_back_through_the_filter():
+    m = Mix({(2, "stem_Bass"): 0.0})
+    m.at(2.0, 2, "stem_Bass", 0.5)
+    m.run_to(3.0)
+    assert [(x.type, x.params) for x in m.result()[0].blocks] == [
+        ("filter", {"deck": "incoming", "pct": 75.0}), ("filter", {"deck": "incoming", "pct": 50})]
+
 def test_sweep_up_and_back_is_two_moves():
     m = Mix()
     m.ramp(2, "filter", 1.0, 3.0, 0.5, 0.8)  # no pause at the top: it used to be one move ending where it began

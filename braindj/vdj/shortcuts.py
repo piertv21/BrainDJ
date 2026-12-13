@@ -188,7 +188,7 @@ def _build() -> dict[str, Shortcut]:
         return (f"(set '$bdjN{i}' `{query}` & var_equal '$bdjN{i}' '$bdjO{i}' ? nothing : "
                 f"os2l_cmd {i} `get_var '$bdjN{i}'` & set '$bdjO{i}' '$bdjN{i}')")
 
-    rec = (f"repeat_stop 'bdj_slow' & repeat_stop 'bdj_rec' & "
+    rec = ("repeat_stop 'bdj_slow' & repeat_stop 'bdj_rec' & "
            + " & ".join(f"set '$bdjO{i}' -999" for i, *_ in TELEMETRY_REC)  # no real value: the first reading goes out
            + f" & repeat_start 'bdj_rec' {TELEMETRY_REC_MS}ms & "
            + " & ".join(on_change(i, query) for i, _, _, query in TELEMETRY_REC))

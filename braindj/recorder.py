@@ -170,7 +170,7 @@ class Recorder:
         for t, k, v in sorted((t, k, v) for k, f in enumerate(names) for t, v in self.changes.get((n, f), [])):
             cur[k] = _q(v * 100, 5)
             trace.append((t, tuple(cur)))
-        cut = False  # the bass stem alone is off: replayed as the filter cutting the bass
+        cut = self._stem_block(n, base, []).type == "filter"  # bass stem alone off: replayed as the filter cutting the bass
         for t0, t1, v in _moves(trace, base, lambda a, b: a == b):
             even = _knob_moved(v)
             block, ramp = self._stem_block(n, v, [] if even else notes), t1 - t0 >= RAMP_MIN_S
@@ -247,7 +247,6 @@ class Recorder:
         ev: list[_Event] = []
         self._knob(0, "xf", 5.0, self._xf_block, ev)
         for n in (1, 2):
-            spec = self._spec(n)
             self._knob(n, "filter", 5.0, lambda n, p: Block("filter", {"deck": self._spec(n), "pct": p}), ev)
             self._knob(n, "pitch", 0.2, self._pitch_block, ev, sync=self._sync, scale=1)  # get_pitch is in %
             mids, stems = [], []
