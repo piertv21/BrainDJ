@@ -133,10 +133,10 @@ class SetlistView(QFrame):
         self.filter.textChanged.connect(self._apply_filter)
         head = QHBoxLayout()  # the header row: the card folds to it
         head.addWidget(title)
-        head.addWidget(self.hint, 1)
+        head.addStretch()
         tools = QHBoxLayout()
         tools.addWidget(self.filter)
-        tools.addStretch()
+        tools.addWidget(self.hint, 1)
         for b in (clear, add, imp, play):
             tools.addWidget(b)
         lay = QVBoxLayout(self)
