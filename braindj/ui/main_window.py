@@ -109,6 +109,9 @@ class MainWindow(QMainWindow):
         self.setlist.import_requested.connect(self._import_playlist)
         self.setlist.clear_requested.connect(self._clear_setlist)
         self.setlist.remove_requested.connect(ctl.remove_rows)
+        self.setlist.selected.connect(self._row_selected)
+        self._sel_row: int | None = None
+        self._quiet_selection = False  # a setlist rebuild moves the selection by itself: no question then
         for n, card in self.decks.items():
             card.play_clicked.connect(lambda n=n: ctl.deck_command(n, "play"))
             card.pause_clicked.connect(lambda n=n: ctl.deck_command(n, "pause"))
@@ -576,14 +579,18 @@ class MainWindow(QMainWindow):
             ed.set_recording(self.ctl.recorder is not None, not e.auto)
             ed.set_activity(activity if running is not None and ed.entry is running else {})
         on_air = e.index if e.state is not State.IDLE else None
-        key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), id(lib),
+        key = (tuple((id(x), x.transition and (x.transition.profile, x.transition.custom_name)) for x in entries), id(lib),
                tuple((p.id, p.label) for p in ctl.all_profiles().values()), ctl.session.default_profile)
         if self.setlist.dragging():  # a rebuild would cut the drag
             return
         if key != self._setlist_key:
             self._setlist_key = key
             labels = {p.id: p.label for p in ctl.all_profiles().values()}
-            self.setlist.refresh(entries, lib, e.index, labels, ctl.session.default_profile, on_air)
+            self._quiet_selection = True
+            try:
+                self.setlist.refresh(entries, lib, e.index, labels, ctl.session.default_profile, on_air)
+            finally:
+                self._quiet_selection = False
             self.search.set_used({x.path for x in entries})
         else:
             self.setlist.set_current(e.index, on_air)  # a song change only moves the highlight
@@ -599,12 +606,44 @@ class MainWindow(QMainWindow):
             return tr("Mix in ritardo"), "bad"
         return tr(STATE_TEXT[e.state]), "warn" if e.starting else STATE_KIND[e.state]
 
+    def _follows_selection(self) -> bool:
+        """Nothing plays: the editors show the selected row (while Automatic starts the setlist, e.g.
+        "Riproduci playlist da qui", its row is the truth)."""
+        e = self.ctl.engine
+        return not e.starting and e.state is State.IDLE and not any(d.playing for d in e.decks.values())
+
+    def _row_selected(self, row: int) -> None:
+        """Another row hides a transition with unsaved edits: ask first; going on drops the edits."""
+        prev, self._sel_row = self._sel_row, row
+        if self._quiet_selection or row < 0 or not self._follows_selection():
+            return
+        entries, after = self.ctl.session.setlist, self.ctl.engine.following(row)
+        shown = {id(entries[r]) for r in (row, after) if r is not None and r < len(entries)}
+        leaving = [ed for ed in self.editors.values() if ed.entry is not None and id(ed.entry) not in shown]
+        self.timer.stop()  # the question's event loop must not move the editors to the new row meanwhile
+        try:
+            go_on = all(ed.confirm_discard() for ed in leaving)
+            if go_on:
+                for ed in leaving:
+                    ed.revert()
+        finally:
+            self.timer.start()
+        if go_on:
+            return
+        self._sel_row = prev
+
+        def back():
+            self._quiet_selection = True
+            self.setlist.table.selectRow(prev)
+            self._quiet_selection = False
+        if prev is not None and prev >= 0:
+            QTimer.singleShot(0, back)  # not from inside the selection change itself
+
     def _refresh_editors(self, entries, lib) -> None:
         e = self.ctl.engine
         base, cur = e.index, e.cur_deck
-        if not e.starting and e.state is State.IDLE and not any(d.playing for d in e.decks.values()):
+        if self._follows_selection():
             base, cur = self.setlist.selected_row() or 0, 1  # nothing plays: follow the selected row
-            # (while Automatic starts the setlist, e.g. "Riproduci playlist da qui", its row is the truth)
         for n, ed in self.editors.items():
             row = base if n == cur else e.following(base)  # played songs are skipped
             after = e.following(row) if row is not None else None

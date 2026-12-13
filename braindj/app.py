@@ -19,7 +19,7 @@ from braindj.model import Entry, Session, Transition
 from dataclasses import replace
 
 from braindj.blocks import Block
-from braindj.profiles import CUSTOM, STARTER, Profile
+from braindj.profiles import CUSTOM, STARTER, Profile, default_profile
 from braindj.recorder import Recorder
 from braindj.vdj.os2l import TELEMETRY_BY_ID, Os2lServer
 from braindj.vdj.shortcuts import MAPPER_NAME, TELEMETRY_SCALE, render_mapper
@@ -90,13 +90,18 @@ class Controller(QObject):
         self.save_profile(p)
 
     def delete_profile(self, pid: str) -> None:
-        """Transitions made from it keep their blocks, as custom ones."""
+        """Transitions that use it move to the default profile; their own custom transition stays."""
         self.user_profiles.pop(pid, None)
-        for e in self.session.setlist:
-            if e.transition and e.transition.profile == pid:
-                e.transition.profile = CUSTOM
         if self.session.default_profile == pid:
             self.session.default_profile = next(iter(self.user_profiles), "")
+        p = default_profile(self.user_profiles, self.session.default_profile)
+        for e in self.session.setlist:
+            tr = e.transition
+            if tr and tr.profile == pid:
+                if p.id == CUSTOM and tr.custom is None:  # no profile left: a plain quick mix of its own
+                    tr.custom = p.copy_blocks()
+                tr.profile = p.id
+                tr.blocks = [b.copy() for b in tr.custom] if p.id == CUSTOM else p.copy_blocks()
         storage.save_profiles(self.user_profiles)
         self.save_soon()
         self.changed.emit()
@@ -230,6 +235,8 @@ class Controller(QObject):
         return row, tran, notes
 
     def apply_recording(self, row: int, tran: Transition) -> None:
+        old = self.session.setlist[row].transition
+        tran.custom_name = old.custom_name if old else ""  # it replaces the custom transition, keeping its name
         self.session.setlist[row].transition = tran
         self.transition_edited(True)  # the incoming cue may have changed
         self.changed.emit()

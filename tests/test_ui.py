@@ -650,10 +650,89 @@ def test_profiles_are_the_users_to_rename_update_and_delete(window):
     assert [b.type for b in s.setlist[0].transition.blocks] == ["play_incoming"]  # who uses it follows
     s.default_profile = "classic_mix"
     s.setlist[1].transition = None  # a row without a transition gets the default profile
+    s.setlist[0].transition.custom = [Block("pause_outgoing", {})]  # its own transition, not in use
     ctl.delete_profile("classic_mix")
-    assert "classic_mix" not in ctl.user_profiles and s.setlist[0].transition.profile == "custom"
+    tr = s.setlist[0].transition
+    assert "classic_mix" not in ctl.user_profiles and tr.profile == s.default_profile  # moved to the default one
+    assert tr.blocks == list(ctl.user_profiles[s.default_profile].blocks) and tr.custom == [Block("pause_outgoing", {})]
     assert s.default_profile in ctl.user_profiles and ctl.engine.transition(1).profile == s.default_profile
     for pid in list(ctl.user_profiles):
         ctl.delete_profile(pid)
     assert ctl.engine.transition(1).profile == "custom" and ctl.engine.transition(1).blocks  # a plain quick mix
+    assert tr.profile == "custom" and tr.blocks == tr.custom == [Block("pause_outgoing", {})]  # its own one is kept
     window._force_refresh()  # the editors and the setlist cope with no profiles at all
+
+
+def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from braindj.blocks import Block
+    ctl, s = window.ctl, window.ctl.session
+    ed = window.editors[1]
+    window.refresh()
+    tr, pid = ed.entry.transition, ed.entry.transition.profile
+    assert pid in ctl.user_profiles and tr.custom is None and ed.save.isHidden()
+    ed._add("wait")  # an edit keeps the profile and shows the Save buttons
+    assert tr.profile == pid and not ed.save.isHidden() and not ed.save_song.isHidden()
+    answers = []
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers.pop(0))
+    answers.append(QMessageBox.No)  # another pill while dirty: asked, No = stay
+    other = next(p for p in ctl.user_profiles if p != pid)
+    ed._pick_profile(other)
+    assert tr.profile == pid and tr.blocks[-1].type == "wait"
+    ed._save_for_song()  # only this song: a custom pill, the profile untouched
+    assert tr.profile == "custom" and tr.custom[-1].type == "wait" and "custom" in ed._chips
+    assert "wait" not in [b.type for b in ctl.user_profiles[pid].blocks] and ed.save.isHidden()
+    ed._pick_profile(other)  # clean: no question; the custom one stays
+    assert tr.profile == other and tr.custom[-1].type == "wait"
+    ed._pick_profile("custom")
+    assert tr.blocks == tr.custom
+    tr.blocks[0].seconds += 1  # a custom edit: one Save, for this song only
+    ed._edited()
+    assert not ed.save.isHidden() and ed.save_song.isHidden()
+    ed._save()
+    assert tr.custom[0].seconds == tr.blocks[0].seconds and not tr.dirty(ctl.user_profiles)
+    ed._pick_profile(pid)
+    ed._add("wait")
+    ed._save()  # Save profile: every song on it follows
+    assert ctl.user_profiles[pid].blocks[-1].type == "wait"
+    ed.show_entry(ed.entry, ed._track, ed._next, 1, ctl.user_profiles, s.default_profile)
+    ed._add("wait")
+    ed.revert()  # leaving without saving drops the edit
+    assert tr.blocks == list(ctl.user_profiles[pid].blocks)
+    tr.custom_name = "Mia"
+    s.default_profile = pid
+    tr.profile, tr.blocks = "custom", [b.copy() for b in tr.custom]
+    answers.append(QMessageBox.Yes)
+    ed._fill_chips()
+    rename, delete = object(), object()  # the menu's actions
+    ed._custom_menu(delete, rename, delete)  # deleting the custom in use: the default profile takes over
+    assert tr.custom is None and tr.profile == pid and "custom" not in ed._chips
+
+
+def test_another_setlist_row_asks_before_dropping_unsaved_edits(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    table, ed = window.setlist.table, window.editors[1]
+    table.selectRow(0)
+    window.refresh()
+    tr = ed.entry.transition
+    ed._add("wait")
+    answers = [QMessageBox.No]
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers.pop(0))
+    table.selectRow(2)  # the edited transition (row 1's) would go out of sight
+    QApplication.processEvents()
+    assert window.setlist.selected_row() == 0 and tr.blocks[-1].type == "wait" and not answers
+    answers.append(QMessageBox.Yes)
+    table.selectRow(2)
+    assert window.setlist.selected_row() == 2 and not tr.dirty(window.ctl.user_profiles) and not answers
+
+
+def test_old_custom_transitions_keep_their_blocks_as_the_custom_one():
+    from braindj.blocks import Block
+    from braindj.model import Transition
+    d = Transition(blocks=[Block("pause_outgoing", {})]).to_dict()
+    del d["custom"], d["custom_name"]  # a file from before custom transitions were kept apart
+    tr = Transition.from_dict(d)
+    assert tr.profile == "custom" and tr.custom == tr.blocks and tr.custom is not tr.blocks
+    tr.custom_name, tr.profile = "Mia", "quick_mix"
+    back = Transition.from_dict(tr.to_dict())
+    assert back.custom == tr.custom and back.custom_name == "Mia" and back.profile == "quick_mix"

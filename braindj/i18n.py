@@ -263,7 +263,7 @@ EN: dict[str, str] = {
     "Cue di inizio (auto, {time})": "Start cue (auto, {time})",
     "Inizio brano (auto)": "Song start (auto)",
     "Inizio brano (0:00)": "Song start (0:00)",
-    "Salva profilo…": "Save profile…",
+    "Nuovo profilo…": "New profile…",
     "Salva i blocchi di questa transizione come nuovo profilo": "Saves this transition's blocks as a new profile",
     "Durata {time} ({seconds:.1f} s)": "Length {time} ({seconds:.1f} s)",
     "Punto di questo brano in cui inizia il mix": "Point of this song where the mix starts",
@@ -397,15 +397,30 @@ EN: dict[str, str] = {
     "(fino al riavvio di BrainDJ) · spento: nessun brano viene segnato":
         "On: setlist songs that already went on air are darkened and skipped (until BrainDJ restarts) "
         "· off: no song is marked",
-    "Clic: usa questo profilo · tasto destro: rinomina, aggiorna o elimina":
-        "Click: use this profile · right click: rename, update or delete",
+    "Clic: usa questo profilo · tasto destro: rinomina o elimina": "Click: use this profile · right click: rename or delete",
+    "Transizione personalizzata di questo brano · tasto destro: rinomina o elimina":
+        "This song's custom transition · right click: rename or delete",
     "Rinomina…": "Rename…",
     "Rinomina profilo": "Rename profile",
-    "Aggiorna con i blocchi di questa transizione": "Update with this transition's blocks",
     "Elimina": "Delete",
-    "Il profilo «{name}» prende i blocchi di questa transizione. Cambiano anche le altre transizioni della scaletta "
-    "che lo usano.":
-        "The profile “{name}” takes this transition's blocks. The other setlist transitions that use it change too.",
-    "Elimino il profilo «{name}»? Le transizioni che lo usano tengono i loro blocchi, come personalizzate.":
-        "Delete the profile “{name}”? The transitions that use it keep their blocks, as custom ones.",
+    "Elimino il profilo «{name}»? I brani che lo usano passano al profilo predefinito; le loro transizioni "
+    "personalizzate restano.":
+        "Delete the profile “{name}”? The songs that use it switch to the default profile; their custom transitions stay.",
+    "Rinomina transizione": "Rename transition",
+    "Nome della transizione:": "Transition name:",
+    "Elimino la transizione personalizzata «{name}» di questo brano?": "Delete this song's custom transition “{name}”?",
+    "Salva profilo": "Save profile",
+    "Salva": "Save",
+    "Salva le modifiche nel profilo: valgono per tutti i brani che lo usano":
+        "Saves the changes into the profile: they apply to every song that uses it",
+    "Salva le modifiche nella transizione personalizzata di questo brano":
+        "Saves the changes into this song's custom transition",
+    "Solo per questo brano": "Only for this song",
+    "Salva queste modifiche come transizione personalizzata di questo brano: il profilo non cambia":
+        "Saves these changes as this song's custom transition: the profile does not change",
+    "Questo brano ha già la transizione personalizzata «{name}»: la sostituisco con queste modifiche?":
+        "This song already has the custom transition “{name}”: replace it with these changes?",
+    "Modifiche non salvate": "Unsaved changes",
+    "Le modifiche a «{name}» non sono salvate: se continui le perdi.":
+        "The changes to “{name}” are not saved: if you go on, they are lost.",
 }

@@ -124,6 +124,9 @@ QWidget[blockrow="true"][run="done"] {{ border: 1px solid {t['ok']}; }}
 QPushButton[chip] {{ border-radius: 9px; padding: 2px 11px; font-size: 9pt; background: {t['hover']}; border: 1px solid transparent; }}
 QPushButton[chip]:hover {{ border-color: {t['accent']}; }}
 QPushButton[chip="profile"]:checked {{ background: {t['accent']}; color: white; font-weight: 600; }}
+QPushButton[chip="custom"] {{ color: {t['accent2']}; border-color: {t['accent2']}; font-weight: 600; }}
+QPushButton[chip="custom"]:checked {{ background: {t['accent2']}; color: white; }}
+QPushButton#save {{ background: {t['ok']}; color: white; font-weight: 600; border-color: {t['ok']}; }}
 QPushButton[chip="add"] {{ background: transparent; border: 1px dashed {t['border']}; padding: 1px 9px; }}
 QPushButton[chip="add"]:hover {{ background: {t['hover']}; }}
 QPushButton[chip="ghost"] {{ background: transparent; color: {t['muted']}; border: 1px dashed {t['border']}; }}

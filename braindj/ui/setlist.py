@@ -158,7 +158,8 @@ class SetlistView(QFrame):
         for i, e in enumerate(entries):
             t = lib.get(e.path)
             profile = e.transition.profile if e.transition else default_profile  # no transition yet = the default one
-            mix = labels.get(profile, tr("Personalizzata")) if i < len(entries) - 1 else ""
+            mix = (labels.get(profile) or (e.transition and e.transition.custom_name) or tr("Personalizzata")
+                   if i < len(entries) - 1 else "")
             cols = ["", str(i + 1), t.title if t else tr("(non trovato) {path}", path=e.path), t.artist if t else "",
                     fmt_time(t.length) if t else "", f"{t.bpm:.0f}" if t and t.bpm else "", mix, ""]
             items = [QStandardItem(c) for c in cols]

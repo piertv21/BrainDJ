@@ -27,8 +27,25 @@ class Transition:
     """Belongs to the outgoing track."""
     start: CueRef = field(default_factory=CueRef)
     incoming_cue: CueRef = field(default_factory=lambda: CueRef("start_cue"))
-    profile: str = CUSTOM
-    blocks: list[Block] = field(default_factory=list)
+    profile: str = CUSTOM  # the pill in use: a profile id or CUSTOM
+    blocks: list[Block] = field(default_factory=list)  # what plays: the saved version, or the unsaved edits
+    custom: list[Block] | None = None  # this song's own saved transition (kept while a profile is in use)
+    custom_name: str = ""
+
+    def __post_init__(self):
+        if self.profile == CUSTOM and self.custom is None:  # old files, recordings: their blocks are the custom one
+            self.custom = [b.copy() for b in self.blocks]
+
+    def saved_blocks(self, profiles: dict) -> list[Block] | None:
+        """The saved version of the pill in use (None: its profile is gone)."""
+        if self.profile == CUSTOM:
+            return self.custom
+        p = profiles.get(self.profile)
+        return list(p.blocks) if p else None
+
+    def dirty(self, profiles: dict) -> bool:
+        saved = self.saved_blocks(profiles)
+        return saved is not None and self.blocks != saved
 
     @property
     def duration_s(self) -> float:
@@ -41,8 +58,10 @@ class Transition:
 
     @classmethod
     def from_dict(cls, d: dict) -> "Transition":
+        custom = d.get("custom")
         return cls(_make(CueRef, d["start"]), _make(CueRef, d["incoming_cue"]), d.get("profile", CUSTOM),
-                   [_make(Block, b) for b in upgrade(d["blocks"])])
+                   [_make(Block, b) for b in upgrade(d["blocks"])],
+                   None if custom is None else [_make(Block, b) for b in upgrade(custom)], d.get("custom_name", ""))
 
 
 @dataclass

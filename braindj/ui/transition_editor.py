@@ -209,6 +209,7 @@ class TransitionEditor(QFrame):
         self._track: Track | None = None
         self._next: Track | None = None
         self._out_deck = 1
+        self._default_profile = ""
         self.title = ElidedLabel()
         self.title.setStyleSheet("font-weight: 700;")
         self.total = QLabel()
@@ -252,9 +253,21 @@ class TransitionEditor(QFrame):
         self._record_text(False)
         self.record.toggled.connect(self._record_text)
         self.record.toggled.connect(self.record_toggled)
+        self.save = QPushButton()  # shown only while the blocks differ from the saved version
+        self.save.setObjectName("save")
+        self.save.clicked.connect(self._save)
+        self.save_song = QPushButton(i18n.tr("Solo per questo brano"))
+        self.save_song.setToolTip(i18n.tr("Salva queste modifiche come transizione personalizzata di questo brano: "
+                                          "il profilo non cambia"))
+        self.save_song.clicked.connect(self._save_for_song)
+        for b in (self.save, self.save_song):
+            b.setCursor(Qt.PointingHandCursor)
+            b.hide()
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
         top.addWidget(self.total)
+        top.addWidget(self.save)
+        top.addWidget(self.save_song)
         top.addWidget(self.record)
         top.addWidget(self.preview)
         cues = QWidget()  # wraps to two rows when the card is narrow
@@ -316,8 +329,11 @@ class TransitionEditor(QFrame):
     def show_entry(self, entry: Entry | None, track: Track | None, nxt: Track | None, out_deck: int,
                    profiles: dict[str, Profile], default_profile_id: str = "classic_mix") -> None:
         self.entry, self._track, self._next, self._out_deck, self._profiles = entry, track, nxt, out_deck, profiles
+        self._default_profile = default_profile_id
         self.setEnabled(bool(entry and track and nxt))
         self.sync_warn.hide()
+        self.save.hide()
+        self.save_song.hide()
         if not (entry and track):
             self.title.setText(i18n.tr("Nessun brano"))
             self.total.setText("")
@@ -335,8 +351,7 @@ class TransitionEditor(QFrame):
         o, i = "AB"[out_deck - 1], "AB"[2 - out_deck]
         self.title.setText(f"«{track.title}» (Deck {o}) → «{nxt.title}» (Deck {i})")
         self._busy = True
-        self._fill_chips(profiles)
-        self._mark_profile(tr.profile)
+        self._fill_chips()
         end, start = track.end_cue, nxt.start_cue  # "auto" names the point it resolves to
         self._fill_cues(self.start_cue, track, i18n.tr("Cue di fine (auto, {time})", time=fmt_time(end.pos)) if end
                         else i18n.tr("Fine brano (auto)"), tr.start.cue_num,
@@ -348,30 +363,71 @@ class TransitionEditor(QFrame):
         self._busy = False
         self._rebuild()
 
-    def _fill_chips(self, profiles: dict[str, Profile]) -> None:
-        """One chip per profile (click = apply it) plus "Personalizzata" (lit when the blocks were edited)."""
+    def _fill_chips(self) -> None:
+        """One pill per profile, then this song's custom transition (its own color) when it has one."""
+        tr = self.entry.transition
         flow = self.chips.layout()
         while flow.count():
             flow.takeAt(0).widget().deleteLater()
         self._chips = {}
-        for pid, label in [(p.id, p.label) for p in profiles.values()] + [(CUSTOM, i18n.tr("Personalizzata"))]:
-            b = _chip(label, "profile", checkable=True)
+        pills = [(p.id, p.label, "profile") for p in self._profiles.values()]
+        if tr.custom is not None:
+            pills.append((CUSTOM, self._custom_label(), "custom"))
+        for pid, label, kind in pills:
+            b = _chip(label, kind, checkable=True)
             b.clicked.connect(lambda _=False, pid=pid: self._pick_profile(pid))
-            if pid != CUSTOM:
-                b.setToolTip(i18n.tr("Clic: usa questo profilo · tasto destro: rinomina, aggiorna o elimina"))
-                b.setContextMenuPolicy(Qt.CustomContextMenu)
-                b.customContextMenuRequested.connect(lambda pos, pid=pid, b=b: self._profile_menu(pid, b.mapToGlobal(pos)))
+            b.setToolTip(i18n.tr("Clic: usa questo profilo · tasto destro: rinomina o elimina") if kind == "profile"
+                         else i18n.tr("Transizione personalizzata di questo brano · tasto destro: rinomina o elimina"))
+            b.setContextMenuPolicy(Qt.CustomContextMenu)
+            b.customContextMenuRequested.connect(lambda pos, pid=pid, b=b: self._pill_menu(pid, b.mapToGlobal(pos)))
             self._chips[pid] = b
             flow.addWidget(b)
-        save = _chip(i18n.tr("Salva profilo…"), "ghost")
-        save.setToolTip(i18n.tr("Salva i blocchi di questa transizione come nuovo profilo"))
-        save.clicked.connect(self._save_profile)
-        flow.addWidget(save)
+        new = _chip(i18n.tr("Nuovo profilo…"), "ghost")
+        new.setToolTip(i18n.tr("Salva i blocchi di questa transizione come nuovo profilo"))
+        new.clicked.connect(self._save_profile)
+        flow.addWidget(new)
+        self._mark_profile(tr.profile)
+
+    def _custom_label(self) -> str:
+        return self.entry.transition.custom_name or i18n.tr("Personalizzata")
 
     def _mark_profile(self, pid: str) -> None:
         for key, b in self._chips.items():
             b.setChecked(key == pid)
-        self._chips[CUSTOM].setVisible(pid == CUSTOM)  # only a state to show, never something to click
+        self._show_save()
+
+    def _show_save(self) -> None:
+        tr = self.entry.transition
+        dirty = tr.dirty(self._profiles)
+        on_profile = tr.profile != CUSTOM
+        self.save.setText(i18n.tr("Salva profilo") if on_profile else i18n.tr("Salva"))
+        self.save.setToolTip(i18n.tr("Salva le modifiche nel profilo: valgono per tutti i brani che lo usano") if on_profile
+                             else i18n.tr("Salva le modifiche nella transizione personalizzata di questo brano"))
+        self.save.setVisible(dirty)
+        self.save_song.setVisible(dirty and on_profile)
+
+    def _pill_label(self) -> str:
+        tr = self.entry.transition
+        return self._custom_label() if tr.profile == CUSTOM else self._profiles[tr.profile].label
+
+    def confirm_discard(self) -> bool:
+        """Before leaving unsaved edits: True = go on (the caller then reverts), False = stay."""
+        tr = self.entry.transition if self.entry else None
+        if tr is None or not tr.dirty(self._profiles):
+            return True
+        return QMessageBox.question(
+            self, i18n.tr("Modifiche non salvate"),
+            i18n.tr("Le modifiche a «{name}» non sono salvate: se continui le perdi.", name=self._pill_label()),
+            QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+
+    def revert(self) -> None:
+        """Back to the saved version of the pill in use."""
+        tr = self.entry.transition if self.entry else None
+        if tr is not None and tr.dirty(self._profiles):
+            tr.blocks = [b.copy() for b in tr.saved_blocks(self._profiles)]
+            self._rebuild()
+            self._show_save()
+            self.changed.emit(False)
 
     @staticmethod
     def _fill_cues(combo: QComboBox, track: Track, auto: str, current, song_edge: str) -> None:
@@ -423,12 +479,8 @@ class TransitionEditor(QFrame):
                 "partirà senza sync, anche se un blocco lo chiede.", bpm_out=a, bpm_in=b, limit=(SYNC_MAX_RATIO - 1) * 100))
 
     # ---- edits ----
-    def _custom(self) -> None:
-        self.entry.transition.profile = CUSTOM
-        self._mark_profile(CUSTOM)
-
     def _edited(self) -> None:
-        self._custom()
+        self._show_save()
         self._update_totals()
         self.changed.emit(False)
 
@@ -440,18 +492,48 @@ class TransitionEditor(QFrame):
 
     def _reordered(self) -> None:
         self.entry.transition.blocks = [self.list.item(r).data(Qt.UserRole) for r in range(self.list.count())]
-        self._custom()
+        self._show_save()
         self._rebuild()  # setItemWidget loses the widget on a drag: rebuild from the model
         self.changed.emit(False)
 
     def _pick_profile(self, pid: str) -> None:
+        """Click on a pill: a profile, or CUSTOM = this song's own transition."""
         tr = self.entry.transition if self.entry else None
-        if tr is None or pid == CUSTOM or pid not in self._profiles:
-            self._mark_profile(tr.profile if tr else CUSTOM)  # "Personalizzata" is a state, not something to apply
+        if tr is None:
             return
-        tr.profile, tr.blocks = pid, self._profiles[pid].copy_blocks()
+        known = tr.custom is not None if pid == CUSTOM else pid in self._profiles
+        if pid == tr.profile or not known or not self.confirm_discard():
+            self._mark_profile(tr.profile)  # a click toggles the pill: put the marks back
+            return
+        self._use(pid)
+
+    def _use(self, pid: str) -> None:
+        tr = self.entry.transition
+        tr.profile = pid
+        tr.blocks = [b.copy() for b in tr.custom] if pid == CUSTOM else self._profiles[pid].copy_blocks()
         self._mark_profile(pid)
         self._rebuild()
+        self.changed.emit(False)
+
+    def _save(self) -> None:
+        tr = self.entry.transition
+        if tr.profile == CUSTOM:
+            tr.custom = [b.copy() for b in tr.blocks]
+            self._show_save()
+            self.changed.emit(False)
+        else:
+            self.profile_updated.emit(tr.profile, tr.blocks)  # every song on this profile gets the blocks
+
+    def _save_for_song(self) -> None:
+        tr = self.entry.transition
+        if tr.custom is not None and QMessageBox.question(
+                self, self._custom_label(),
+                i18n.tr("Questo brano ha già la transizione personalizzata «{name}»: la sostituisco con queste modifiche?",
+                        name=self._custom_label()),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
+            return
+        tr.custom, tr.profile = [b.copy() for b in tr.blocks], CUSTOM
+        self._fill_chips()
         self.changed.emit(False)
 
     def _start_changed(self) -> None:
@@ -473,31 +555,50 @@ class TransitionEditor(QFrame):
             self._edited()
             self.list.scrollToBottom()
 
-    def _profile_menu(self, pid: str, at) -> None:
-        p = self._profiles.get(pid)
-        if p is None:
+    def _pill_menu(self, pid: str, at) -> None:
+        tr = self.entry.transition if self.entry else None
+        if tr is None or (pid != CUSTOM and pid not in self._profiles):
             return
         menu = QMenu(self)
         rename = menu.addAction(i18n.tr("Rinomina…"))
-        update = menu.addAction(i18n.tr("Aggiorna con i blocchi di questa transizione"))
-        update.setEnabled(bool(self.entry and self.entry.transition and self.entry.transition.blocks))
         delete = menu.addAction(i18n.tr("Elimina"))
         chosen = menu.exec(at)
+        if pid == CUSTOM:
+            self._custom_menu(chosen, rename, delete)
+            return
+        label = self._profiles[pid].label
         if chosen is rename:
-            name, ok = QInputDialog.getText(self, i18n.tr("Rinomina profilo"), i18n.tr("Nome del profilo:"), text=p.label)
-            if ok and name.strip() and name.strip() != p.label:
+            name, ok = QInputDialog.getText(self, i18n.tr("Rinomina profilo"), i18n.tr("Nome del profilo:"), text=label)
+            if ok and name.strip() and name.strip() != label:
                 self.profile_renamed.emit(pid, name.strip())
-        elif chosen is update and QMessageBox.question(
-                self, p.label, i18n.tr("Il profilo «{name}» prende i blocchi di questa transizione. Cambiano anche le altre "
-                                       "transizioni della scaletta che lo usano.", name=p.label),
-                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
-            self.entry.transition.profile = pid
-            self.profile_updated.emit(pid, self.entry.transition.blocks)
         elif chosen is delete and QMessageBox.question(
-                self, p.label, i18n.tr("Elimino il profilo «{name}»? Le transizioni che lo usano tengono i loro blocchi, "
-                                       "come personalizzate.", name=p.label),
+                self, label, i18n.tr("Elimino il profilo «{name}»? I brani che lo usano passano al profilo predefinito; "
+                                     "le loro transizioni personalizzate restano.", name=label),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
             self.profile_deleted.emit(pid)
+
+    def _custom_menu(self, chosen, rename, delete) -> None:
+        tr, label = self.entry.transition, self._custom_label()
+        if chosen is rename:
+            name, ok = QInputDialog.getText(self, i18n.tr("Rinomina transizione"), i18n.tr("Nome della transizione:"),
+                                            text=label)
+            if ok and name.strip():
+                tr.custom_name = name.strip()
+                self._fill_chips()
+                self.changed.emit(False)
+        elif chosen is delete and QMessageBox.question(
+                self, label, i18n.tr("Elimino la transizione personalizzata «{name}» di questo brano?", name=label),
+                QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
+            tr.custom, tr.custom_name = None, ""
+            if tr.profile == CUSTOM:  # it was in use: the default profile takes over
+                p = default_profile(self._profiles, self._default_profile)
+                if p.id == CUSTOM:  # no profile at all: a transition is still needed
+                    tr.custom = p.copy_blocks()
+                self._fill_chips()
+                self._use(p.id)
+            else:
+                self._fill_chips()
+                self.changed.emit(False)
 
     def _save_profile(self) -> None:
         if not (self.entry and self.entry.transition):
