@@ -22,6 +22,10 @@
   <a href="#testing">Testing</a>
 </p>
 
+<p align="center">
+  <img src="assets/screenshot.png" alt="BrainDJ main window" width="900">
+</p>
+
 ## Overview
 
 BrainDJ drives **VirtualDJ's free edition** (no Pro, so no remote scripting) from the outside. It sends
