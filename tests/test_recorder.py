@@ -123,15 +123,15 @@ def test_layout_instant_after_gap_and_inside_a_group():
 def test_stems_become_presets_or_the_isolate_eq():
     m = Mix()
     m.at(1.0, 2, "stem_Vocal", 0.0)  # vocal removed: instrumental
-    m.at(3.0, 1, "stem_Bass", 0.0)  # bass removed: no bass
+    m.at(3.0, 1, "stem_Bass", 0.0)  # bass removed: the filter cuts it
     m.ramp(1, "stem_Vocal", 5.0, 7.0, 0.5, 0.0)  # the MEL/VOX knob: vocal down, melody up together
     m.ramp(1, "stem_Instru", 5.0, 7.0, 0.5, 1.0)
     m.ramp(1, "stem_Bass", 5.0, 7.0, 0.0, 0.5)
     m.run_to(9.0)
     b = m.result()[0].blocks
     assert [(x.type, x.params) for x in b] == [
-        ("stems", {"deck": "incoming", "mode": "instrumental"}), ("stems", {"deck": "outgoing", "mode": "no_bass"}),
-        ("wait", {}), ("eq", {"deck": "outgoing", "band": "vocal", "pct": 0.0})]
+        ("stems", {"deck": "incoming", "mode": "instrumental"}), ("filter", {"deck": "outgoing", "pct": 75.0}),
+        ("wait", {}), ("eq", {"deck": "outgoing", "band": "melody", "pct": 100.0})]
     assert b[-1].timing == "over"
 
 
@@ -194,4 +194,15 @@ def test_mel_vox_knob_and_stems_seen_twice_keep_the_cause():
     m.run_to(6.0)
     tr, notes = m.result()
     assert [(x.type, x.params) for x in tr.blocks] == [
-        ("eq", {"deck": "outgoing", "band": "mid", "pct": 0.0}), ("stems", {"deck": "incoming", "mode": "instrumental"})]
+        ("eq", {"deck": "outgoing", "band": "melody", "pct": 100.0}),  # knob all left: Mel alone
+        ("stems", {"deck": "incoming", "mode": "instrumental"})]
+
+
+def test_bass_stem_off_and_back_is_the_filter():
+    m = Mix()
+    m.at(1.0, 2, "stem_Bass", 0.0)
+    m.at(3.0, 2, "stem_Bass", 0.5)
+    m.run_to(4.0)
+    assert [(x.type, x.params) for x in m.result()[0].blocks] == [
+        ("filter", {"deck": "incoming", "pct": 75.0}), ("filter", {"deck": "incoming", "pct": 50})]
+

@@ -1,6 +1,6 @@
 import pytest
 
-from braindj.blocks import Block, describe, duration, expand
+from braindj.blocks import Block, describe, duration, expand, upgrade
 from braindj.profiles import STARTER
 from braindj.vdj.shortcuts import SHORTCUTS
 
@@ -22,8 +22,18 @@ def test_decks_are_relative():
     assert expand(b, 1, {}) == [(0, "xf.left")]
     assert expand(b, 2, {}) == [(0, "xf.right")]
     assert expand(Block("play_incoming", {"sync": True}), 2, {}) == [(0, "d1.sync"), (0, "d1.play_sync")]
-    assert [c for _, c in expand(Block("bass_swap", seconds=3), 2, {})] == ["d2.filter_50"] + ["d2.filter_up"] * 5 + [
-        "d1.filter_50"]
+
+
+def test_removed_blocks_are_rewritten_when_loaded():
+    swap = upgrade([{"type": "crossfader", "params": {"to": "center"}}, {"type": "bass_swap", "params": {}, "seconds": 3}])
+    blocks = [Block(**d) for d in swap]
+    levels = {}
+    cmds = [c for b in blocks for _, c in expand(b, 2, levels)]
+    assert cmds == ["xf.center", "d2.filter_50"] + ["d2.filter_up"] * 5 + ["d1.filter_50"]  # what bass_swap sent
+    assert duration(blocks) == 3
+    assert Block("eq", {"deck": "incoming", "band": "mid", "pct": 80}).params["band"] == "vocal"
+    b = Block("stems", {"deck": "incoming", "mode": "no_bass"})
+    assert (b.type, b.params) == ("filter", {"deck": "incoming", "pct": 75.0})
 
 
 def test_after_delays_every_command():
@@ -48,14 +58,12 @@ def test_only_rampable_blocks_ramp():
 @pytest.mark.parametrize("profile", STARTER.values(), ids=lambda p: p.id)
 @pytest.mark.parametrize("out_deck", [1, 2])
 def test_profiles_expand_to_known_commands(profile, out_deck):
-    levels, end = {}, 0.0
+    levels = {}
     for b in profile.blocks:
         for off, cmd in expand(b, out_deck, levels):
             assert cmd in SHORTCUTS
             assert 0 <= off <= b.seconds
         describe(b, out_deck)
-        end += b.seconds
-    assert end == duration(list(profile.blocks)) == profile.duration_s
 
 
 def test_descriptions_show_labels_not_internal_values():

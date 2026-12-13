@@ -113,9 +113,8 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
                  f"{_fx_off(d, n)} & {d} loop_exit & {d} key 0 & " + _stems(n, {}),
                  "Reset del deck (Mel/Vox, filtro, effetti, loop, key, stem; Cassa e HiHat non si toccano)"))
     # Vox and Mel are stem levels that behave like EQ knobs ("Mel" is VirtualDJ's Instru stem, as on its Melody pad).
-    # Letters and digits are all taken, so they use F17-F24 (no clash with manual use).
+    # They use the keyboard-less F17-F24 (no clash with manual use).
     for band, keys, name, verb in (
-        ("mid", ["A", "S", "D", "F"], "medi (Mel/Vox)", "eq_mid"),
         ("vocal", ["F17", "F18", "F19", "F20"], "solo voce (stem Vocal)", "stem 'Vocal'"),
         ("melody", ["F21", "F22", "F23", "F24"], "solo melodia (stem Instru)", "stem 'Instru'"),
     ):
@@ -132,7 +131,6 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
         ("key_reset", "J", f"{d} key 0", "Key originale"),
         ("stems_vocal", "B", _stems(n, {s: 0 for s in STEMS if s != "Vocal"}), "Stem: solo voce"),
         ("stems_instru", "N", _stems(n, {"Vocal": 0}), "Stem: strumentale (senza voce)"),
-        ("stems_nobass", "M", _stems(n, {"Bass": 0}), "Stem: senza bassi"),
         ("stems_reset", "K", _stems(n, {}), "Stem: tutti ripristinati"),
         ("loop4", "F1", f"{d} loop 4", "Loop 4 battiti"),
         ("loop8", "F2", f"{d} loop 8", "Loop 8 battiti"),

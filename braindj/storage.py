@@ -5,7 +5,7 @@ import time
 from pathlib import Path
 
 from . import __version__, config
-from .blocks import Block
+from .blocks import Block, upgrade
 from .model import Session, _make
 from .profiles import Profile
 
@@ -37,7 +37,7 @@ def save_session(session: Session, path: Path | None = None) -> None:
 
 
 def _parse_profiles(d: dict) -> dict[str, Profile]:
-    return {k: Profile(k, v["label"], tuple(_make(Block, b) for b in v["blocks"])) for k, v in d.items()}
+    return {k: Profile(k, v["label"], tuple(_make(Block, b) for b in upgrade(v["blocks"]))) for k, v in d.items()}
 
 
 def _profiles_dict(profiles: dict[str, Profile]) -> dict:

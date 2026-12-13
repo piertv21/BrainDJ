@@ -14,16 +14,15 @@ from .i18n import tr
 STEP = {"xf": 5.0, "eq": 5.0, "filter": 5.0, "pitch": 0.2}
 PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
 DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
-STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "no_bass": "stems_nobass",
-               "reset": "stems_reset"}
-BANDS = ("mid", "vocal", "melody")  # vocal/melody = the Vocal and Instru stems as EQ knobs
+STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "reset": "stems_reset"}
+# Vox/Mel = VirtualDJ's MEL/VOX knob, driven through the Vocal and Instru stems: 50% = normal, 100% = that one alone.
+BANDS = ("vocal", "melody")
 ISOLATE = {"vocal": "melody", "melody": "vocal"}  # 100% of one = solo, so the other goes to 0%
 # With the mixer EQ in Stems mode, low = Kick and high = HiHat: BrainDJ never touches them.
 # Bass and treble go through the filter instead: below 50% = more bass (low-pass), above 50% = more treble.
-BAND_LABEL = {"mid": "Mel/Vox (taglio medi)", "vocal": "Voce (100% = solo voce)",
-              "melody": "Melodia (100% = solo melodia)"}
-STEMS_LABEL = {"vocal_only": "solo voce", "instrumental": "strumentale", "no_bass": "senza bassi", "reset": "ripristina"}
-BASS_CUT_FILTER = 75.0  # filter % that takes the bass away (bass swap, old "Cassa 0%" blocks)
+BAND_LABEL = {"vocal": "Vox (100% = solo voce)", "melody": "Mel (100% = solo melodia)"}
+STEMS_LABEL = {"vocal_only": "solo voce", "instrumental": "strumentale", "reset": "ripristina"}
+BASS_CUT_FILTER = 75.0  # filter % that takes the bass away (old bass swap, "no bass" stems and "Cassa 0%" blocks)
 
 
 @dataclass(frozen=True)
@@ -39,7 +38,6 @@ BLOCKS = {
     "pause_outgoing": BlockDef("Pausa uscente", "mix"),
     "sync": BlockDef("Sync BPM", "mix"),
     "eq": BlockDef("EQ", "eq", True),
-    "bass_swap": BlockDef("Scambia bassi", "eq"),
     "filter": BlockDef("Filtro", "eq", True),
     "stems": BlockDef("Stem", "fx"),
     "effect": BlockDef("Effetto", "fx"),
@@ -75,6 +73,25 @@ class Block:
             cut = (50 - float(self.params.get("pct", 50))) / 2
             pct = 50 + cut if self.params["band"] == "low" else 50 - cut
             self.type, self.params = "filter", {"deck": self.params.get("deck", "outgoing"), "pct": pct}
+        if self.type == "eq" and self.params.get("band") == "mid":  # the old MEL/VOX knob band: Vox at the same level
+            self.params = {**self.params, "band": "vocal"}
+        if self.type == "stems" and self.params.get("mode") == "no_bass":  # removed preset: the filter cuts the bass
+            self.type, self.params = "filter", {"deck": self.params.get("deck", "outgoing"), "pct": BASS_CUT_FILTER}
+
+
+def upgrade(items: list[dict]) -> list[dict]:
+    """Saved blocks of removed types, rewritten before they are built: a bass swap is the outgoing filter cutting the
+    bass and the incoming one opening, together."""
+    out = []
+    for d in items:
+        if d.get("type") != "bass_swap":
+            out.append(d)
+            continue
+        t = d.get("seconds", 0.0)
+        out += [{"type": "filter", "params": {"deck": "outgoing", "pct": BASS_CUT_FILTER}, "seconds": t,
+                 "with_prev": d.get("with_prev", False)},
+                {"type": "filter", "params": {"deck": "incoming", "pct": 50}, "seconds": t, "with_prev": True}]
+    return out
 
 
 def timeline(blocks: list[Block]) -> tuple[list[float], float]:
@@ -137,11 +154,6 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         return [(t, f"d{out_deck}.pause")]
     if b.type == "sync":
         return [(t, f"d{_deck(p['deck'], out_deck)}.sync")]
-    if b.type == "bass_swap":  # the outgoing track loses its bass, the incoming one gets it back (filter neutral)
-        o, i = out_deck, 3 - out_deck
-        cut = Block("filter", {"deck": "outgoing", "pct": BASS_CUT_FILTER}, seconds=t)
-        back = Block("filter", {"deck": "incoming", "pct": 50}, seconds=t)
-        return sorted(expand(cut, out_deck, levels) + expand(back, out_deck, levels), key=lambda c: c[0])
     if b.type in ("eq", "filter", "pitch"):
         n = _deck(p["deck"], out_deck)
         if b.type == "eq":
@@ -181,7 +193,7 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
 
 
 def describe(b: Block, out_deck: int) -> str:
-    """Label with resolved deck letters, e.g. "Scambia bassi (Deck B → A)", in the UI language."""
+    """Label with resolved deck letters, e.g. "Pausa deck A", in the UI language."""
     p, o, i = b.params, "AB"[out_deck - 1], "AB"[2 - out_deck]
     d = _letter(p["deck"], out_deck) if "deck" in p else ""
     if b.type == "wait":
@@ -196,8 +208,6 @@ def describe(b: Block, out_deck: int) -> str:
         return tr("Avvia deck {deck} in sync", deck=i) if p.get("sync") else tr("Avvia deck {deck}", deck=i)
     if b.type == "pause_outgoing":
         return tr("Pausa deck {deck}", deck=o)
-    if b.type == "bass_swap":
-        return tr("Scambia bassi (Deck {o} → {i})", o=o, i=i)
     if b.type == "eq":
         return tr("EQ {band} deck {deck} al {pct:g}%", band=tr(BAND_LABEL[p["band"]]), deck=d, pct=p["pct"])
     if b.type == "filter":

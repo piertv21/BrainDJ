@@ -9,7 +9,7 @@ import math
 from collections import defaultdict
 from dataclasses import dataclass
 
-from .blocks import Block, duration
+from .blocks import BASS_CUT_FILTER, Block, duration
 from .i18n import tr
 from .library import Track
 from .model import CueRef, Transition
@@ -22,7 +22,7 @@ POLL_S = TELEMETRY_REC_MS / 1000  # a move's first change happened during the po
 GROUP_TOL_S = 0.25  # an action this close to the end of the running group starts the next group
 SYNC_TOL = 0.002  # tempo ratio this close to 1: synced
 CUE_NEAR_S = 1.0  # the incoming track started this close to a cue: it started from that cue
-STEM_PRESETS = {"reset": (50, 50, 50), "vocal_only": (50, 0, 0), "instrumental": (0, 50, 50), "no_bass": (50, 50, 0)}
+STEM_PRESETS = {"reset": (50, 50, 50), "vocal_only": (50, 0, 0), "instrumental": (0, 50, 50)}
 STEM_NEAR = 15  # sum of the stem gaps (%) still taken as that preset
 LOOPS = (4, 8, 16)
 
@@ -125,6 +125,12 @@ class Recorder:
         to = {0: "outgoing", 100: "incoming"} if self.out == 1 else {0: "incoming", 100: "outgoing"}
         return Block("crossfader", {"to": {**to, 50: "center"}.get(pct, pct)})
 
+    def _vox_block(self, n, pct) -> Block:
+        """The MEL/VOX knob at pct (50 = normal): right of centre = Vox, left = Mel (100% = that one alone)."""
+        if pct >= 50:
+            return Block("eq", {"deck": self._spec(n), "band": "vocal", "pct": pct})
+        return Block("eq", {"deck": self._spec(n), "band": "melody", "pct": round(100 - pct, 1)})
+
     def _pitch_block(self, n, pct) -> Block:
         if not pct:
             return Block("pitch", {"deck": self._spec(n), "reset": True})
@@ -154,19 +160,25 @@ class Recorder:
         for t, k, v in sorted((t, k, v) for k, f in enumerate(names) for t, v in self.changes.get((n, f), [])):
             cur[k] = v * 100
             trace.append((t, tuple(cur)))
+        cut = False  # the bass stem alone is off: replayed as the filter cutting the bass
         near = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) < 5
         for t0, t1, v in _moves(trace, base, near):
             even = _knob_moved(v)
             block, ramp = self._stem_block(n, v, [] if even else notes), t1 - t0 >= RAMP_MIN_S
+            if block.type == "stems" and block.params["mode"] == "reset" and cut:
+                block = Block("filter", {"deck": self._spec(n), "pct": 50})
+            cut = block.type == "filter" and block.params["pct"] == BASS_CUT_FILTER
             ramp = ramp and block.type == "eq"
             events.append((_Event(t0 - POLL_S if ramp else t0, t1 - t0 + POLL_S if ramp else 0.0, block), even))
 
     def _stem_block(self, n, levels, notes) -> Block:
         vocal, instru, bass = levels
+        if abs(vocal - 50) + abs(instru - 50) <= 10 and bass <= 25:
+            return Block("filter", {"deck": self._spec(n), "pct": BASS_CUT_FILTER})
         gap = {m: sum(abs(a - b) for a, b in zip(levels, p)) for m, p in STEM_PRESETS.items()}
         mode = min(gap, key=gap.get)
         if gap[mode] > STEM_NEAR and abs(bass - 50) <= 10 and abs(vocal + instru - 100) <= 10:
-            return Block("eq", {"deck": self._spec(n), "band": "vocal", "pct": _q(vocal, 5)})
+            return self._vox_block(n, _q(vocal, 5))
         if gap[mode] > STEM_NEAR:
             notes.append(tr("Stem del deck {deck} (voce {v:.0f}%, melodia {i:.0f}%, bassi {b:.0f}%): uso il preset più vicino.",
                             deck="AB"[n - 1], v=vocal, i=instru, b=bass))
@@ -212,11 +224,11 @@ class Recorder:
             stems = [self._trace(n, f, 100)[0] for f in ("stem_Vocal", "stem_Instru", "stem_Bass")]
             if None not in stems and sum(abs(s - 50) for s in stems) >= 5:
                 if mid is not None and _knob_moved(stems):
-                    out.append(_Event(t, 0.0, Block("eq", {"deck": spec, "band": "mid", "pct": _q(mid, 5)})))
+                    out.append(_Event(t, 0.0, self._vox_block(n, _q(mid, 5))))
                 else:
                     out.append(_Event(t, 0.0, self._stem_block(n, stems, [])))
             elif mid is not None and _q(mid, 5) != 50:
-                out.append(_Event(t, 0.0, Block("eq", {"deck": spec, "band": "mid", "pct": _q(mid, 5)})))
+                out.append(_Event(t, 0.0, self._vox_block(n, _q(mid, 5))))
             pitch = self._trace(n, "pitch")[0]
             if n != self.out and pitch is not None and _q(pitch, 0.2):  # the incoming track beat-matched by hand
                 out.append(_Event(t, 0.0, self._pitch_block(n, _q(pitch, 0.2))))
@@ -230,7 +242,7 @@ class Recorder:
             self._knob(n, "filter", 5.0, lambda n, p: Block("filter", {"deck": self._spec(n), "pct": p}), ev)
             self._knob(n, "pitch", 0.2, self._pitch_block, ev, sync=self._sync, scale=1)  # get_pitch is in %
             mids, stems = [], []
-            self._knob(n, "eq_mid", 5.0, lambda n, p: Block("eq", {"deck": self._spec(n), "band": "mid", "pct": p}), mids)
+            self._knob(n, "eq_mid", 5.0, self._vox_block, mids)
             self._stems(n, stems, notes)
             ev += _untangle(mids, stems)
             self._discrete(n, ev, notes)

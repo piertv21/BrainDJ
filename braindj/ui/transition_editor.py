@@ -17,7 +17,7 @@ from braindj.ui.setlist import fmt_time
 
 DEFAULTS = {
     "crossfader": {"to": "center"}, "play_incoming": {"sync": True}, "pause_outgoing": {}, "sync": {"deck": "incoming"},
-    "eq": {"deck": "outgoing", "band": "mid", "pct": 0}, "bass_swap": {}, "filter": {"deck": "incoming", "pct": 50},
+    "eq": {"deck": "outgoing", "band": "vocal", "pct": 100}, "filter": {"deck": "incoming", "pct": 50},
     "stems": {"deck": "incoming", "mode": "vocal_only"}, "effect": {"deck": "outgoing", "effect": "echo_out", "on": True},
     "loop": {"deck": "outgoing", "size": 4}, "key": {"deck": "incoming", "action": "up"},
     "pitch": {"deck": "incoming", "reset": False, "pct": 0.0}, "wait": {},

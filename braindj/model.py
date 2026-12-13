@@ -2,7 +2,7 @@
 from dataclasses import asdict, dataclass, field, fields
 
 from . import config
-from .blocks import Block, duration
+from .blocks import Block, duration, upgrade
 from .profiles import CUSTOM
 
 VERSION = 1
@@ -42,7 +42,7 @@ class Transition:
     @classmethod
     def from_dict(cls, d: dict) -> "Transition":
         return cls(_make(CueRef, d["start"]), _make(CueRef, d["incoming_cue"]), d.get("profile", CUSTOM),
-                   [_make(Block, b) for b in d["blocks"]])
+                   [_make(Block, b) for b in upgrade(d["blocks"])])
 
 
 @dataclass

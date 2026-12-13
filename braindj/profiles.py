@@ -46,7 +46,8 @@ STARTER = {p.id: p for p in (
         _xf("incoming", "over", 2))),
     Profile("bass_swap", "Bass Swap", (
         _xf("outgoing"), _no_bass("incoming"), _PLAY, _xf("center"),
-        _b("bass_swap", seconds=8), _xf("incoming", "over", 4))),
+        _no_bass("outgoing", seconds=8), Block("filter", {"deck": "incoming", "pct": 50}, seconds=8, with_prev=True),
+        _xf("incoming", "over", 4))),
     Profile("quick_mix", "Quick Mix", (_xf("outgoing"), _PLAY, _xf("incoming", "over", 2))),
     Profile("filter_mix", "Filter Mix", (
         _xf("outgoing"), _b("filter", deck="incoming", pct=20), _PLAY,
