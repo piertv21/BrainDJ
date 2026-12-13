@@ -61,7 +61,7 @@ jobs:
         run: >
           pyinstaller --noconfirm --onefile --windowed --name BrainDJ --icon assets/logo.png --paths .
           --exclude-module PySide6.QtNetwork
-          --add-data "ahk/vdj_bridge.ahk;ahk" --add-data "assets/logo.png;assets"
+          --add-data "ahk/vdj_bridge.ahk;ahk" --add-data "assets/logo.png;assets" --add-data "assets/fonts;assets/fonts"
           --add-binary "build/ahk/AutoHotkey64.exe;ahk" --add-data "build/ahk/AutoHotkey-license.txt;ahk"
           braindj/__main__.py
 

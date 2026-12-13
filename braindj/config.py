@@ -19,6 +19,7 @@ if not AHK_EXE.exists():
     AHK_EXE = Path(r"C:\Program Files\AutoHotkey\v2\AutoHotkey64.exe")
 AHK_BRIDGE_SCRIPT = ROOT / "ahk" / "vdj_bridge.ahk"
 LOGO = ROOT / "assets" / "logo.png"  # icon of every window
+FONTS_DIR = ROOT / "assets" / "fonts"  # Montserrat, the app's font, so it looks the same on every PC
 
 DATA_DIR = LOCALAPPDATA / "BrainDJ"
 SESSION_PATH = DATA_DIR / "session.json"

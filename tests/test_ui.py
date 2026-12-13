@@ -562,3 +562,12 @@ def test_folded_cards_are_all_the_same_height(window):
     QApplication.processEvents()
     cards = (window.editors[1], window.editors[2], window.setlist, window.search)
     assert len({c.height() for c in cards}) == 1
+
+
+def test_bundled_font_loads():
+    from PySide6.QtGui import QFontDatabase
+    QApplication.instance() or QApplication([])
+    fonts = sorted(config.FONTS_DIR.glob("*.otf"))
+    assert len(fonts) == 4  # the weights the style sheet uses: 400, 600, 700, 800
+    for f in fonts:
+        assert QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(f))) == ["Montserrat"]

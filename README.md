@@ -38,7 +38,7 @@ watches and sends nothing). The UI is in English and Italian.
 | `braindj/` | The app: transition engine, VirtualDJ bridge, OS2L server, Qt UI |
 | `ahk/` | AutoHotkey script that types BrainDJ's keys into VirtualDJ |
 | `virtualdj/` | Ready-made VirtualDJ keyboard mapper (generated) |
-| `assets/` | Logo |
+| `assets/` | Logo, screenshot and the Montserrat font |
 
 ## Main Features
 
@@ -152,7 +152,7 @@ telemetry (with BrainDJ closed). After changing `braindj/vdj/shortcuts.py`, run
 .venv\Scripts\python -m pytest
 ```
 
-157 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
+169 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
 telemetry (every profile, seeks, Manual mid-ramp, failed loads, resuming), the OS2L stream parser, atomic
 storage and backups, the updater, the translations (every text has its English version), the shortcut catalog (no conflicts, generated files up to date) and
 offscreen UI smoke tests (setup wizard included). The
@@ -162,5 +162,5 @@ engine was also run end to end against VirtualDJ with a 4-song setlist.
 
 - **AutoHotkey v2** (bundled in `BrainDJ.exe`): GNU GPL v2, by the AutoHotkey Foundation; its license ships
   inside the exe and the source is at [github.com/AutoHotkey/AutoHotkey](https://github.com/AutoHotkey/AutoHotkey).
-- **Font:** Montserrat by The Montserrat Project Authors, SIL Open Font License 1.1 (not bundled; Qt falls back
-  if it is missing).
+- **Font:** Montserrat by The Montserrat Project Authors, SIL Open Font License 1.1, bundled in `assets/fonts/`
+  with its license (`OFL.txt`).

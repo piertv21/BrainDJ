@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QObject, Qt, QTimer, QTranslator, Signal
-from PySide6.QtGui import QIcon
+from PySide6.QtGui import QFontDatabase, QIcon
 from PySide6.QtWidgets import QApplication
 
 from braindj import config, i18n, storage
@@ -282,6 +282,8 @@ def main() -> None:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("BrainDJ")
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(config.LOGO)))  # every window and dialog
+    for font in sorted(config.FONTS_DIR.glob("*.otf")):
+        QFontDatabase.addApplicationFont(str(font))
     app.setEffectEnabled(Qt.UI_AnimateTooltip, False)  # the roll-in animation showed tooltips as an empty box first
     setup_logging()
     if config.FROZEN:
