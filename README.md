@@ -43,10 +43,11 @@ watches and sends nothing). The UI is in English and Italian.
 ## Main Features
 
 - **Setlist autopilot**: loads the next song on the free deck, waits for its cue, mixes, moves on.
-- **Block-built transitions**: crossfader, play/sync, filter, EQ, stems, effects, loops, key and pitch blocks,
+- **Block-built transitions**: crossfader, play/sync, filter, Mel/Vox knob, stems, effects, loops, key and pitch blocks,
   run in sequence or together, instant ("after X") or ramped ("over X"). Seven built-in profiles (Classic Mix,
   Bass Swap, Quick Mix, Filter Mix, Drop Mix, Vocal Mix, Echo Out), user profiles, and a **Preview** that loops a
   transition.
+- **Record a mix**: mix two songs by hand in VirtualDJ and BrainDJ turns what you did into a transition's blocks.
 - **Cue points from VirtualDJ**: start and exit points come from the cues saved in `database.xml`.
 - **Reacts to the DJ**: a seek in VirtualDJ is detected within about 0.3 s and the countdown follows. Back in
   Automatic, BrainDJ recognises the song on air, and closes a mix left halfway.
