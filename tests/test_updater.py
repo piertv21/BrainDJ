@@ -23,7 +23,10 @@ def test_install_swaps_the_exe_and_cleanup_removes_the_old_one(tmp_path):
     download.parent.mkdir()
     exe.write_bytes(b"MZ old")
     download.write_bytes(b"MZ new")
-    updater.install(download.as_uri(), exe)
+    seen = []
+    updater.install(download.as_uri(), exe, lambda *a: seen.append(a))
+    assert seen[0] == ("download", 0, 6) and seen[-1] == ("install", updater.INSTALL_STEPS, updater.INSTALL_STEPS)
+    assert ("download", 6, 6) in seen
     assert exe.read_bytes() == b"MZ new" and (tmp_path / updater.OLD).read_bytes() == b"MZ old"
     updater.cleanup(exe)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["BrainDJ.exe", "src"]

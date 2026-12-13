@@ -3,7 +3,6 @@
 Settings live in %LOCALAPPDATA%\\BrainDJ, outside the exe, so an update keeps them.
 """
 import json
-import shutil
 import urllib.request
 from pathlib import Path
 
@@ -36,19 +35,33 @@ def latest_release(timeout: float = 10) -> tuple[str, str | None]:
         return pick(json.load(r))
 
 
-def install(url: str, exe: Path) -> None:
+CHUNK = 64 * 1024
+INSTALL_STEPS = 3  # check the file, set the running exe aside, put the new one in its place
+
+
+def install(url: str, exe: Path, progress=lambda stage, done, total: None) -> None:
     """Download the new exe next to `exe` and swap them. Windows lets a running exe be renamed, not overwritten.
 
+    progress(stage, done, total), from this thread: stage "download" in bytes (total 0 if unknown), then
+    "install" in steps out of INSTALL_STEPS.
     Blocking. Raises OSError or ValueError; the running exe then stays where it is."""
     new, old = exe.with_name(exe.name + ".download"), exe.with_name(OLD)
     try:
         with urllib.request.urlopen(urllib.request.Request(url, headers=HEADERS), timeout=60) as r, open(new, "wb") as f:
-            shutil.copyfileobj(r, f)
+            total, done = int(r.headers.get("Content-Length") or 0), 0
+            progress("download", 0, total)
+            while chunk := r.read(CHUNK):
+                f.write(chunk)
+                done += len(chunk)
+                progress("download", done, total)
+        progress("install", 0, INSTALL_STEPS)
         with open(new, "rb") as f:
             if f.read(2) != b"MZ":
                 raise ValueError("il file scaricato non è un programma Windows")
+        progress("install", 1, INSTALL_STEPS)
         old.unlink(missing_ok=True)
         exe.replace(old)
+        progress("install", 2, INSTALL_STEPS)
     except BaseException:
         new.unlink(missing_ok=True)
         raise
@@ -57,6 +70,7 @@ def install(url: str, exe: Path) -> None:
     except OSError:
         old.replace(exe)  # put the running version back
         raise
+    progress("install", INSTALL_STEPS, INSTALL_STEPS)
 
 
 def cleanup(exe: Path) -> None:

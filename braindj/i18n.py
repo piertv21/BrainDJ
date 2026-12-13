@@ -155,7 +155,11 @@ EN: dict[str, str] = {
     "impostazioni restano. BrainDJ riparte in modalità manuale.":
         "Version {tag} is available (you have {version}). Download it and restart BrainDJ? Setlist, transitions and "
         "settings are kept. BrainDJ restarts in Manual mode.",
-    "Scarico la {tag}…": "Downloading {tag}…",
+    "Aggiornamento a {tag}": "Updating to {tag}",
+    "Download": "Download",
+    "Installazione": "Installation",
+    "Download: {done} di {total} MB": "Download: {done} of {total} MB",
+    "Download: {done} MB": "Download: {done} MB",
     "Aggiornamento non riuscito, resta la versione attuale:\n{error}": "Update failed, the current version stays:\n{error}",
     "Tutti i file": "All files",
     "Non riesco a scrivere il file:\n{error}": "Could not write the file:\n{error}",

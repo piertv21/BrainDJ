@@ -132,6 +132,8 @@ QPushButton[chip="ghost"] {{ background: transparent; color: {t['muted']}; borde
 QMenu {{ border: 1px solid {t['border']}; border-radius: 8px; padding: 4px; }}
 QMenu::item {{ padding: 6px 18px; border-radius: 6px; }}
 QMenu::item:selected {{ background: {t['accent']}; color: white; }}
+QProgressBar {{ background: {t['border']}; border: none; border-radius: 4px; max-height: 8px; }}
+QProgressBar::chunk {{ background: {t['accent']}; border-radius: 4px; }}
 QSplitter::handle {{ background: {t['bg']}; }}
 QSplitter::handle:hover {{ background: {t['soft']}; border-radius: 4px; }}
 QScrollBar:vertical {{ background: transparent; width: 10px; margin: 2px; }}

@@ -1,4 +1,5 @@
 """Main window: top bar, two decks, two transition editors, setlist and library search."""
+import logging
 import sys
 import threading
 import time
@@ -7,7 +8,7 @@ from pathlib import Path
 import shiboken6
 from PySide6.QtCore import QByteArray, Qt, QTimer
 from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDialogButtonBox, QDoubleSpinBox, QFileDialog, QFormLayout,
-                               QHBoxLayout, QLabel, QMainWindow, QMessageBox, QPushButton, QSizePolicy, QSpacerItem, QSplitter,
+                               QHBoxLayout, QLabel, QMainWindow, QMessageBox, QProgressBar, QPushButton, QSizePolicy, QSpacerItem, QSplitter,
                                QToolButton, QVBoxLayout, QWidget)
 
 from braindj import __version__, config, library, storage, updater
@@ -25,6 +26,7 @@ from braindj.ui.search import SearchPanel
 from braindj.ui.setlist import SetlistView
 from braindj.ui.transition_editor import TransitionEditor
 
+log = logging.getLogger("braindj.ui")
 STATE_TEXT = {State.IDLE: "in attesa", State.PLAYING: "in riproduzione", State.PRELOADING: "carico il prossimo",
               State.READY: "prossimo pronto", State.TRANSITION: "transizione"}
 BLINK_S = 0.4  # half period of the outgoing deck's blinking border during a transition
@@ -120,6 +122,8 @@ class MainWindow(QMainWindow):
         self._library_loaded()
         self.refresh()
         QTimer.singleShot(0, self._restore_layout)  # after the first layout pass: sizes are known then
+        if config.FROZEN:  # from the sources, updates come with git pull
+            QTimer.singleShot(2000, self._check_update)  # quiet unless a new version is out
 
     @staticmethod
     def _splitter(orientation, *widgets) -> QSplitter:
@@ -304,12 +308,14 @@ class MainWindow(QMainWindow):
             QTimer.singleShot(0, self, lambda: done(result))
         threading.Thread(target=run, name="update", daemon=True).start()
 
-    def _check_update(self, button: QPushButton) -> None:
-        button.setEnabled(False)
-        button.setText(tr("Controllo…"))
+    def _check_update(self, button: QPushButton | None = None) -> None:
+        """From the settings button, or at startup (no button): then only a new version is reported."""
+        if button is not None:
+            button.setEnabled(False)
+            button.setText(tr("Controllo…"))
 
         def done(result):
-            if shiboken6.isValid(button):  # the settings dialog may have been closed meanwhile
+            if button is not None and shiboken6.isValid(button):  # the settings dialog may have been closed meanwhile
                 button.setEnabled(True)
                 button.setText(tr("Controlla aggiornamenti"))
             title = tr("Aggiornamenti")
@@ -319,7 +325,12 @@ class MainWindow(QMainWindow):
                 tag, url = result
                 newer = updater.is_newer(tag)
             except Exception as e:
-                QMessageBox.warning(self, title, tr("Non riesco a controllare gli aggiornamenti su GitHub:\n{error}", error=e))
+                if button is None:
+                    log.info("update check failed: %s", e)
+                else:
+                    QMessageBox.warning(self, title, tr("Non riesco a controllare gli aggiornamenti su GitHub:\n{error}", error=e))
+                return
+            if button is None and not (newer and config.FROZEN and url):
                 return
             if not newer:
                 QMessageBox.information(self, title, tr("Hai già l'ultima versione ({version}).", version=__version__))
@@ -333,12 +344,45 @@ class MainWindow(QMainWindow):
                     "BrainDJ? Scaletta, transizioni e impostazioni restano. BrainDJ riparte in modalità manuale.",
                     tag=tag, version=__version__),
                     QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
-                if shiboken6.isValid(button):
-                    button.setEnabled(False)
-                    button.setText(tr("Scarico la {tag}…", tag=tag))
-                self._in_background(lambda: updater.install(url, Path(sys.executable)), self._update_installed)
+                self._install_update(tag, url)
 
         self._in_background(updater.latest_release, done)
+
+    def _install_update(self, tag: str, url: str) -> None:
+        """Download and install on a thread, with a progress bar for each phase."""
+        dlg = QDialog(self, windowTitle=tr("Aggiornamento a {tag}", tag=tag))
+        dlg.setWindowFlag(Qt.WindowCloseButtonHint, False)  # it cannot be stopped halfway
+        dlg.setMinimumWidth(420)
+        lay = QVBoxLayout(dlg)
+        bars, labels = {}, {}
+        for stage, text in (("download", tr("Download")), ("install", tr("Installazione"))):
+            labels[stage], bars[stage] = QLabel(text), QProgressBar(maximum=1000, textVisible=False)
+            lay.addWidget(labels[stage])
+            lay.addWidget(bars[stage])
+        dlg.reject = lambda: None  # Esc does not close it either
+        shown = {}
+
+        def show(stage, done, total):
+            bar = bars[stage]
+            if stage == "download":
+                labels[stage].setText(tr("Download: {done} di {total} MB", done=f"{done / 1e6:.1f}", total=f"{total / 1e6:.1f}")
+                                      if total else tr("Download: {done} MB", done=f"{done / 1e6:.1f}"))
+                bar.setMaximum(1000 if total else 0)  # 0: busy, the size is unknown
+            bar.setValue(round(done / total * 1000) if total else 0)
+
+        def progress(stage, done, total):  # worker thread: hand it to the GUI, at most once per 1/1000
+            key = (stage, round(done / total * 1000) if total else done // 1_000_000)
+            if shown.get(stage) != key:
+                shown[stage] = key
+                QTimer.singleShot(0, dlg, lambda: show(stage, done, total))
+
+        def finished(error):
+            dlg.hide()
+            dlg.deleteLater()
+            self._update_installed(error)
+
+        dlg.open()
+        self._in_background(lambda: updater.install(url, Path(sys.executable), progress), finished)
 
     def _update_installed(self, error) -> None:
         if isinstance(error, Exception):
