@@ -310,11 +310,6 @@ class Controller(QObject):
         self.save_soon()
         self.changed.emit()
 
-    def add_track(self, path: str, after_row: int | None) -> None:
-        entries = list(self.session.setlist)
-        entries.insert(len(entries) if after_row is None else after_row + 1, Entry(path))
-        self.set_setlist(entries)
-
     def remove_rows(self, rows: list[int]) -> None:
         self.set_setlist([x for i, x in enumerate(self.session.setlist) if i not in rows])
 
