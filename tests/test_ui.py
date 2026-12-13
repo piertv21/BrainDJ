@@ -64,7 +64,7 @@ def window(tmp_path, monkeypatch):
 def test_window_builds_and_lists_the_setlist(window):
     window.refresh()
     assert window.setlist.model.rowCount() == 3
-    assert window.editors[1].list.count() > 0  # default Classic Mix blocks for the selected pair
+    assert window.editor.list.count() > 0  # default Classic Mix blocks for the selected pair
 
 
 def test_follows_telemetry(window):
@@ -141,11 +141,27 @@ def test_start_playlist_from_a_row(window):
     assert window.ctl.engine.auto and window.ctl.engine.index == 2
 
 
-def test_clicking_a_library_track_appends_it(window):
-    window.setlist.table.selectRow(0)
-    path = window.ctl.session.setlist[0].path
-    window.search.add.emit(path)
-    assert [e.path for e in window.ctl.session.setlist][-1] == path and len(window.ctl.session.setlist) == 4
+def test_add_tracks_dialog_appends_the_ticked_songs_in_tick_order(window, monkeypatch):
+    from braindj.ui.search import AddTracksDialog
+    lib, ctl = window.ctl.engine.library, window.ctl
+    a, b = sorted(lib.values(), key=lambda t: t.title)[:2]
+    ticked = []
+
+    def run(dlg):
+        for t in (b, a):  # b first
+            dlg.box.setText(t.title)
+            dlg._refresh()  # skip the typing pause; a new search keeps the earlier ticks
+            item = next(dlg.list.item(i) for i in range(dlg.list.count()) if dlg.list.item(i).data(Qt.UserRole) == t.path)
+            dlg._row_clicked(item)  # a click on the row ticks it
+        dlg.box.setText(b.title)
+        dlg._refresh()
+        ticked.append(dlg.list.item(0).checkState() == Qt.Checked)
+        return QDialog.Accepted
+
+    monkeypatch.setattr(AddTracksDialog, "exec", run)
+    window._add_tracks()
+    assert ticked == [True] and [e.path for e in ctl.session.setlist][-2:] == [b.path, a.path]
+    assert len(ctl.session.setlist) == 5
 
 
 def test_import_playlist_appends_matches_and_reports_missing(window, tmp_path, monkeypatch):
@@ -161,10 +177,13 @@ def test_import_playlist_appends_matches_and_reports_missing(window, tmp_path, m
 
 
 def test_empty_search_lists_nothing(window):
-    assert window.search.list.count() == 0
-    window.search.box.setText("anna")
-    window.search._refresh()  # skip the typing pause
-    assert window.search.list.count() == 1
+    from braindj.ui.search import AddTracksDialog
+    dlg = AddTracksDialog(window, window.ctl.engine.library, set(), [])
+    assert dlg.list.count() == 0 and not dlg.buttons.button(dlg.buttons.StandardButton.Ok).isEnabled()
+    dlg.box.setText("anna")
+    dlg._refresh()  # skip the typing pause
+    assert dlg.list.count() == 1
+    dlg.deleteLater()
 
 
 def test_setlist_search_hides_the_other_rows(window):
@@ -279,7 +298,7 @@ def test_card_sizes_are_saved_restored_and_reset(window):
     window.show()
     QApplication.processEvents()
     window._restore_layout()
-    s = window.splitters["bottom"]
+    s = window.splitters["main"]
     total = sum(s.sizes())
     s.setSizes([total - 300, 300])
     s.splitterMoved.emit(0, 1)
@@ -290,7 +309,7 @@ def test_card_sizes_are_saved_restored_and_reset(window):
     w2.show()
     QApplication.processEvents()
     w2._restore_layout()
-    assert w2.splitters["bottom"].sizes()[1] == s.sizes()[1]
+    assert w2.splitters["main"].sizes()[1] == s.sizes()[1]
     w2.timer.stop()
     w2.deleteLater()
     window.reset_layout()
@@ -302,7 +321,7 @@ def test_start_from_a_row_shows_its_transition_at_once(window):
     window.refresh()
     window.ctl.play_setlist(1, from_song_start=True)  # "Riproduci playlist da qui" on row 2: nothing plays yet
     window.refresh()
-    assert window.editors[1].entry is window.ctl.session.setlist[1]
+    assert window.editor.entry is window.ctl.session.setlist[1]
 
 
 def test_long_titles_do_not_widen_the_transition_card(window):
@@ -312,8 +331,8 @@ def test_long_titles_do_not_widen_the_transition_card(window):
     window.show()
     window._force_refresh()
     QApplication.processEvents()
-    assert window.editors[1].title.text().startswith("«Un titolo")
-    assert window.editors[1].minimumSizeHint().width() < 800  # was over 6000 px: the window grew past the screen
+    assert window.editor.title.text().startswith("«Un titolo")
+    assert window.editor.minimumSizeHint().width() < 800  # was over 6000 px: the window grew past the screen
 
 
 def test_theme_switch_is_in_the_settings(window):
@@ -337,11 +356,11 @@ def test_toggling_automix_keeps_the_transition_card(window):
     window.setlist.table.selectRow(0)
     window.ctl.engine.index = 1  # saved position differs from the selected row
     window.refresh()
-    shown = window.editors[1].entry
+    shown = window.editor.entry
     for on in (True, False, True):
         window.auto.setChecked(on)
         window.refresh()
-        assert window.editors[1].entry is shown
+        assert window.editor.entry is shown
 
 
 def test_switch_keeps_its_size_in_a_form():
@@ -373,7 +392,7 @@ def test_always_on_top_is_a_setting(window):
 
 def test_editor_lights_up_the_blocks_as_they_play(window):
     window.refresh()
-    ed = window.editors[1]
+    ed = window.editor
     blocks = ed.entry.transition.blocks
     rows = [ed.list.itemWidget(ed.list.item(r)) for r in range(ed.list.count())]
     ed.set_activity({id(blocks[0]): 1.0, id(blocks[1]): 0.4, id(blocks[2]): None})
@@ -457,7 +476,7 @@ def test_english_ui_builds_everywhere(tmp_path, monkeypatch):
         win = MainWindow(ctl)
         win.refresh()
         assert win.setlist.play.text() == "▶  Start playlist" and win.vdj.text() == "VirtualDJ not connected"
-        assert "Transition" not in win.editors[1].title.text() and win.editors[1].list.count() > 0
+        assert "Transition" not in win.editor.title.text() and win.editor.list.count() > 0
         dlg = win._settings_dialog()
         assert dlg.windowTitle() == "Settings"
         assert {"Calibrate…", "Export…", "Check for updates"} <= {b.text() for b in dlg.findChildren(QPushButton)}
@@ -491,9 +510,9 @@ def test_language_setting_asks_to_restart(window, monkeypatch):
 def test_editor_rebuild_and_wizard_build_rows(window):
     """Paths that build widgets while the app runs: the no_stray_windows check watches them."""
     from braindj.ui.wizard import SetupWizard
-    window.ctl.play_setlist(1, from_song_start=True)  # the editors rebuild their block rows
+    window.ctl.play_setlist(1, from_song_start=True)  # the editor rebuilds its block rows
     window.refresh()
-    assert len(window.editors[1].entry.transition.blocks) > 1
+    assert len(window.editor.entry.transition.blocks) > 1
     SetupWizard(window).deleteLater()
 
 
@@ -539,24 +558,19 @@ def test_cards_fold_and_the_window_gets_shorter(window, monkeypatch):
         QApplication.processEvents()
 
     before, height, deck = rows.sizes(), window.height(), window.decks[1].height()
-    toggle(window.editors[1])
-    assert window.editors[1].height() < 80 and rows.sizes() == before and window.height() == height
-    toggle(window.editors[2])  # the whole row folded: the window gets shorter, nothing else moves
+    toggle(window.editor)  # its open neighbour keeps the whole row
+    assert window.editor.height() < 80 and rows.sizes() == before and window.height() == height
+    assert window.setlist.height() >= before[1] - 2
+    toggle(window.setlist)  # the whole row folded: the window gets shorter, the decks do not move
     folded = rows.sizes()
-    assert folded[1] < 80 and folded[2] == before[2] and window.height() == height - (before[1] - folded[1])
-    assert window.ctl.session.layout["folded"] == "editor1,editor2"
-    assert not window.editors[1].list.isVisible() and window.decks[1].height() == deck
-    assert window.setlist.geometry().top() >= 0 and window.splitters["bottom"].y() < before[0] + before[1]
-    toggle(window.editors[1])  # it opens back to its height, the window grows again
+    assert folded[1] < 80 and window.height() == height - (before[1] - folded[1])
+    assert window.ctl.session.layout["folded"] == "editor,setlist"
+    assert not window.editor.list.isVisible() and window.decks[1].height() == deck
+    toggle(window.editor)  # it opens back to its height, the window grows again
     assert abs(rows.sizes()[1] - before[1]) <= 2 and abs(window.height() - height) <= 2
-    assert window.editors[1].list.isVisible() and not window.editors[2].list.isVisible()
-    toggle(window.search, animate=False)  # its open neighbour keeps the whole row
-    assert window.search.height() < 80 and window.setlist.height() >= rows.sizes()[2] - 2
-    toggle(window.setlist, animate=False)
-    toggle(window.editors[1], animate=False)  # everything folded: the decks keep their height
-    assert window.decks[1].height() == deck
+    assert window.editor.list.isVisible() and not window.setlist.table.isVisible()
     window.reset_layout()
-    assert not folds.folded and window.editors[2].list.isVisible() and window.search.list.isVisible()
+    assert not folds.folded and window.setlist.table.isVisible() and window.decks[1].height() == deck
 
 
 def test_a_maximized_window_keeps_the_decks_height_when_everything_folds(window):
@@ -565,20 +579,19 @@ def test_a_maximized_window_keeps_the_decks_height_when_everything_folds(window)
     window._restore_layout()
     QApplication.processEvents()
     deck = window.decks[1].height()
-    window.folds.set_folded(["editor1", "editor2", "setlist", "search"])
+    window.folds.set_folded(["editor", "setlist"])
     QApplication.processEvents()
     assert window.decks[1].height() == deck and window.splitters["rows"].sizes()[0] == deck
-    window.folds.set_folded(["editor1", "editor2", "search"])  # the setlist opens into the empty space
+    window.folds.set_folded(["editor"])  # the setlist opens into the empty space
     QApplication.processEvents()
     assert window._tail.geometry().height() == 0 and window.decks[1].height() == deck
 
 
 def test_folded_cards_are_all_the_same_height(window):
     window.show()
-    window.folds.set_folded(["editor1", "editor2", "setlist", "search"])
+    window.folds.set_folded(["editor", "setlist"])
     QApplication.processEvents()
-    cards = (window.editors[1], window.editors[2], window.setlist, window.search)
-    assert len({c.height() for c in cards}) == 1
+    assert window.editor.height() == window.setlist.height()
 
 
 def test_bundled_font_loads():
@@ -593,7 +606,7 @@ def test_bundled_font_loads():
 def test_editor_warns_when_sync_will_be_skipped(window):
     from dataclasses import replace
     from braindj.profiles import STARTER
-    ed = window.editors[1]
+    ed = window.editor
     a, b = list(window.ctl.engine.library.values())[:2]
     profiles = {"classic_mix": STARTER["classic_mix"]}  # its play_incoming asks for sync
     ed.show_entry(Entry(a.path), replace(a, bpm=130.0), replace(b, bpm=90.0), 1, profiles)
@@ -660,14 +673,14 @@ def test_profiles_are_the_users_to_rename_update_and_delete(window):
         ctl.delete_profile(pid)
     assert ctl.engine.transition(1).profile == "custom" and ctl.engine.transition(1).blocks  # a plain quick mix
     assert tr.profile == "custom" and tr.blocks == tr.custom == [Block("pause_outgoing", {})]  # its own one is kept
-    window._force_refresh()  # the editors and the setlist cope with no profiles at all
+    window._force_refresh()  # the editor and the setlist cope with no profiles at all
 
 
 def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
     from braindj.blocks import Block
     ctl, s = window.ctl, window.ctl.session
-    ed = window.editors[1]
+    ed = window.editor
     window.refresh()
     tr, pid = ed.entry.transition, ed.entry.transition.profile
     assert pid in ctl.user_profiles and tr.custom is None and ed.save.isHidden()
@@ -711,7 +724,7 @@ def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
 
 def test_another_setlist_row_asks_before_dropping_unsaved_edits(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
-    table, ed = window.setlist.table, window.editors[1]
+    table, ed = window.setlist.table, window.editor
     table.selectRow(0)
     window.refresh()
     tr = ed.entry.transition

@@ -72,6 +72,7 @@ class SetlistView(QFrame):
     play_from_requested = Signal(int)  # "Riproduci playlist da qui": that row next (now, at 0:00, if nothing plays)
     import_requested = Signal()
     clear_requested = Signal()
+    add_requested = Signal()
 
     def __init__(self):
         super().__init__()
@@ -114,6 +115,10 @@ class SetlistView(QFrame):
         imp.setCursor(Qt.PointingHandCursor)
         imp.setToolTip(tr("Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)"))
         imp.clicked.connect(self.import_requested)
+        add = QPushButton(tr("+ Aggiungi brano"))
+        add.setCursor(Qt.PointingHandCursor)
+        add.setToolTip(tr("Cerca nella libreria di VirtualDJ e aggiunge i brani scelti in fondo alla scaletta"))
+        add.clicked.connect(self.add_requested)
         clear = QPushButton(tr("Svuota"))
         clear.setCursor(Qt.PointingHandCursor)
         clear.setToolTip(tr("Toglie tutti i brani dalla scaletta (chiede conferma)"))
@@ -132,6 +137,7 @@ class SetlistView(QFrame):
         head.addStretch()
         head.addWidget(self.filter)
         head.addWidget(clear)
+        head.addWidget(add)
         head.addWidget(imp)
         head.addWidget(play)
         lay = QVBoxLayout(self)

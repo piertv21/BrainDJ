@@ -136,7 +136,7 @@ py -3.12 -m venv .venv
 ```
 
 Start BrainDJ and VirtualDJ in any order: the **VirtualDJ connected** badge turns green within seconds. BrainDJ
-always starts in Manual (Automix OFF). Add songs from *Library*, shape each transition, then press
+always starts in Manual (Automix OFF). Add songs with *+ Add song*, shape each transition, then press
 *Start playlist*.
 
 **3. On a new PC, calibrate once.** Load a song on both decks, pause them, stay in Manual, then open

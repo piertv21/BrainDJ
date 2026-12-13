@@ -186,8 +186,13 @@ EN: dict[str, str] = {
         "No speed passed every check: the previous timings stay. Check that VirtualDJ has BrainDJ's shortcuts and "
         "try again.",
     # search
-    "Libreria": "Library",
-    "Clicca un brano per aggiungerlo alla scaletta": "Click a song to add it to the setlist",
+    "Aggiungi brano": "Add song",
+    "+ Aggiungi brano": "+ Add song",
+    "Cerca nella libreria di VirtualDJ e aggiunge i brani scelti in fondo alla scaletta":
+        "Searches VirtualDJ's library and adds the chosen songs at the end of the setlist",
+    "Spunta i brani da aggiungere in fondo alla scaletta": "Tick the songs to add at the end of the setlist",
+    "Aggiungi ({n})": "Add ({n})",
+    "Annulla": "Cancel",
     "Cerca titolo, artista o file…": "Search title, artist or file…",
     "{hits} brani (max 50) su {total}": "{hits} songs (max 50) of {total}",
     "Scrivi per cercare fra {total} brani": "Type to search {total} songs",

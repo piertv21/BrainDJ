@@ -1,4 +1,4 @@
-"""Main window: top bar, two decks, two transition editors, setlist and library search."""
+"""Main window: top bar, two decks, the setlist and the transition editor."""
 import logging
 import sys
 import threading
@@ -21,7 +21,7 @@ from braindj.ui import theme
 from braindj.ui.deck_card import DeckCard
 from braindj.ui.fold import Folds, holder
 from braindj.ui.mode_switch import ModeSwitch, Switch
-from braindj.ui.search import SearchPanel
+from braindj.ui.search import AddTracksDialog
 from braindj.ui.setlist import SetlistView
 from braindj.ui.transition_editor import TransitionEditor
 
@@ -41,9 +41,9 @@ class MainWindow(QMainWindow):
         self.setWindowFlag(Qt.WindowStaysOnTopHint, ctl.session.on_top)  # over VirtualDJ while the user works there
         self.resize(1500, 1000)
         self.decks = {1: DeckCard("A"), 2: DeckCard("B", mirrored=True)}
-        self.editors = {1: TransitionEditor(), 2: TransitionEditor()}
-        self.setlist, self.search = SetlistView(), SearchPanel()
-        self._editor_keys: dict[int, tuple] = {}
+        self.editor = TransitionEditor()  # the transition of the songs in the decks: the one Preview can play
+        self.setlist = SetlistView()
+        self._editor_key = None
         self._setlist_key = None
 
         self.logo = QLabel()
@@ -76,16 +76,12 @@ class MainWindow(QMainWindow):
         # Every card can be resized by dragging the gaps between them; the sizes are saved in the session.
         self.splitters = {
             "decks": self._splitter(Qt.Horizontal, self.decks[1], self.decks[2]),
-            "editors": self._splitter(Qt.Horizontal, holder(self.editors[1]), holder(self.editors[2])),
-            "bottom": self._splitter(Qt.Horizontal, holder(self.setlist), holder(self.search)),
+            "main": self._splitter(Qt.Horizontal, holder(self.setlist), holder(self.editor)),
         }
-        self.splitters["rows"] = split = self._splitter(
-            Qt.Vertical, self.splitters["decks"], self.splitters["editors"], self.splitters["bottom"])
-        split.setStretchFactor(1, 1)  # extra height goes to the editors and the setlist, not the decks
-        split.setStretchFactor(2, 1)
+        self.splitters["rows"] = split = self._splitter(Qt.Vertical, self.splitters["decks"], self.splitters["main"])
+        split.setStretchFactor(1, 1)  # extra height goes to the setlist and the transition, not the decks
         self._tail = QSpacerItem(0, 0, QSizePolicy.Minimum, QSizePolicy.Expanding)  # below the cards when all fold
-        self.folds = Folds(split, {"editor1": (self.editors[1], 1), "editor2": (self.editors[2], 1),
-                                   "setlist": (self.setlist, 2), "search": (self.search, 2)},
+        self.folds = Folds(split, {"setlist": (self.setlist, 1), "editor": (self.editor, 1)},
                            slack=self._slack, parent=self)
         self.folds.changed.connect(self._layout_moved)
         root = QWidget()
@@ -102,7 +98,7 @@ class MainWindow(QMainWindow):
         self.auto.toggled.connect(ctl.set_auto)
         self.settings_btn.clicked.connect(self._settings)
         dismiss.clicked.connect(ctl.engine.clear_alarm)
-        self.search.add.connect(lambda path: ctl.add_track(path, None))  # always at the end of the setlist
+        self.setlist.add_requested.connect(self._add_tracks)
         self.setlist.reordered.connect(ctl.set_setlist)
         self.setlist.play_requested.connect(ctl.play_setlist)
         self.setlist.play_from_requested.connect(lambda row: ctl.play_setlist(row, from_song_start=True))
@@ -115,14 +111,14 @@ class MainWindow(QMainWindow):
         for n, card in self.decks.items():
             card.play_clicked.connect(lambda n=n: ctl.deck_command(n, "play"))
             card.pause_clicked.connect(lambda n=n: ctl.deck_command(n, "pause"))
-        for ed in self.editors.values():
-            ed.changed.connect(ctl.transition_edited)
-            ed.profile_saved.connect(ctl.save_profile)
-            ed.profile_renamed.connect(ctl.rename_profile)
-            ed.profile_updated.connect(ctl.update_profile)
-            ed.profile_deleted.connect(ctl.delete_profile)
-            ed.preview_toggled.connect(lambda on, ed=ed: ctl.set_preview(ed.entry if on else None))
-            ed.record_toggled.connect(self._record)
+        ed = self.editor
+        ed.changed.connect(ctl.transition_edited)
+        ed.profile_saved.connect(ctl.save_profile)
+        ed.profile_renamed.connect(ctl.rename_profile)
+        ed.profile_updated.connect(ctl.update_profile)
+        ed.profile_deleted.connect(ctl.delete_profile)
+        ed.preview_toggled.connect(lambda on: ctl.set_preview(ed.entry if on else None))
+        ed.record_toggled.connect(self._record)
         ctl.library_loaded.connect(self._library_loaded)
         ctl.changed.connect(self._force_refresh)
         self._apply_theme(ctl.session.theme)
@@ -145,8 +141,7 @@ class MainWindow(QMainWindow):
         return s
 
     # ---- layout ----
-    DEFAULT_RATIOS = {"decks": (1, 1), "editors": (1, 1), "bottom": (1, 1)}
-    DEFAULT_TOP = 640 / 980  # decks + editors: share of the height, the setlist row takes the rest
+    DEFAULT_RATIOS = {"decks": (1, 1), "main": (1, 1)}
 
     def _restore_layout(self) -> None:
         saved = self.ctl.session.layout
@@ -178,10 +173,9 @@ class MainWindow(QMainWindow):
         self.folds.set_folded([])
         for name, s in self.splitters.items():
             total = sum(s.sizes())
-            if name == "rows":  # the decks keep their natural height, the editors take the rest of the top part
+            if name == "rows":  # the decks keep their natural height, the setlist and the transition take the rest
                 deck = self._deck_height()
-                editors = max(round(total * self.DEFAULT_TOP) - deck, 0)
-                s.setSizes([deck, editors, max(total - deck - editors, 0)])
+                s.setSizes([deck, max(total - deck, 0)])
             else:
                 a, b = self.DEFAULT_RATIOS[name]
                 s.setSizes([round(total * a / (a + b)), total - round(total * a / (a + b))])
@@ -528,19 +522,25 @@ class MainWindow(QMainWindow):
         QApplication.instance().setStyleSheet(theme.stylesheet(name))
         self.logo.setText(f'Brain<span style="color:{theme.tok("accent")}">DJ</span>')
         self.folds.update_icons()
-        self._setlist_key, self._editor_keys = None, {}  # the row icons are drawn in the theme colors
+        self._setlist_key, self._editor_key = None, None  # the row icons are drawn in the theme colors
         for w in self.findChildren(QWidget):
             w.update()
 
     # ---- refresh ----
     def _library_loaded(self) -> None:
-        self.search.set_library(self.ctl.engine.library)
-        self.search.set_online_options(library.online_search_options(config.VDJ_SETTINGS))
         self._force_refresh()
 
     def _force_refresh(self) -> None:
-        self._setlist_key, self._editor_keys = None, {}
+        self._setlist_key, self._editor_key = None, None
         self.refresh()
+
+    def _add_tracks(self) -> None:
+        """Ticked library songs go to the end of the setlist."""
+        dlg = AddTracksDialog(self, self.ctl.engine.library, {x.path for x in self.ctl.session.setlist},
+                              library.online_search_options(config.VDJ_SETTINGS))
+        if dlg.exec() == QDialog.Accepted and dlg.paths():
+            self.ctl.set_setlist(self.ctl.session.setlist + [Entry(p) for p in dlg.paths()])
+        dlg.deleteLater()
 
     def refresh(self) -> None:
         ctl, e, now = self.ctl, self.ctl.engine, time.monotonic()
@@ -570,14 +570,13 @@ class MainWindow(QMainWindow):
             blink = e.state is State.TRANSITION and n == e.cur_deck and int(now / BLINK_S) % 2  # the outgoing song
             card.set_glow("off" if blink else status)
 
-        self._refresh_editors(entries, lib)
+        self._refresh_editor(entries, lib)
         cur = entries[e.index] if e.preview and e.index < len(entries) else None
         running = entries[e.index] if e.state is State.TRANSITION and e.index < len(entries) else None
-        activity = e.block_activity(now)
-        for ed in self.editors.values():
-            ed.set_previewing(cur is not None and ed.entry is cur)
-            ed.set_recording(self.ctl.recorder is not None, not e.auto)
-            ed.set_activity(activity if running is not None and ed.entry is running else {})
+        ed = self.editor
+        ed.set_previewing(cur is not None and ed.entry is cur)
+        ed.set_recording(self.ctl.recorder is not None, not e.auto)
+        ed.set_activity(e.block_activity(now) if running is not None and ed.entry is running else {})
         on_air = e.index if e.state is not State.IDLE else None
         key = (tuple((id(x), x.transition and (x.transition.profile, x.transition.custom_name)) for x in entries), id(lib),
                tuple((p.id, p.label) for p in ctl.all_profiles().values()), ctl.session.default_profile)
@@ -591,7 +590,6 @@ class MainWindow(QMainWindow):
                 self.setlist.refresh(entries, lib, e.index, labels, ctl.session.default_profile, on_air)
             finally:
                 self._quiet_selection = False
-            self.search.set_used({x.path for x in entries})
         else:
             self.setlist.set_current(e.index, on_air)  # a song change only moves the highlight
         self.setlist.set_played({i for i, x in enumerate(entries) if x.played})
@@ -607,7 +605,7 @@ class MainWindow(QMainWindow):
         return tr(STATE_TEXT[e.state]), "warn" if e.starting else STATE_KIND[e.state]
 
     def _follows_selection(self) -> bool:
-        """Nothing plays: the editors show the selected row (while Automatic starts the setlist, e.g.
+        """Nothing plays: the transition card shows the selected row (while Automatic starts the setlist, e.g.
         "Riproduci playlist da qui", its row is the truth)."""
         e = self.ctl.engine
         return not e.starting and e.state is State.IDLE and not any(d.playing for d in e.decks.values())
@@ -617,15 +615,14 @@ class MainWindow(QMainWindow):
         prev, self._sel_row = self._sel_row, row
         if self._quiet_selection or row < 0 or not self._follows_selection():
             return
-        entries, after = self.ctl.session.setlist, self.ctl.engine.following(row)
-        shown = {id(entries[r]) for r in (row, after) if r is not None and r < len(entries)}
-        leaving = [ed for ed in self.editors.values() if ed.entry is not None and id(ed.entry) not in shown]
-        self.timer.stop()  # the question's event loop must not move the editors to the new row meanwhile
+        entries, ed = self.ctl.session.setlist, self.editor
+        if ed.entry is None or (row < len(entries) and entries[row] is ed.entry):
+            return
+        self.timer.stop()  # the question's event loop must not move the editor to the new row meanwhile
         try:
-            go_on = all(ed.confirm_discard() for ed in leaving)
+            go_on = ed.confirm_discard()
             if go_on:
-                for ed in leaving:
-                    ed.revert()
+                ed.revert()
         finally:
             self.timer.start()
         if go_on:
@@ -639,20 +636,19 @@ class MainWindow(QMainWindow):
         if prev is not None and prev >= 0:
             QTimer.singleShot(0, back)  # not from inside the selection change itself
 
-    def _refresh_editors(self, entries, lib) -> None:
+    def _refresh_editor(self, entries, lib) -> None:
+        """The transition of the song in the decks (or of the selected row when nothing plays)."""
         e = self.ctl.engine
-        base, cur = e.index, e.cur_deck
+        row, deck = e.index, e.cur_deck
         if self._follows_selection():
-            base, cur = self.setlist.selected_row() or 0, 1  # nothing plays: follow the selected row
-        for n, ed in self.editors.items():
-            row = base if n == cur else e.following(base)  # played songs are skipped
-            after = e.following(row) if row is not None else None
-            key = (row, after, *(id(entries[r]) if r is not None and r < len(entries) else None for r in (row, after)),
-                   id(lib))
-            if self._editor_keys.get(n) == key:
-                continue
-            self._editor_keys[n] = key
-            entry = entries[row] if row is not None and row < len(entries) else None
-            track = lib.get(entry.path) if entry else None
-            nxt = lib.get(entries[after].path) if entry and after is not None else None
-            ed.show_entry(entry, track, nxt, n, self.ctl.all_profiles(), self.ctl.session.default_profile)
+            row, deck = self.setlist.selected_row() or 0, 1
+        after = e.following(row)  # played songs are skipped
+        key = (row, after, deck, *(id(entries[r]) if r is not None and r < len(entries) else None for r in (row, after)),
+               id(lib))
+        if self._editor_key == key:
+            return
+        self._editor_key = key
+        entry = entries[row] if row < len(entries) else None
+        track = lib.get(entry.path) if entry else None
+        nxt = lib.get(entries[after].path) if entry and after is not None else None
+        self.editor.show_entry(entry, track, nxt, deck, self.ctl.all_profiles(), self.ctl.session.default_profile)
