@@ -107,6 +107,7 @@ class DeckCard(QFrame):
         self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
         self.bar = ProgressBar()
         self.countdown = _label(size=10, bold=True)
+        self.countdown.setMinimumHeight(18)  # always takes its row, so an idle deck lines up with a playing one
         self.countdown.setStyleSheet(f"color: {theme.TOKENS['dark']['warn']};")
         self.key, self.pitch, self.live = QLabel(), QLabel(), QLabel()
         for b in (self.key, self.pitch, self.live):
@@ -132,21 +133,20 @@ class DeckCard(QFrame):
         badges = _column(self.key, self.pitch, spacing=GAP // 2, align=side)
         bpm = _column(self.bpm, _label("BPM", muted=True), spacing=0, align=side)
         head = _row(self.cover, names, badges, bpm, mirrored=mirrored, spacing=GAP, stretch_at=1)
-        times = QHBoxLayout()  # elapsed left, remaining right on both decks, the countdown between them
-        times.addWidget(self.elapsed)
-        times.addWidget(self.countdown, 1, Qt.AlignCenter)
-        times.addWidget(self.remaining)
+        times = _row(self.elapsed, self.remaining, stretch_at=0)  # elapsed left, remaining right on both decks
         track = QVBoxLayout()
         track.setSpacing(0)
         track.addLayout(times)
         track.addWidget(self.bar)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 12, 16, 12)  # same space above the tag and below the button
+        lay.setContentsMargins(16, 12, 16, 12)  # same space above the tag and below the countdown
         lay.setSpacing(GAP)
         lay.addLayout(top)
         lay.addLayout(head)
         lay.addLayout(track)
         lay.addWidget(self.toggle, alignment=Qt.AlignCenter)
+        lay.addSpacing(4 - GAP)  # the countdown belongs to the button
+        lay.addWidget(self.countdown, alignment=Qt.AlignCenter)
         icons.covers().ready.connect(self._cover_ready)
 
     @staticmethod
