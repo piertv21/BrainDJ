@@ -1,6 +1,6 @@
 """One deck: cover, title, BPM, times, progress bar with cue markers, play/pause and the transition countdown."""
 from PySide6.QtCore import QRectF, QSize, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QColor, QFont, QPainter, QPen
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QToolButton, QVBoxLayout, QWidget
 
 from braindj.ui import icons, theme
@@ -36,13 +36,17 @@ class ProgressBar(QWidget):
         if self.length:
             p.setBrush(QColor(self.color))
             p.drawRoundedRect(QRectF(1, y - 5, x(self.pos) - 1, 10), 5, 5)
-            for num, pos in self.cues:
-                p.setPen(QPen(QColor(theme.cue_color(num)), 2))
+            at_mark = lambda pos: self.mark is not None and abs(self.mark - pos) <= 0.05
+            font, bold = p.font(), QFont(p.font())
+            bold.setBold(True)
+            for num, pos in self.cues:  # the cue the transition starts from is bold
+                p.setPen(QPen(QColor(theme.cue_color(num)), 4 if at_mark(pos) else 2))
+                p.setFont(bold if at_mark(pos) else font)
                 p.drawLine(int(x(pos)), int(y - 9), int(x(pos)), int(y + 9))
                 p.drawText(QRectF(int(x(pos)) - 10, 0, 20, y - 9), Qt.AlignHCenter | Qt.AlignBottom, str(num))
             # where the outgoing transition starts, unless a cue already marks it
-            if self.mark is not None and all(abs(self.mark - pos) > 0.05 for _, pos in self.cues):
-                p.setPen(QPen(QColor(theme.tok("text")), 2, Qt.DashLine))
+            if self.mark is not None and not any(at_mark(pos) for _, pos in self.cues):
+                p.setPen(QPen(QColor(theme.tok("text")), 3, Qt.DashLine))
                 p.drawLine(int(x(self.mark)), int(y - 12), int(x(self.mark)), int(y + 12))
             p.setPen(QPen(QColor(theme.tok("text")), 2))
             p.drawLine(int(x(self.pos)), int(y - 10), int(x(self.pos)), int(y + 10))
