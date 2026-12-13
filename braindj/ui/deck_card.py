@@ -39,9 +39,10 @@ class ProgressBar(QWidget):
             for num, pos in self.cues:
                 p.setPen(QPen(QColor(theme.cue_color(num)), 2))
                 p.drawLine(int(x(pos)), int(y - 9), int(x(pos)), int(y + 9))
-                p.drawText(int(x(pos)) + 3, int(y - 10) + 2, str(num))
-            if self.mark is not None:  # where the outgoing transition starts
-                p.setPen(QPen(QColor(theme.tok("warn")), 3))
+                p.drawText(QRectF(int(x(pos)) - 10, 0, 20, y - 9), Qt.AlignHCenter | Qt.AlignBottom, str(num))
+            # where the outgoing transition starts, unless a cue already marks it
+            if self.mark is not None and all(abs(self.mark - pos) > 0.05 for _, pos in self.cues):
+                p.setPen(QPen(QColor(theme.tok("text")), 2, Qt.DashLine))
                 p.drawLine(int(x(self.mark)), int(y - 12), int(x(self.mark)), int(y + 12))
             p.setPen(QPen(QColor(theme.tok("text")), 2))
             p.drawLine(int(x(self.pos)), int(y - 10), int(x(self.pos)), int(y + 10))
