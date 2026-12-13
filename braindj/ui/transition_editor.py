@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFr
 
 from braindj import i18n
 from braindj.blocks import BAND_LABEL, BLOCKS, STEMS_LABEL, Block, describe, duration
-from braindj.engine import transition_start
+from braindj.engine import SYNC_MAX_RATIO, sync_ok, transition_start, wants_sync
 from braindj.library import Track
 from braindj.model import CueRef, Entry, Transition
 from braindj.profiles import CUSTOM, Profile
@@ -202,6 +202,7 @@ class TransitionEditor(QFrame):
         self._profiles: dict[str, Profile] = {}
         self._chips: dict[str, QPushButton] = {}
         self._track: Track | None = None
+        self._next: Track | None = None
         self._out_deck = 1
         self.title = ElidedLabel()
         self.title.setStyleSheet("font-weight: 700;")
@@ -214,6 +215,9 @@ class TransitionEditor(QFrame):
         self.offset.setToolTip(i18n.tr("Anticipa (−) o ritarda (+) la partenza rispetto al cue"))
         self.starts_at = QLabel()
         self.starts_at.setProperty("muted", True)
+        self.sync_warn = QLabel(wordWrap=True)
+        self.sync_warn.setObjectName("warn")
+        self.sync_warn.hide()
         self.list = QListWidget()
         self.list.setDragDropMode(QAbstractItemView.InternalMove)
         self.list.setSpacing(3)
@@ -257,6 +261,7 @@ class TransitionEditor(QFrame):
         lay.addLayout(top)
         lay.addWidget(self.chips)
         lay.addWidget(cues)
+        lay.addWidget(self.sync_warn)
         lay.addWidget(self.list, 1)
         lay.addWidget(self.adders)
         self.start_cue.activated.connect(self._start_changed)
@@ -277,8 +282,9 @@ class TransitionEditor(QFrame):
     # ---- loading an entry ----
     def show_entry(self, entry: Entry | None, track: Track | None, nxt: Track | None, out_deck: int,
                    profiles: dict[str, Profile], default_profile: str = "classic_mix") -> None:
-        self.entry, self._track, self._out_deck, self._profiles = entry, track, out_deck, profiles
+        self.entry, self._track, self._next, self._out_deck, self._profiles = entry, track, nxt, out_deck, profiles
         self.setEnabled(bool(entry and track and nxt))
+        self.sync_warn.hide()
         if not (entry and track):
             self.title.setText(i18n.tr("Nessun brano"))
             self.total.setText("")
@@ -367,6 +373,13 @@ class TransitionEditor(QFrame):
                                    seconds=duration(tr.blocks)))
         self.starts_at.setText(i18n.tr("→ parte a {time}", time=fmt_time(tr.start.start_at_s)))
         self.starts_at.setToolTip(i18n.tr("Punto del brano uscente in cui inizia la transizione"))
+        a, b = self._track.bpm, self._next.bpm
+        no_sync = bool(a and b) and wants_sync(tr.blocks) and not sync_ok(a, b)
+        self.sync_warn.setVisible(no_sync)
+        if no_sync:
+            self.sync_warn.setText(i18n.tr(
+                "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il brano entrante "
+                "partirà senza sync, anche se un blocco lo chiede.", bpm_out=a, bpm_in=b, limit=(SYNC_MAX_RATIO - 1) * 100))
 
     # ---- edits ----
     def _custom(self) -> None:

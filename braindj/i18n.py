@@ -264,6 +264,10 @@ EN: dict[str, str] = {
     "Durata {time} ({seconds:.1f} s)": "Length {time} ({seconds:.1f} s)",
     "→ parte a {time}": "→ starts at {time}",
     "Punto del brano uscente in cui inizia la transizione": "Point of the outgoing song where the transition begins",
+    "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il brano entrante "
+    "partirà senza sync, anche se un blocco lo chiede.":
+        "The two songs' BPMs ({bpm_out:.0f} → {bpm_in:.0f}) differ by more than {limit:.0f}%: the incoming song "
+        "will start without sync, even if a block asks for it.",
     "Salva come profilo": "Save as profile",
     "Nome del profilo:": "Profile name:",
     # setup wizard

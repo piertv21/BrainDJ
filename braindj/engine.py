@@ -73,6 +73,15 @@ class _Job:
     attempt: int = 1
 
 
+def sync_ok(bpm_a: float | None, bpm_b: float | None) -> bool:
+    """Whether two tempos are close enough for VirtualDJ's sync."""
+    return bool(bpm_a and bpm_b and max(bpm_a, bpm_b) / min(bpm_a, bpm_b) <= SYNC_MAX_RATIO)
+
+
+def wants_sync(blocks: list[Block]) -> bool:
+    return any(x.type == "sync" or x.params.get("sync") for x in blocks)
+
+
 def transition_start(track: Track, tr: Transition) -> float:
     """Seconds into `track` where its outgoing transition `tr` starts."""
     cue = Engine._cue(track, tr.start)
@@ -468,10 +477,9 @@ class Engine:
 
     def _with_safe_sync(self, blocks: list[Block], quiet: bool = False) -> list[Block]:
         a, b = self._bpm_now(), self._track(self.index + 1)  # the incoming deck is at its own tempo (pitch reset on preload)
-        ok = bool(a and b and b.bpm and max(a, b.bpm) / min(a, b.bpm) <= SYNC_MAX_RATIO)
-        if ok:
+        if sync_ok(a, b and b.bpm):
             return blocks
-        if not quiet and any(x.type == "sync" or x.params.get("sync") for x in blocks):
+        if not quiet and wants_sync(blocks):
             self.log("BPM non compatibili: niente sync")
         out, head_dropped = [], False
         for x in blocks:

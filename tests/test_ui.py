@@ -571,3 +571,15 @@ def test_bundled_font_loads():
     assert len(fonts) == 4  # the weights the style sheet uses: 400, 600, 700, 800
     for f in fonts:
         assert QFontDatabase.applicationFontFamilies(QFontDatabase.addApplicationFont(str(f))) == ["Montserrat"]
+
+
+def test_editor_warns_when_sync_will_be_skipped(window):
+    from dataclasses import replace
+    from braindj.profiles import BUILTIN
+    ed = window.editors[1]
+    a, b = list(window.ctl.engine.library.values())[:2]
+    profiles = {"classic_mix": BUILTIN["classic_mix"]}  # its play_incoming asks for sync
+    ed.show_entry(Entry(a.path), replace(a, bpm=130.0), replace(b, bpm=90.0), 1, profiles)
+    assert not ed.sync_warn.isHidden() and "130 → 90" in ed.sync_warn.text()
+    ed.show_entry(Entry(a.path), replace(a, bpm=100.0), replace(b, bpm=110.0), 1, profiles)
+    assert ed.sync_warn.isHidden()
