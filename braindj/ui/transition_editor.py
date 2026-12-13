@@ -246,14 +246,22 @@ class TransitionEditor(QFrame):
         top.addWidget(self.preview)
         cues = QWidget()  # wraps to two rows when the card is narrow
         flow = FlowLayout(cues, spacing=8)
-        for group in ((QLabel(i18n.tr("Parte a")), _compact(self.start_cue, 12), self.offset),
-                      (QLabel(i18n.tr("Inizia da")), _compact(self.in_cue, 12)), (self.starts_at,)):
-            box = QWidget()
-            row = QHBoxLayout(box)
-            row.setContentsMargins(0, 0, 0, 0)
+        self.start_cue.setToolTip(i18n.tr("Punto di questo brano in cui inizia il mix"))
+        self.in_cue.setToolTip(i18n.tr("Punto da cui parte il prossimo brano quando entra nel mix"))
+        for label, group in ((i18n.tr("La transizione inizia a:"), (_compact(self.start_cue, 19), self.offset,
+                                                                          self.starts_at)),
+                             (i18n.tr("Il prossimo brano parte a:"), (_compact(self.in_cue, 19),))):
+            box = QWidget()  # the label above its controls: the long label does not widen the card
+            col = QVBoxLayout(box)
+            col.setContentsMargins(0, 0, 0, 0)
+            col.setSpacing(2)
+            col.addWidget(QLabel(label))
+            row = QHBoxLayout()
             row.setSpacing(6)
             for w in group:
                 row.addWidget(w)
+            row.addStretch(1)
+            col.addLayout(row)
             flow.addWidget(box)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)
@@ -304,8 +312,11 @@ class TransitionEditor(QFrame):
         self._busy = True
         self._fill_chips(profiles)
         self._mark_profile(tr.profile)
-        self._fill_cues(self.start_cue, track, i18n.tr("Cue di fine (auto)"), tr.start.cue_num)
-        self._fill_cues(self.in_cue, nxt, i18n.tr("Cue di inizio (auto)") if nxt.start_cue else i18n.tr("Inizio brano (auto)"),
+        end, start = track.end_cue, nxt.start_cue  # "auto" names the point it resolves to
+        self._fill_cues(self.start_cue, track, i18n.tr("Cue di fine (auto, {time})", time=fmt_time(end.pos)) if end
+                        else i18n.tr("Fine brano (auto)"), tr.start.cue_num)
+        self._fill_cues(self.in_cue, nxt, i18n.tr("Cue di inizio (auto, {time})", time=fmt_time(start.pos)) if start
+                        else i18n.tr("Inizio brano (auto)"),
                         tr.incoming_cue.cue_num, song_start=True)
         self.offset.setValue(tr.start.offset_s)
         self._busy = False
@@ -371,8 +382,8 @@ class TransitionEditor(QFrame):
         tr.start.start_at_s = transition_start(self._track, tr)
         self.total.setText(i18n.tr("Durata {time} ({seconds:.1f} s)", time=fmt_time(duration(tr.blocks)),
                                    seconds=duration(tr.blocks)))
-        self.starts_at.setText(i18n.tr("→ parte a {time}", time=fmt_time(tr.start.start_at_s)))
-        self.starts_at.setToolTip(i18n.tr("Punto del brano uscente in cui inizia la transizione"))
+        self.starts_at.setText(f"→ {fmt_time(tr.start.start_at_s)}")
+        self.starts_at.setToolTip(i18n.tr("Punto di questo brano in cui inizia il mix"))
         a, b = self._track.bpm, self._next.bpm
         no_sync = bool(a and b) and wants_sync(tr.blocks) and not sync_ok(a, b)
         self.sync_warn.setVisible(no_sync)

@@ -251,19 +251,20 @@ EN: dict[str, str] = {
         "Try this transition: the song restarts a few seconds earlier (see Settings), the transition plays and "
         "after 3 s it starts over (the incoming song goes back to its start point). Turn it off to move on.",
     "■  Ferma preview": "■  Stop preview",
-    "Parte a": "Starts at",
-    "Inizia da": "Begins from",
+    "La transizione inizia a:": "The transition starts at:",
+    "Il prossimo brano parte a:": "The next song starts at:",
+    "Punto da cui parte il prossimo brano quando entra nel mix": "Where the next song starts when it enters the mix",
     "Nessun brano": "No song",
     "«{title}» è l'ultimo brano: nessuna transizione": "“{title}” is the last song: no transition",
-    "Cue di fine (auto)": "End cue (auto)",
-    "Cue di inizio (auto)": "Start cue (auto)",
+    "Cue di fine (auto, {time})": "End cue (auto, {time})",
+    "Fine brano (auto)": "Song end (auto)",
+    "Cue di inizio (auto, {time})": "Start cue (auto, {time})",
     "Inizio brano (auto)": "Song start (auto)",
     "Inizio brano (0:00)": "Song start (0:00)",
     "Salva profilo…": "Save profile…",
     "Salva i blocchi di questa transizione come nuovo profilo": "Saves this transition's blocks as a new profile",
     "Durata {time} ({seconds:.1f} s)": "Length {time} ({seconds:.1f} s)",
-    "→ parte a {time}": "→ starts at {time}",
-    "Punto del brano uscente in cui inizia la transizione": "Point of the outgoing song where the transition begins",
+    "Punto di questo brano in cui inizia il mix": "Point of this song where the mix starts",
     "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il brano entrante "
     "partirà senza sync, anche se un blocco lo chiede.":
         "The two songs' BPMs ({bpm_out:.0f} → {bpm_in:.0f}) differ by more than {limit:.0f}%: the incoming song "
