@@ -16,8 +16,8 @@ PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 
 DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "reset": "stems_reset"}
 # Vox/Mel = VirtualDJ's MEL/VOX knob, driven through the Vocal and Instru stems: 50% = normal, 100% = that one alone.
+# One knob: Vox p = Mel 100 - p, kept as the level "dN.vox" (each command moves both stems the opposite way).
 BANDS = ("vocal", "melody")
-ISOLATE = {"vocal": "melody", "melody": "vocal"}  # 100% of one = solo, so the other goes to 0%
 # With the mixer EQ in Stems mode, low = Kick and high = HiHat: BrainDJ never touches them.
 # Bass and treble go through the filter instead: below 50% = more bass (low-pass), above 50% = more treble.
 BAND_LABEL = {"vocal": "Vox (100% = solo voce)", "melody": "Mel (100% = solo melodia)"}
@@ -157,16 +157,11 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
     if b.type in ("eq", "filter", "pitch"):
         n = _deck(p["deck"], out_deck)
         if b.type == "eq":
-            def band_cmds(band, pct):
-                return _level("eq", f"d{n}.eq_{band}", {0: f"d{n}.eq_{band}_0", 50: f"d{n}.eq_{band}_50"},
-                              f"d{n}.eq_{band}_up", f"d{n}.eq_{band}_down", pct, b, levels)
-            band = p["band"]
-            out = band_cmds(band, p["pct"])
-            if band in ISOLATE:  # one stem alone barely moves the MEL/VOX knob: move the other stem the opposite way
-                out = sorted(out + band_cmds(ISOLATE[band], 100 - p["pct"]), key=lambda c: c[0])
-            return out
+            vox = p["pct"] if p["band"] == "vocal" else 100 - p["pct"]
+            return _level("eq", f"d{n}.vox", {v: f"d{n}.vox_{v}" for v in (0, 50, 100)}, f"d{n}.vox_up",
+                          f"d{n}.vox_down", vox, b, levels)
         if b.type == "filter":
-            return _level("filter", f"d{n}.filter", {50: f"d{n}.filter_50"}, f"d{n}.filter_up",
+            return _level("filter", f"d{n}.filter", {v: f"d{n}.filter_{v}" for v in (25, 50, 75)}, f"d{n}.filter_up",
                           f"d{n}.filter_down", p["pct"], b, levels)
         if p.get("reset") or p.get("pct") is None:
             levels[f"d{n}.pitch"] = 0.0

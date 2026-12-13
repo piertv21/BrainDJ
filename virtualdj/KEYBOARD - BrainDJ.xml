@@ -15,15 +15,14 @@
 	<map value="CTRL+SHIFT+7" action="deck 1 goto_cue 7" name="BDJ d1.goto_cue7" />
 	<map value="CTRL+SHIFT+8" action="deck 1 goto_cue 8" name="BDJ d1.goto_cue8" />
 	<map value="CTRL+SHIFT+9" action="deck 1 eq_mid 50% &amp; deck 1 filter 50% &amp; deck 1 effect_disable_all &amp; deck 1 repeat_stop &apos;bdjHP1&apos; &amp; deck 1 repeat_stop &apos;bdjLP1&apos; &amp; deck 1 loop_exit &amp; deck 1 key 0 &amp; deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 50% &amp; deck 1 stem &apos;Bass&apos; 50%" name="BDJ d1.reset" />
-	<map value="CTRL+SHIFT+F17" action="deck 1 stem &apos;Vocal&apos; 0%" name="BDJ d1.eq_vocal_0" />
-	<map value="CTRL+SHIFT+F18" action="deck 1 stem &apos;Vocal&apos; 50%" name="BDJ d1.eq_vocal_50" />
-	<map value="CTRL+SHIFT+F19" action="deck 1 stem &apos;Vocal&apos; +5%" name="BDJ d1.eq_vocal_up" />
-	<map value="CTRL+SHIFT+F20" action="deck 1 stem &apos;Vocal&apos; -5%" name="BDJ d1.eq_vocal_down" />
-	<map value="CTRL+SHIFT+F21" action="deck 1 stem &apos;Instru&apos; 0%" name="BDJ d1.eq_melody_0" />
-	<map value="CTRL+SHIFT+F22" action="deck 1 stem &apos;Instru&apos; 50%" name="BDJ d1.eq_melody_50" />
-	<map value="CTRL+SHIFT+F23" action="deck 1 stem &apos;Instru&apos; +5%" name="BDJ d1.eq_melody_up" />
-	<map value="CTRL+SHIFT+F24" action="deck 1 stem &apos;Instru&apos; -5%" name="BDJ d1.eq_melody_down" />
+	<map value="CTRL+SHIFT+F17" action="deck 1 stem &apos;Vocal&apos; 0% &amp; deck 1 stem &apos;Instru&apos; 100%" name="BDJ d1.vox_0" />
+	<map value="CTRL+SHIFT+F18" action="deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 50%" name="BDJ d1.vox_50" />
+	<map value="CTRL+SHIFT+F19" action="deck 1 stem &apos;Vocal&apos; 100% &amp; deck 1 stem &apos;Instru&apos; 0%" name="BDJ d1.vox_100" />
+	<map value="CTRL+SHIFT+F20" action="deck 1 stem &apos;Vocal&apos; +5% &amp; deck 1 stem &apos;Instru&apos; -5%" name="BDJ d1.vox_up" />
+	<map value="CTRL+SHIFT+F21" action="deck 1 stem &apos;Vocal&apos; -5% &amp; deck 1 stem &apos;Instru&apos; +5%" name="BDJ d1.vox_down" />
+	<map value="CTRL+SHIFT+A" action="deck 1 filter 25%" name="BDJ d1.filter_25" />
 	<map value="CTRL+SHIFT+T" action="deck 1 filter 50%" name="BDJ d1.filter_50" />
+	<map value="CTRL+SHIFT+S" action="deck 1 filter 75%" name="BDJ d1.filter_75" />
 	<map value="CTRL+SHIFT+Y" action="deck 1 filter +5%" name="BDJ d1.filter_up" />
 	<map value="CTRL+SHIFT+U" action="deck 1 filter -5%" name="BDJ d1.filter_down" />
 	<map value="CTRL+SHIFT+G" action="deck 1 key_move +1" name="BDJ d1.key_up" />
@@ -72,15 +71,14 @@
 	<map value="CTRL+ALT+SHIFT+7" action="deck 2 goto_cue 7" name="BDJ d2.goto_cue7" />
 	<map value="CTRL+ALT+SHIFT+8" action="deck 2 goto_cue 8" name="BDJ d2.goto_cue8" />
 	<map value="CTRL+ALT+SHIFT+9" action="deck 2 eq_mid 50% &amp; deck 2 filter 50% &amp; deck 2 effect_disable_all &amp; deck 2 repeat_stop &apos;bdjHP2&apos; &amp; deck 2 repeat_stop &apos;bdjLP2&apos; &amp; deck 2 loop_exit &amp; deck 2 key 0 &amp; deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 50% &amp; deck 2 stem &apos;Bass&apos; 50%" name="BDJ d2.reset" />
-	<map value="CTRL+ALT+SHIFT+F17" action="deck 2 stem &apos;Vocal&apos; 0%" name="BDJ d2.eq_vocal_0" />
-	<map value="CTRL+ALT+SHIFT+F18" action="deck 2 stem &apos;Vocal&apos; 50%" name="BDJ d2.eq_vocal_50" />
-	<map value="CTRL+ALT+SHIFT+F19" action="deck 2 stem &apos;Vocal&apos; +5%" name="BDJ d2.eq_vocal_up" />
-	<map value="CTRL+ALT+SHIFT+F20" action="deck 2 stem &apos;Vocal&apos; -5%" name="BDJ d2.eq_vocal_down" />
-	<map value="CTRL+ALT+SHIFT+F21" action="deck 2 stem &apos;Instru&apos; 0%" name="BDJ d2.eq_melody_0" />
-	<map value="CTRL+ALT+SHIFT+F22" action="deck 2 stem &apos;Instru&apos; 50%" name="BDJ d2.eq_melody_50" />
-	<map value="CTRL+ALT+SHIFT+F23" action="deck 2 stem &apos;Instru&apos; +5%" name="BDJ d2.eq_melody_up" />
-	<map value="CTRL+ALT+SHIFT+F24" action="deck 2 stem &apos;Instru&apos; -5%" name="BDJ d2.eq_melody_down" />
+	<map value="CTRL+ALT+SHIFT+F17" action="deck 2 stem &apos;Vocal&apos; 0% &amp; deck 2 stem &apos;Instru&apos; 100%" name="BDJ d2.vox_0" />
+	<map value="CTRL+ALT+SHIFT+F18" action="deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 50%" name="BDJ d2.vox_50" />
+	<map value="CTRL+ALT+SHIFT+F19" action="deck 2 stem &apos;Vocal&apos; 100% &amp; deck 2 stem &apos;Instru&apos; 0%" name="BDJ d2.vox_100" />
+	<map value="CTRL+ALT+SHIFT+F20" action="deck 2 stem &apos;Vocal&apos; +5% &amp; deck 2 stem &apos;Instru&apos; -5%" name="BDJ d2.vox_up" />
+	<map value="CTRL+ALT+SHIFT+F21" action="deck 2 stem &apos;Vocal&apos; -5% &amp; deck 2 stem &apos;Instru&apos; +5%" name="BDJ d2.vox_down" />
+	<map value="CTRL+ALT+SHIFT+A" action="deck 2 filter 25%" name="BDJ d2.filter_25" />
 	<map value="CTRL+ALT+SHIFT+T" action="deck 2 filter 50%" name="BDJ d2.filter_50" />
+	<map value="CTRL+ALT+SHIFT+S" action="deck 2 filter 75%" name="BDJ d2.filter_75" />
 	<map value="CTRL+ALT+SHIFT+Y" action="deck 2 filter +5%" name="BDJ d2.filter_up" />
 	<map value="CTRL+ALT+SHIFT+U" action="deck 2 filter -5%" name="BDJ d2.filter_down" />
 	<map value="CTRL+ALT+SHIFT+G" action="deck 2 key_move +1" name="BDJ d2.key_up" />
