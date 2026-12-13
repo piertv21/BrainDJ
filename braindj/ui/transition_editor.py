@@ -263,9 +263,14 @@ class TransitionEditor(QFrame):
         for b in (self.save, self.save_song):
             b.setCursor(Qt.PointingHandCursor)
             b.hide()
+        head = QHBoxLayout()  # the header row: the card folds to it
+        section = QLabel(i18n.tr("Transizione"))
+        section.setObjectName("section")
+        head.addWidget(section)
+        head.addWidget(self.title, 1)
         top = QHBoxLayout()
-        top.addWidget(self.title, 1)
         top.addWidget(self.total)
+        top.addStretch()
         top.addWidget(self.save)
         top.addWidget(self.save_song)
         top.addWidget(self.record)
@@ -292,6 +297,7 @@ class TransitionEditor(QFrame):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)
         lay.setSpacing(8)
+        lay.addLayout(head)
         lay.addLayout(top)
         lay.addWidget(self.chips)
         lay.addWidget(cues)
