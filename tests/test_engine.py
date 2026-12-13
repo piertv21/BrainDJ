@@ -210,6 +210,17 @@ def test_setlist_edit_reloads_the_next_song_only_when_it_changed():
     assert loads() == before + [c.search_text]
 
 
+def test_late_next_song_mixes_as_soon_as_it_is_ready():
+    sim, _ = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.PRELOADING)
+    sim.pending[:] = [(sim.now + 3, 2, sim.pending[0][2])]  # a slow load
+    sim.pos[1] = 29.0  # one second before the mix point
+    sim.run(until=lambda: e.state is State.TRANSITION, limit=5)
+    assert sim.pos[1] > 31 and sum("Mix non avviato" in m for m in sim.logs) == 1
+
+
 def test_wrong_song_loaded_raises_alarm_and_never_mixes():
     sim, (a, b, c) = three_songs()
     sim.engine.set_auto(True)
@@ -254,6 +265,9 @@ def test_silent_telemetry_is_restarted():
     assert names(sim)[:2] == ["telemetry.fast", "telemetry.slow"]
     sim.run(2)  # VirtualDJ answered the restart: telemetry flows, the deck loads
     assert any(isinstance(c, Load) for _, c in sim.sent)
+    sim.telemetry_on = False  # a second outage is logged too, its retries are not
+    sim.run(20)
+    assert sum("Telemetria assente" in m for m in sim.logs) == 2
 
 
 def test_missing_end_cue_starts_before_the_end():

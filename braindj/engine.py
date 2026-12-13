@@ -232,7 +232,7 @@ class Engine:
     def _watch_telemetry(self, now, out) -> None:
         last = self._last_fast if self._last_fast is not None else self._t0
         if now - last > config.TELEMETRY_STALE_S and now - self._last_restart > RESTART_TELEMETRY_EVERY_S:
-            if self._last_restart == float("-inf"):
+            if self._last_restart < last:  # a new outage, not the next retry of the same one
                 self.log("Telemetria assente: la riavvio")
             self._last_restart = now
             out += ["telemetry.fast", "telemetry.slow"]
@@ -359,12 +359,15 @@ class Engine:
         if est < start - 1:
             self._missed = None
         lead = config.LATENCY_LEAD_S + self._sync_lead(self._with_safe_sync(self.transition(self.index).blocks, quiet=True))
-        if (start - est) / ratio > lead or self._missed == self.index:
+        if (start - est) / ratio > lead:
             return
         if self.state is not State.READY:
-            self._missed = self.index
-            self.log("Mix non avviato: il prossimo brano non è pronto, il brano corrente continua")
+            if self._missed != self.index:
+                self._missed = self.index
+                self.log("Mix non avviato: il prossimo brano non è pronto, parte appena è caricato")
             return
+        if self._missed == self.index:  # late, like a seek past the start: better than silence at the end of the song
+            self.log("Prossimo brano pronto: il mix parte ora, in ritardo")
         self._begin_transition(now, out)
 
     def _begin_transition(self, now, out, blocks: list[Block] | None = None) -> None:
