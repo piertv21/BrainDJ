@@ -89,4 +89,5 @@ class Session:
         settings = dict(d["settings"])
         if "key_delays" in settings:
             settings["key_delays"] = tuple(int(v) for v in settings["key_delays"])
-        return cls(**settings, **d["current"], setlist=[Entry.from_dict(e) for e in d["setlist"]])
+        # _make: a setting a newer BrainDJ added is skipped, not a reason to back up and empty the session
+        return _make(cls, {**settings, **d["current"], "setlist": [Entry.from_dict(e) for e in d["setlist"]]})

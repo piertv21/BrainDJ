@@ -42,6 +42,17 @@ def test_invalid_content_is_backed_up(tmp_path):
     assert any("corrupt" in f.name for f in tmp_path.iterdir())
 
 
+def test_settings_of_a_newer_version_are_ignored(tmp_path):
+    p, q = tmp_path / "session.json", tmp_path / "profiles.json"
+    save_session(_session(), p)
+    p.write_text(p.read_text(encoding="utf-8").replace('"theme"', '"future_option": 1, "theme"'), encoding="utf-8")
+    assert load_session(p) == _session()
+    save_profiles(BUILTIN, q)
+    q.write_text(q.read_text(encoding="utf-8").replace('"type"', '"future_param": 1, "type"'), encoding="utf-8")
+    assert load_profiles(q) == BUILTIN
+    assert not any("corrupt" in f.name for f in tmp_path.iterdir())
+
+
 def test_profiles_round_trip(tmp_path):
     p = tmp_path / "profiles.json"
     save_profiles(BUILTIN, p)
