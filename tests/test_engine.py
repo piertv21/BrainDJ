@@ -697,3 +697,15 @@ def test_the_chosen_next_song_follows_moves_and_removals():
     assert e._next() == 1
     del sl[1]  # removed: back to the setlist order
     assert e._next() == 1 and sl[1].path == b.path
+
+
+def test_play_next_on_the_song_on_air_continues_from_it():
+    sim, (a, b, c, d) = four_songs()
+    e = sim.engine
+    sim.loaded[1], sim.xf, sim.playing[1], sim.pos[1] = c, 0.0, True, 5.0  # Manual: song 3 on air
+    sim.run(2)
+    e.play_next(e.session.setlist[2])
+    sim.run(until=lambda: e.state is State.READY)
+    assert e.index == 2 and sim.loaded[2] == d  # not song 3 again on the other deck
+    e._queued = e.session.setlist[2]
+    assert e._next() == 3  # a queued song that is the current one is ignored

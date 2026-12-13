@@ -177,8 +177,14 @@ class Engine:
 
     def play_next(self, entry: Entry) -> None:
         """A song is on air: `entry` comes after it, mixed at its usual mix point; then the setlist goes on from it."""
-        self._queued = entry
-        self.log(f"Prossimo brano scelto: n. {self._next() + 1}")
+        row = next(i for i, x in enumerate(self.session.setlist) if x is entry)
+        on_air = [n for n, d in self.decks.items() if d.playing and self.identify(n, row)[0] == row]
+        if on_air:  # the chosen song is the one playing: it is not its own next song, the setlist goes on from it
+            self.index, self.cur_deck, self.foreign, self._queued = row, on_air[0], None, None
+            self.log(f"Il brano scelto (n. {row + 1}) è già in onda: la scaletta prosegue da qui")
+        else:
+            self._queued = entry
+            self.log(f"Prossimo brano scelto: n. {row + 1}")
         if self.auto:
             self.on_setlist_changed()  # a different song preloaded: drop it, the free deck gets the chosen one
         else:
@@ -548,7 +554,7 @@ class Engine:
         if self.state is State.TRANSITION:
             return self._to
         q = next((i for i, x in enumerate(self.session.setlist) if x is self._queued), None)
-        return q if q is not None else self.after(self.index)
+        return q if q is not None and q != self.index else self.after(self.index)  # never the song on air itself
 
     def _mark_played(self) -> None:
         """A setlist song on air is played. Its length must be sampled after it started: a song loaded just before
