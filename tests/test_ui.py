@@ -240,6 +240,22 @@ def test_setlist_locks_the_row_on_air_and_shows_the_default_mix(window):
     assert not window.setlist.play.isEnabled()
 
 
+def test_state_badge_colors(window):
+    from braindj.engine import State
+    e = window.ctl.engine
+    badge = lambda: (window.refresh(), window.state.property("badge"))[1]
+    e.auto = True
+    for state, kind in ((State.PRELOADING, "warn"), (State.READY, "ok"), (State.PLAYING, "off")):
+        e.state = state
+        assert badge() == kind
+    e._missed = e.index
+    assert badge() == "bad"
+    e._missed, e.alarm = None, "x"
+    assert badge() == "bad" and window.state.text() == "problema"
+    e.auto = False
+    assert badge() == "off"
+
+
 def test_settings_change_the_default_mix(window):
     from PySide6.QtWidgets import QComboBox
     combo = window._settings_dialog().findChild(QComboBox)

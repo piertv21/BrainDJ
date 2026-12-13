@@ -86,6 +86,8 @@ EN: dict[str, str] = {
     "carico il prossimo": "loading the next song",
     "prossimo pronto": "next song ready",
     "transizione": "transition",
+    "problema": "problem",
+    "mix in ritardo": "mix late",
     "Impostazioni": "Settings",
     "Ignora": "Dismiss",
     "VirtualDJ connesso": "VirtualDJ connected",

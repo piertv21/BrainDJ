@@ -172,6 +172,11 @@ class Engine:
         """Automatic is beginning the setlist: pausing what plays or loading the first song."""
         return self.auto and self.state is State.IDLE and (self._restart or self._job is not None)
 
+    @property
+    def late(self) -> bool:
+        """The transition should have started, but the next song is not ready yet."""
+        return self.state is not State.TRANSITION and self._missed is not None and self._missed == self.index
+
     def _inaudible(self, n: int) -> bool:
         return self.xf is not None and (self.xf >= 100 - SILENT_XF_PCT if n == 1 else self.xf <= SILENT_XF_PCT)
 
