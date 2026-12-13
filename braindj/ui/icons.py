@@ -49,6 +49,10 @@ def _draw(name: str, p: QPainter, color: QColor) -> None:
         p.setBrush(color)
         p.drawRoundedRect(QRectF(7, 5, 3.6, 14), 1.2, 1.2)
         p.drawRoundedRect(QRectF(13.4, 5, 3.6, 14), 1.2, 1.2)
+    elif name == "dot":  # a cue's color in a list
+        p.setPen(Qt.NoPen)
+        p.setBrush(color)
+        p.drawEllipse(QRectF(4, 4, 16, 16))
     elif name in ("chevron_down", "chevron_right"):  # fold toggle of a card: open / folded
         p.setPen(QPen(color, 2.2, Qt.SolidLine, Qt.RoundCap, Qt.RoundJoin))
         pts = [(7, 9.5), (12, 14.5), (17, 9.5)] if name == "chevron_down" else [(9.5, 7), (14.5, 12), (9.5, 17)]

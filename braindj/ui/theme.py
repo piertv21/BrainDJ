@@ -14,6 +14,7 @@ TOKENS = {
                   input="#f4f6fa", hover="#e8edf8", soft="rgba(37, 99, 235, 0.14)"),
 }
 CATEGORY = {"mix": "#3b82f6", "eq": "#a855f7", "fx": "#10b981"}  # block colors, same in both themes
+CUE_COLORS = ("#ff292e", "#de713b", "#008bf7", "#fad83b", "#00ff00", "#fb40aa", "#40f9fb", "#be78ff")  # VirtualDJ's, cue 1-8
 CARD_MARGIN = 14  # inside every card, on all four sides
 MONO = "Montserrat"  # the whole app uses Montserrat (installed on this PC); Qt falls back if it is missing
 _current = "dark"
@@ -142,6 +143,10 @@ QScrollBar::handle:horizontal:hover {{ background: {t['muted']}; }}
 QScrollBar::add-line, QScrollBar::sub-line {{ height: 0; width: 0; }}
 QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 """
+
+
+def cue_color(num: int) -> str:
+    return CUE_COLORS[num - 1] if 1 <= num <= len(CUE_COLORS) else tok("muted")
 
 
 def set_badge(label, text: str, kind: str) -> None:

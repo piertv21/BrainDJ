@@ -335,7 +335,7 @@ class TransitionEditor(QFrame):
         if song_start:
             combo.addItem(i18n.tr("Inizio brano (0:00)"), 0)
         for c in track.cues:
-            combo.addItem(f"Cue {c.num} ({fmt_time(c.pos)})", c.num)
+            combo.addItem(icons.icon("dot", theme.cue_color(c.num), 12), f"Cue {c.num} ({fmt_time(c.pos)})", c.num)
         combo.setCurrentIndex(max(combo.findData(current), 0))
         combo.view().setMinimumWidth(combo.view().sizeHintForColumn(0) + 30)  # the closed combo is compact
 

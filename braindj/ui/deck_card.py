@@ -37,7 +37,7 @@ class ProgressBar(QWidget):
             p.setBrush(QColor(self.color))
             p.drawRoundedRect(QRectF(1, y - 5, x(self.pos) - 1, 10), 5, 5)
             for num, pos in self.cues:
-                p.setPen(QPen(QColor(theme.tok("muted")), 1))
+                p.setPen(QPen(QColor(theme.cue_color(num)), 2))
                 p.drawLine(int(x(pos)), int(y - 9), int(x(pos)), int(y + 9))
                 p.drawText(int(x(pos)) + 3, int(y - 10) + 2, str(num))
             if self.mark is not None:  # where the outgoing transition starts
