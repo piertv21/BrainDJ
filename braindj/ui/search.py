@@ -4,7 +4,7 @@ from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QLineEdit, QListWidget, QListWidgetItem, QVBoxLayout
 
 from braindj import library
-from braindj.ui import icons
+from braindj.ui import icons, theme
 from braindj.ui.flow import ElidedLabel
 from braindj.i18n import tr
 
@@ -35,7 +35,7 @@ class SearchPanel(QFrame):
         self.count = ElidedLabel()
         self.count.setProperty("muted", True)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)
         head = QHBoxLayout()  # the header row: the card folds to it
         head.addWidget(title)
         head.addStretch()

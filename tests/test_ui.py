@@ -547,3 +547,11 @@ def test_a_maximized_window_keeps_the_decks_height_when_everything_folds(window)
     window.folds.set_folded(["editor1", "editor2", "search"])  # the setlist opens into the empty space
     QApplication.processEvents()
     assert window._tail.geometry().height() == 0 and window.decks[1].height() == deck
+
+
+def test_folded_cards_are_all_the_same_height(window):
+    window.show()
+    window.folds.set_folded(["editor1", "editor2", "setlist", "search"])
+    QApplication.processEvents()
+    cards = (window.editors[1], window.editors[2], window.setlist, window.search)
+    assert len({c.height() for c in cards}) == 1

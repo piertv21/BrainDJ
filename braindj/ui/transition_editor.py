@@ -254,7 +254,7 @@ class TransitionEditor(QFrame):
                 row.addWidget(w)
             flow.addWidget(box)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)
         lay.setSpacing(8)
         lay.addLayout(top)
         lay.addWidget(self.chips)

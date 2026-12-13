@@ -14,6 +14,7 @@ TOKENS = {
                   input="#f4f6fa", hover="#e8edf8", soft="rgba(37, 99, 235, 0.14)"),
 }
 CATEGORY = {"mix": "#3b82f6", "eq": "#a855f7", "fx": "#10b981"}  # block colors, same in both themes
+CARD_MARGIN = 14  # inside every card, on all four sides
 MONO = "Montserrat"  # the whole app uses Montserrat (installed on this PC); Qt falls back if it is missing
 _current = "dark"
 

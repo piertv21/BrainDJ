@@ -147,7 +147,7 @@ class DeckCard(QFrame):
         track.addLayout(times)
         track.addWidget(self.bar)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 12, 16, 12)  # same space above the tag and below the countdown
+        lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)  # same space above the tag and below the countdown
         lay.setSpacing(GAP)
         lay.addLayout(top)
         lay.addLayout(head)

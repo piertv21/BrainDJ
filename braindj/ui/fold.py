@@ -73,6 +73,13 @@ class Folds(QObject):
             self._button[card] = b
         self.update_icons()
 
+    def even_headers(self) -> None:
+        """Every header as tall as the tallest, so folded cards are all the same height (once styled)."""
+        heads = [card.layout().itemAt(0).layout() for card in self.names]
+        tallest = max(h.sizeHint().height() for h in heads)
+        for h in heads:
+            h.addStrut(tallest)
+
     def update_icons(self) -> None:
         for card, b in self._button.items():
             folded = card in self.folded

@@ -131,7 +131,7 @@ class SetlistView(QFrame):
         head.addWidget(imp)
         head.addWidget(play)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(14, 12, 14, 12)
+        lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)
         lay.addLayout(head)
         lay.addWidget(self.table, 1)
         self.table.moved.connect(self._move)

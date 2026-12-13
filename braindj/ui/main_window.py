@@ -114,6 +114,7 @@ class MainWindow(QMainWindow):
         ctl.library_loaded.connect(self._library_loaded)
         ctl.changed.connect(self._force_refresh)
         self._apply_theme(ctl.session.theme)
+        self.folds.even_headers()  # sizes are right only with the style sheet
         self.timer = QTimer(self, interval=100, timeout=self.refresh)
         self.timer.start()
         self._library_loaded()
