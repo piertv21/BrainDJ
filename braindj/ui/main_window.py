@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         return s
 
     # ---- layout ----
-    DEFAULT_RATIOS = {"decks": (1, 1), "editors": (1, 1), "bottom": (850, 600)}
+    DEFAULT_RATIOS = {"decks": (1, 1), "editors": (1, 1), "bottom": (1, 1)}
     DEFAULT_TOP = 640 / 980  # decks + editors: share of the height, the setlist row takes the rest
 
     def _restore_layout(self) -> None:
