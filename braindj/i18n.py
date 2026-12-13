@@ -258,6 +258,7 @@ EN: dict[str, str] = {
     "«{title}» è l'ultimo brano: nessuna transizione": "“{title}” is the last song: no transition",
     "Cue di fine (auto, {time})": "End cue (auto, {time})",
     "Fine brano (auto)": "Song end (auto)",
+    "Fine brano ({time})": "Song end ({time})",
     "Cue di inizio (auto, {time})": "Start cue (auto, {time})",
     "Inizio brano (auto)": "Song start (auto)",
     "Inizio brano (0:00)": "Song start (0:00)",

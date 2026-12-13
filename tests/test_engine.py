@@ -270,6 +270,13 @@ def test_silent_telemetry_is_restarted():
     assert sum("Telemetria assente" in m for m in sim.logs) == 2
 
 
+def test_song_end_choice_starts_before_the_end_even_with_an_end_cue():
+    a, b = track("alpha one"), track("bravo two")  # end cue at 30 s of 40
+    e = Engine(Session(setlist=[entry(a, start_at_s=30.0), Entry(b.path)]), {a.path: a, b.path: b})
+    e.session.setlist[0].transition.start.cue_num = 0
+    assert e._start_at(0) == pytest.approx(38.0)  # length 40 minus the 2 s quick mix, not the saved 30 s
+
+
 def test_missing_end_cue_starts_before_the_end():
     a, b = track("alpha one", cues=()), track("bravo two")
     e = Engine(Session(setlist=[entry(a), Entry(b.path)]), {a.path: a, b.path: b})

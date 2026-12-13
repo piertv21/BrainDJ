@@ -17,7 +17,7 @@ def _make(cls, d: dict):
 class CueRef:
     """A cue of a track. At load time the cue wins; `start_at_s` is only a readable fallback."""
     ref: str = "end_cue"  # "end_cue" | "start_cue"
-    cue_num: int | None = None  # None = automatic (`ref`), 0 = start of the song
+    cue_num: int | None = None  # None = automatic (`ref`), 0 = start of the song (incoming) / its end (transition start)
     offset_s: float = 0.0
     start_at_s: float | None = None
 

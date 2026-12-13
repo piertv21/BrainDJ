@@ -87,10 +87,10 @@ def transition_start(track: Track, tr: Transition) -> float:
     cue = Engine._cue(track, tr.start)
     if cue:
         pos = cue.pos + tr.start.offset_s
-    elif tr.start.cue_num is not None and tr.start.start_at_s is not None:
+    elif tr.start.cue_num and tr.start.start_at_s is not None:
         pos = tr.start.start_at_s  # the cue was removed in VirtualDJ: keep the saved time
     else:
-        pos = (track.real_end or track.length) - tr.duration_s + tr.start.offset_s
+        pos = (track.real_end or track.length) - tr.duration_s + tr.start.offset_s  # also "Fine brano" (cue_num 0)
     return max(pos, 0.0)
 
 

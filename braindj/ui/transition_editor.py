@@ -314,10 +314,11 @@ class TransitionEditor(QFrame):
         self._mark_profile(tr.profile)
         end, start = track.end_cue, nxt.start_cue  # "auto" names the point it resolves to
         self._fill_cues(self.start_cue, track, i18n.tr("Cue di fine (auto, {time})", time=fmt_time(end.pos)) if end
-                        else i18n.tr("Fine brano (auto)"), tr.start.cue_num)
+                        else i18n.tr("Fine brano (auto)"), tr.start.cue_num,
+                        i18n.tr("Fine brano ({time})", time=fmt_time(track.real_end or track.length)))
         self._fill_cues(self.in_cue, nxt, i18n.tr("Cue di inizio (auto, {time})", time=fmt_time(start.pos)) if start
                         else i18n.tr("Inizio brano (auto)"),
-                        tr.incoming_cue.cue_num, song_start=True)
+                        tr.incoming_cue.cue_num, i18n.tr("Inizio brano (0:00)"))
         self.offset.setValue(tr.start.offset_s)
         self._busy = False
         self._rebuild()
@@ -344,11 +345,11 @@ class TransitionEditor(QFrame):
         self._chips[CUSTOM].setVisible(pid == CUSTOM)  # only a state to show, never something to click
 
     @staticmethod
-    def _fill_cues(combo: QComboBox, track: Track, auto: str, current, song_start: bool = False) -> None:
+    def _fill_cues(combo: QComboBox, track: Track, auto: str, current, song_edge: str) -> None:
+        """song_edge: the label of choice 0 (start of the song for the next one, end of the song for this one)."""
         combo.clear()
         combo.addItem(auto, None)
-        if song_start:
-            combo.addItem(i18n.tr("Inizio brano (0:00)"), 0)
+        combo.addItem(song_edge, 0)
         for c in track.cues:
             combo.addItem(icons.icon("dot", theme.cue_color(c.num), 12), f"Cue {c.num} ({fmt_time(c.pos)})", c.num)
         combo.setCurrentIndex(max(combo.findData(current), 0))
