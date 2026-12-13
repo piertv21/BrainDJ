@@ -15,7 +15,7 @@ GAP = 12
 class ProgressBar(QWidget):
     def __init__(self):
         super().__init__()
-        self.setMinimumHeight(40)
+        self.setMinimumHeight(36)  # room for the cue numbers above the bar
         self.length, self.pos, self.cues, self.mark = 0.0, 0.0, [], None
 
     def set_state(self, length, pos, cues, mark) -> None:
@@ -101,12 +101,12 @@ class DeckCard(QFrame):
         self.cover.setFixedSize(COVER, COVER)
         self.tag = QLabel(f"DECK {letter}")
         self.tag.setObjectName("tag")
+        self.tag.setStyleSheet("background: transparent; padding: 0;")  # flush with the cover
         self.title, self.artist = _label(size=14, bold=True, elide=True), _label(muted=True, elide=True)
         self.bpm = _label("–", mono=True, size=26, bold=True)
         self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
         self.bar = ProgressBar()
         self.countdown = _label(size=10, bold=True)
-        self.countdown.setMinimumHeight(18)  # always takes its row, so an idle deck lines up with a playing one
         self.countdown.setStyleSheet(f"color: {theme.TOKENS['dark']['warn']};")
         self.key, self.pitch, self.live = QLabel(), QLabel(), QLabel()
         for b in (self.key, self.pitch, self.live):
@@ -130,18 +130,23 @@ class DeckCard(QFrame):
             w.setAlignment(outer)
         names = _column(self.title, self.artist, spacing=2)
         badges = _column(self.key, self.pitch, spacing=GAP // 2, align=side)
-        bpm = _column(self.bpm, _label("BPM", muted=True), spacing=0, align=Qt.AlignHCenter)
+        bpm = _column(self.bpm, _label("BPM", muted=True), spacing=0, align=side)
         head = _row(self.cover, names, badges, bpm, mirrored=mirrored, spacing=GAP, stretch_at=1)
-        times = _row(self.elapsed, self.remaining, stretch_at=0)  # elapsed left, remaining right on both decks
+        times = QHBoxLayout()  # elapsed left, remaining right on both decks, the countdown between them
+        times.addWidget(self.elapsed)
+        times.addWidget(self.countdown, 1, Qt.AlignCenter)
+        times.addWidget(self.remaining)
+        track = QVBoxLayout()
+        track.setSpacing(0)
+        track.addLayout(times)
+        track.addWidget(self.bar)
         lay = QVBoxLayout(self)
-        lay.setContentsMargins(16, 12, 16, 8)
+        lay.setContentsMargins(16, 12, 16, 12)  # same space above the tag and below the button
         lay.setSpacing(GAP)
         lay.addLayout(top)
         lay.addLayout(head)
-        lay.addLayout(times)
-        lay.addWidget(self.bar)
+        lay.addLayout(track)
         lay.addWidget(self.toggle, alignment=Qt.AlignCenter)
-        lay.addWidget(self.countdown, alignment=Qt.AlignCenter)
         icons.covers().ready.connect(self._cover_ready)
 
     @staticmethod
