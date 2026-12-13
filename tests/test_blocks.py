@@ -31,7 +31,8 @@ def test_removed_blocks_are_rewritten_when_loaded():
     cmds = [c for b in blocks for _, c in expand(b, 2, levels)]
     assert cmds == ["xf.center", "d2.filter_75", "d1.filter_50"]  # what bass_swap set
     assert duration(blocks) == 3
-    assert Block("eq", {"deck": "incoming", "band": "mid", "pct": 80}).params["band"] == "vocal"
+    assert upgrade([{"type": "eq", "params": {"band": "vocal", "pct": 0}}, {"type": "wait", "seconds": 1}]) == [
+        {"type": "wait", "seconds": 1}]  # the old EQ blocks are gone
     b = Block("stems", {"deck": "incoming", "mode": "no_bass"})
     assert (b.type, b.params) == ("filter", {"deck": "incoming", "pct": 75.0})
 
@@ -79,22 +80,17 @@ def test_profile_durations():
     assert len(STARTER) == 7
 
 
-def test_vox_and_mel_are_one_knob():
+def test_mel_vox_drives_the_knob_like_the_filter():
     levels = {}
-    # Mel 100% = solo melody: one anchor, Vocal 0% and Instru 100% in one command
-    assert expand(Block("eq", {"deck": "incoming", "band": "melody", "pct": 100}), 1, levels) == [(0, "d2.vox_0")]
-    assert levels["d2.vox"] == 0
-    # Vox 100% over 2 s from normal: 10 steps, each moving both stems
-    out = expand(Block("eq", {"deck": "outgoing", "band": "vocal", "pct": 100}, "over", 2), 1, {})
-    assert [c for _, c in out] == ["d1.vox_up"] * 10 and out[-1][0] == 2
-    # back to normal from Vox 70%: the ramp starts from the level the previous block left
-    out = expand(Block("eq", {"deck": "outgoing", "band": "melody", "pct": 50}, "over", 1), 1, {"d1.vox": 70})
-    assert [c for _, c in out] == ["d1.vox_down"] * 4
-    assert expand(Block("eq", {"deck": "outgoing", "band": "vocal", "pct": 65}), 2, {}) == [
-        (0, "d2.vox_50"), (0, "d2.vox_up"), (0, "d2.vox_up"), (0, "d2.vox_up")]
-    assert SHORTCUTS["d1.vox_100"].action == "deck 1 stem 'Vocal' 100% & deck 1 stem 'Instru' 0%"
-    assert SHORTCUTS["d2.vox_up"].action == "deck 2 stem 'Vocal' +5% & deck 2 stem 'Instru' -5%"
-
+    assert expand(Block("melvox", {"deck": "incoming", "pct": 100}), 1, levels) == [(0, "d2.eq_mid_100")]  # vocals
+    assert levels["d2.eq_mid"] == 100
+    assert [c for _, c in expand(Block("melvox", {"deck": "outgoing", "pct": 10}), 2, {})] == [
+        "d2.eq_mid_0", "d2.eq_mid_up", "d2.eq_mid_up"]
+    out = expand(Block("melvox", {"deck": "outgoing", "pct": 0}, "over", 2), 1, {})  # all the way to melody
+    assert [c for _, c in out] == ["d1.eq_mid_down"] * 10 and out[-1][0] == 2
+    assert SHORTCUTS["d1.eq_mid_0"].action == "deck 1 eq_mid 0%"
+    assert SHORTCUTS["d2.eq_mid_up"].action == "deck 2 eq_mid +5%"
+    assert describe(Block("melvox", {"deck": "incoming", "pct": 20}), 1) == "Mel/Vox deck B -30 (più melodia)"
 
 def test_filter_jumps_from_the_nearest_anchor():
     assert expand(Block("filter", {"deck": "outgoing", "pct": 75}), 1, {}) == [(0, "d1.filter_75")]
@@ -132,9 +128,3 @@ def test_cassa_and_hihat_are_never_touched():
     for p in STARTER.values():
         for b in p.blocks:
             assert all("eq_low" not in c and "eq_high" not in c for _, c in expand(b, 1, {}))
-
-
-def test_old_cassa_hihat_blocks_become_filter():
-    assert Block("eq", {"deck": "incoming", "band": "low", "pct": 0}).params == {"deck": "incoming", "pct": 75.0}
-    b = Block("eq", {"deck": "outgoing", "band": "high", "pct": 0}, "over", 2)
-    assert (b.type, b.params["pct"], b.timing) == ("filter", 25.0, "over")

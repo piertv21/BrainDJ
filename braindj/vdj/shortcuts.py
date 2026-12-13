@@ -115,15 +115,14 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
                  f"{d} eq_mid 50% & {d} filter 50% & "
                  f"{_fx_off(d, n)} & {d} loop_exit & {d} key 0 & " + _stems(n, {}),
                  "Reset del deck (Mel/Vox, filtro, effetti, loop, key, stem; Cassa e HiHat non si toccano)"))
-    # Vox/Mel = the MEL/VOX knob: the Vocal and Instru stems moved the opposite way in one command, so a step is one
-    # keystroke ("Mel" is VirtualDJ's Instru stem, as on its Melody pad). Keyboard-less F17-F21: no clash with manual use.
-    for suffix, key, vocal, instru, what in (
-        ("0", "F17", "0%", "100%", "solo melodia"), ("50", "F18", "50%", "50%", "normale"),
-        ("100", "F19", "100%", "0%", "solo voce"), ("up", "F20", "+5%", "-5%", "+5% verso la voce"),
-        ("down", "F21", "-5%", "+5%", "+5% verso la melodia"),
+    # The MEL/VOX knob of the mixer (eq_mid with the EQ in Stems mode): 0% = melody, 50% = normal, 100% = vocals.
+    # Anchors every 25% so a jump takes at most 5 steps. Keyboard-less F17-F23: no clash with manual use.
+    for suffix, key, value, what in (
+        ("0", "F17", "0%", "tutta melodia"), ("25", "F18", "25%", "-25 (più melodia)"), ("50", "F19", "50%", "normale"),
+        ("75", "F20", "75%", "+25 (più voce)"), ("100", "F21", "100%", "tutta voce"),
+        ("up", "F22", "+5%", "+5 verso la voce"), ("down", "F23", "-5%", "+5 verso la melodia"),
     ):
-        cmds.append((f"vox_{suffix}", key, f"{d} stem 'Vocal' {vocal} & {d} stem 'Instru' {instru}",
-                     f"EQ Mel/Vox: {what}"))
+        cmds.append((f"eq_mid_{suffix}", key, f"{d} eq_mid {value}", f"Mel/Vox: {what}"))
     cmds += [
         ("filter_25", "A", f"{d} filter 25%", "Filtro 25% (più bassi)"),
         ("filter_50", "T", f"{d} filter 50%", "Filtro neutro (50%)"),

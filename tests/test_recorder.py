@@ -107,7 +107,7 @@ def test_ramp_after_a_pause_gets_a_wait_block():
     m.at(1.0, 2, "eq_mid", 0.0)  # instant
     m.ramp(0, "xf", 4.0, 6.0, 0.0, 1.0)  # starts 3 s later
     m.run_to(8.0)
-    assert kinds(m.result()[0].blocks) == [("eq", "after", 0.0, False), ("wait", "after", 3.0, False),
+    assert kinds(m.result()[0].blocks) == [("melvox", "after", 0.0, False), ("wait", "after", 3.0, False),
                                            ("crossfader", "over", 2.0, False)]
 
 
@@ -120,19 +120,17 @@ def test_layout_instant_after_gap_and_inside_a_group():
                                  ("filter", "over", 5.0, True), ("pause_outgoing", "after", 2.0, False)]
 
 
-def test_stems_become_presets_or_the_isolate_eq():
+def test_stems_become_presets():
     m = Mix()
     m.at(1.0, 2, "stem_Vocal", 0.0)  # vocal removed: instrumental
     m.at(3.0, 1, "stem_Bass", 0.0)  # bass removed: the filter cuts it
-    m.ramp(1, "stem_Vocal", 5.0, 7.0, 0.5, 0.0)  # the MEL/VOX knob: vocal down, melody up together
-    m.ramp(1, "stem_Instru", 5.0, 7.0, 0.5, 1.0)
-    m.ramp(1, "stem_Bass", 5.0, 7.0, 0.0, 0.5)
-    m.run_to(9.0)
+    m.at(5.0, 1, "stem_Vocal", 0.0)  # then vocal removed and bass back: the filter opens, instrumental
+    m.at(5.0, 1, "stem_Bass", 0.5)
+    m.run_to(7.0)
     b = m.result()[0].blocks
     assert [(x.type, x.params) for x in b] == [
         ("stems", {"deck": "incoming", "mode": "instrumental"}), ("filter", {"deck": "outgoing", "pct": 75.0}),
-        ("wait", {}), ("eq", {"deck": "outgoing", "band": "melody", "pct": 100.0})]
-    assert b[-1].timing == "over"
+        ("filter", {"deck": "outgoing", "pct": 50}), ("stems", {"deck": "outgoing", "mode": "instrumental"})]
 
 
 def test_sync_absorbs_its_pitch_move_and_plain_pitch_stays():
@@ -194,7 +192,7 @@ def test_mel_vox_knob_and_stems_seen_twice_keep_the_cause():
     m.run_to(6.0)
     tr, notes = m.result()
     assert [(x.type, x.params) for x in tr.blocks] == [
-        ("eq", {"deck": "outgoing", "band": "melody", "pct": 100.0}),  # knob all left: Mel alone
+        ("melvox", {"deck": "outgoing", "pct": 0.0}),  # the knob all left
         ("stems", {"deck": "incoming", "mode": "instrumental"})]
 
 

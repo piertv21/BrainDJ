@@ -11,17 +11,15 @@ from dataclasses import dataclass, field, replace
 
 from .i18n import tr
 
-STEP = {"xf": 5.0, "eq": 5.0, "filter": 5.0, "pitch": 0.2}
+STEP = {"xf": 5.0, "melvox": 5.0, "filter": 5.0, "pitch": 0.2}
 PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
-DEFAULT_LEVEL = {"xf": 50.0, "eq": 50.0, "filter": 50.0, "pitch": 0.0}
+DEFAULT_LEVEL = {"xf": 50.0, "melvox": 50.0, "filter": 50.0, "pitch": 0.0}
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "reset": "stems_reset"}
-# Vox/Mel = VirtualDJ's MEL/VOX knob, driven through the Vocal and Instru stems: 50% = normal, 100% = that one alone.
-# One knob: Vox p = Mel 100 - p, kept as the level "dN.vox" (each command moves both stems the opposite way).
-BANDS = ("vocal", "melody")
 # With the mixer EQ in Stems mode, low = Kick and high = HiHat: BrainDJ never touches them.
 # Bass and treble go through the filter instead: below 50% = more bass (low-pass), above 50% = more treble.
-BAND_LABEL = {"vocal": "Vox (100% = solo voce)", "melody": "Mel (100% = solo melodia)"}
+# Mel/Vox = VirtualDJ's MEL/VOX knob (eq_mid), driven like the filter: 50% = normal, 100% = vocals, 0% = melody.
 STEMS_LABEL = {"vocal_only": "solo voce", "instrumental": "strumentale", "reset": "ripristina"}
+REMOVED = {"eq"}  # block types dropped from saved transitions (an unknown type still means a corrupt file)
 BASS_CUT_FILTER = 75.0  # filter % that takes the bass away (old bass swap, "no bass" stems and "Cassa 0%" blocks)
 
 
@@ -37,7 +35,7 @@ BLOCKS = {
     "play_incoming": BlockDef("Avvia entrante", "mix"),
     "pause_outgoing": BlockDef("Pausa uscente", "mix"),
     "sync": BlockDef("Sync BPM", "mix"),
-    "eq": BlockDef("EQ", "eq", True),
+    "melvox": BlockDef("Mel/Vox", "eq", True),
     "filter": BlockDef("Filtro", "eq", True),
     "stems": BlockDef("Stem", "fx"),
     "effect": BlockDef("Effetto", "fx"),
@@ -68,24 +66,18 @@ class Block:
             raise ValueError(f"block {self.type!r} cannot ramp")
         if self.seconds < 0:
             raise ValueError("negative seconds")
-        if self.type == "eq" and self.params.get("band") in ("low", "high"):
-            # Saved before Cassa/HiHat were banned: the filter does the job (bass cut = above 50%, treble cut = below).
-            cut = (50 - float(self.params.get("pct", 50))) / 2
-            pct = 50 + cut if self.params["band"] == "low" else 50 - cut
-            self.type, self.params = "filter", {"deck": self.params.get("deck", "outgoing"), "pct": pct}
-        if self.type == "eq" and self.params.get("band") == "mid":  # the old MEL/VOX knob band: Vox at the same level
-            self.params = {**self.params, "band": "vocal"}
         if self.type == "stems" and self.params.get("mode") == "no_bass":  # removed preset: the filter cuts the bass
             self.type, self.params = "filter", {"deck": self.params.get("deck", "outgoing"), "pct": BASS_CUT_FILTER}
 
 
 def upgrade(items: list[dict]) -> list[dict]:
     """Saved blocks of removed types, rewritten before they are built: a bass swap is the outgoing filter cutting the
-    bass and the incoming one opening, together."""
+    bass and the incoming one opening, together. The old EQ blocks are dropped."""
     out = []
     for d in items:
         if d.get("type") != "bass_swap":
-            out.append(d)
+            if d.get("type") not in REMOVED:
+                out.append(d)
             continue
         t = d.get("seconds", 0.0)
         out += [{"type": "filter", "params": {"deck": "outgoing", "pct": BASS_CUT_FILTER}, "seconds": t,
@@ -154,12 +146,11 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         return [(t, f"d{out_deck}.pause")]
     if b.type == "sync":
         return [(t, f"d{_deck(p['deck'], out_deck)}.sync")]
-    if b.type in ("eq", "filter", "pitch"):
+    if b.type in ("melvox", "filter", "pitch"):
         n = _deck(p["deck"], out_deck)
-        if b.type == "eq":
-            vox = p["pct"] if p["band"] == "vocal" else 100 - p["pct"]
-            return _level("eq", f"d{n}.vox", {v: f"d{n}.vox_{v}" for v in (0, 50, 100)}, f"d{n}.vox_up",
-                          f"d{n}.vox_down", vox, b, levels)
+        if b.type == "melvox":
+            return _level("melvox", f"d{n}.eq_mid", {v: f"d{n}.eq_mid_{v}" for v in (0, 25, 50, 75, 100)},
+                          f"d{n}.eq_mid_up", f"d{n}.eq_mid_down", p["pct"], b, levels)
         if b.type == "filter":
             return _level("filter", f"d{n}.filter", {v: f"d{n}.filter_{v}" for v in (25, 50, 75)}, f"d{n}.filter_up",
                           f"d{n}.filter_down", p["pct"], b, levels)
@@ -203,8 +194,12 @@ def describe(b: Block, out_deck: int) -> str:
         return tr("Avvia deck {deck} in sync", deck=i) if p.get("sync") else tr("Avvia deck {deck}", deck=i)
     if b.type == "pause_outgoing":
         return tr("Pausa deck {deck}", deck=o)
-    if b.type == "eq":
-        return tr("EQ {band} deck {deck} al {pct:g}%", band=tr(BAND_LABEL[p["band"]]), deck=d, pct=p["pct"])
+    if b.type == "melvox":
+        v = p["pct"] - 50
+        if not v:
+            return tr("Mel/Vox deck {deck} normale", deck=d)
+        return (tr("Mel/Vox deck {deck} {v:+g} (più voce)", deck=d, v=v) if v > 0
+                else tr("Mel/Vox deck {deck} {v:+g} (più melodia)", deck=d, v=v))
     if b.type == "filter":
         v = p["pct"] - 50
         if not v:

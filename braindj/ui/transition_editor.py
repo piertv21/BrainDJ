@@ -6,7 +6,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDoubleSpinBox, QFr
                                QVBoxLayout, QWidget)
 
 from braindj import i18n
-from braindj.blocks import BAND_LABEL, BLOCKS, STEMS_LABEL, Block, describe, duration
+from braindj.blocks import BLOCKS, STEMS_LABEL, Block, describe, duration
 from braindj.engine import SYNC_MAX_RATIO, sync_ok, transition_start, wants_sync
 from braindj.library import Track
 from braindj.model import CueRef, Entry, Transition
@@ -17,7 +17,7 @@ from braindj.ui.setlist import fmt_time
 
 DEFAULTS = {
     "crossfader": {"to": "center"}, "play_incoming": {"sync": True}, "pause_outgoing": {}, "sync": {"deck": "incoming"},
-    "eq": {"deck": "outgoing", "band": "vocal", "pct": 100}, "filter": {"deck": "incoming", "pct": 50},
+    "melvox": {"deck": "incoming", "pct": 50}, "filter": {"deck": "incoming", "pct": 50},
     "stems": {"deck": "incoming", "mode": "vocal_only"}, "effect": {"deck": "outgoing", "effect": "echo_out", "on": True},
     "loop": {"deck": "outgoing", "size": 4}, "key": {"deck": "incoming", "action": "up"},
     "pitch": {"deck": "incoming", "reset": False, "pct": 0.0}, "wait": {},
@@ -35,9 +35,9 @@ FIELDS = {
                                                    ("incoming", i18n.tr("verso {deck}", deck=i))])],
     "play_incoming": [("sync", "choice", lambda o, i: [(True, i18n.tr("con sync")), (False, i18n.tr("senza sync"))])],
     "sync": [("deck", "choice", _deck)],
-    "eq": [("deck", "choice", _deck), ("band", "choice", lambda o, i: [(k, i18n.tr(v)) for k, v in BAND_LABEL.items()]),
-           ("pct", "spin", (0, 100, 5, "%"))],
-    # shown as -50..+50 around VirtualDJ's 50% (neutral): − = more bass, + = more treble
+    # both shown as -50..+50 around VirtualDJ's 50% (neutral). Mel/Vox: − = more melody, + = more vocals
+    "melvox": [("deck", "choice", _deck), ("pct", "spin", (-50, 50, 5, "", 50))],
+    # Filter: − = more bass, + = more treble
     "filter": [("deck", "choice", _deck), ("pct", "spin", (-50, 50, 5, "", 50))],
     "stems": [("deck", "choice", _deck), ("mode", "choice", lambda o, i: [(k, i18n.tr(v)) for k, v in STEMS_LABEL.items()])],
     "effect": [("deck", "choice", _deck), ("effect", "choice", lambda o, i: [
@@ -158,7 +158,9 @@ class BlockRow(QWidget):
             w = QDoubleSpinBox(minimum=lo, maximum=hi, singleStep=step, decimals=1 if step < 1 else 0, suffix=suffix)
             w.setValue(float(value if value is not None else base) - base)
             w.setFixedWidth(84)
-            if base:
+            if base and self.block.type == "melvox":
+                w.setToolTip(i18n.tr("0 = normale · verso − più melodia (−50 = solo melodia) · verso + più voce (+50 = solo voce)"))
+            elif base:
                 w.setToolTip(i18n.tr("0 = nessuna modifica · verso − più bassi · verso + più alti"))
             w.valueChanged.connect(lambda v: self._set(key, v + base if step < 1 else int(v) + base))
             return w
