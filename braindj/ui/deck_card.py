@@ -17,7 +17,7 @@ class ProgressBar(QWidget):
     def __init__(self, color: str):
         super().__init__()
         self.color = color  # the played part
-        self.setMinimumHeight(36)  # room for the cue numbers above the bar
+        self.setMinimumHeight(39)  # room for the cue numbers above the bar
         self.length, self.pos, self.cues, self.mark = 0.0, 0.0, [], None
 
     def set_state(self, length, pos, cues, mark) -> None:
@@ -43,7 +43,7 @@ class ProgressBar(QWidget):
                 p.setPen(QPen(QColor(theme.cue_color(num)), 4 if at_mark(pos) else 2))
                 p.setFont(bold if at_mark(pos) else font)
                 p.drawLine(int(x(pos)), int(y - 9), int(x(pos)), int(y + 9))
-                p.drawText(QRectF(int(x(pos)) - 10, 0, 20, y - 9), Qt.AlignHCenter | Qt.AlignBottom, str(num))
+                p.drawText(QRectF(int(x(pos)) - 10, 0, 20, y - 12), Qt.AlignHCenter | Qt.AlignBottom, str(num))
             # where the outgoing transition starts, unless a cue already marks it
             if self.mark is not None and not any(at_mark(pos) for _, pos in self.cues):
                 p.setPen(QPen(QColor(theme.tok("text")), 3, Qt.DashLine))
