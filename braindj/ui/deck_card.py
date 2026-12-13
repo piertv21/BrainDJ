@@ -9,6 +9,7 @@ from braindj.ui.flow import ElidedLabel
 from braindj.ui.setlist import fmt_time
 
 COVER = 76
+GAP = 12
 
 
 class ProgressBar(QWidget):
@@ -76,6 +77,17 @@ def _row(*items, mirrored=False, spacing=None, stretch_at=None, free=None) -> QH
     return row
 
 
+def _column(*widgets, spacing, align=None) -> QVBoxLayout:
+    """Widgets stacked and centered vertically; `align` sets their horizontal alignment."""
+    col = QVBoxLayout()
+    col.setSpacing(spacing)
+    col.addStretch()
+    for w in widgets:
+        col.addWidget(w, alignment=align) if align is not None else col.addWidget(w)
+    col.addStretch()
+    return col
+
+
 class DeckCard(QFrame):
     play_clicked = Signal()
     pause_clicked = Signal()  # one button: it asks for the action that is available now
@@ -106,35 +118,27 @@ class DeckCard(QFrame):
         self.toggle = self._round()
         self.toggle.clicked.connect(lambda: (self.pause_clicked if self.playing else self.play_clicked).emit())
         self._set_playing(False)
-        # Laid out like VirtualDJ: song (cover, title) on the outer side, tempo and times toward the middle.
-        for w in (self.title, self.artist):
-            w.setAlignment(Qt.AlignRight if mirrored else Qt.AlignLeft)
-        tags = _row(self.tag, self.live, mirrored=mirrored, free="end")
-        names = QVBoxLayout()
-        names.setSpacing(2)
-        names.addLayout(tags)
-        names.addWidget(self.title)
-        names.addWidget(self.artist)
-        bpm = QVBoxLayout()
-        bpm.setSpacing(0)
+        # Deck A: tag and state on top, song on the left, tempo on the right; deck B mirrors it.
+        # One gap everywhere (GAP) so the card reads as an even grid.
         side = Qt.AlignLeft if mirrored else Qt.AlignRight  # the edge toward the middle of the window
-        bpm.addWidget(self.bpm, alignment=side)
-        bpm.addWidget(_label("BPM", muted=True), alignment=side)
-        tempo = _row(self.key, self.pitch, bpm, mirrored=mirrored, free="start")  # packed toward the middle
-        for b in (self.key, self.pitch):
-            tempo.setAlignment(b, Qt.AlignVCenter)  # badge height, not the big BPM's
-        times = _row(self.elapsed, self.remaining, mirrored=mirrored, free="start")
-        times.setSpacing(18)
-        data = QVBoxLayout()
-        data.setSpacing(6)
-        data.addLayout(tempo)
-        data.addLayout(times)
-        head = _row(self.cover, names, data, mirrored=mirrored, spacing=14, stretch_at=1)
+        outer = Qt.AlignRight if mirrored else Qt.AlignLeft
+        top = QHBoxLayout()
+        top.addWidget(self.live if mirrored else self.tag)
+        top.addStretch()
+        top.addWidget(self.tag if mirrored else self.live)
+        for w in (self.title, self.artist):
+            w.setAlignment(outer)
+        names = _column(self.title, self.artist, spacing=2)
+        badges = _column(self.key, self.pitch, spacing=GAP // 2, align=side)
+        bpm = _column(self.bpm, _label("BPM", muted=True), spacing=0, align=Qt.AlignHCenter)
+        head = _row(self.cover, names, badges, bpm, mirrored=mirrored, spacing=GAP, stretch_at=1)
+        times = _row(self.elapsed, self.remaining, stretch_at=0)  # elapsed left, remaining right on both decks
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 12, 16, 8)
-        lay.setSpacing(4)
+        lay.setSpacing(GAP)
+        lay.addLayout(top)
         lay.addLayout(head)
-        lay.addSpacing(8)
+        lay.addLayout(times)
         lay.addWidget(self.bar)
         lay.addWidget(self.toggle, alignment=Qt.AlignCenter)
         lay.addWidget(self.countdown, alignment=Qt.AlignCenter)
