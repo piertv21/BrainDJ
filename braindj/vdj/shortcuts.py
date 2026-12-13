@@ -50,15 +50,16 @@ TELEMETRY_FAST = (
     (2, 2, "elapsed_ms", "deck 2 get_time 'elapsed' 'absolute'"),
 )
 TELEMETRY_SLOW = (  # ids 3 and 4 were the unused position fractions: every query delays the samples queued behind it
+    # The song's own tempo, which pitch does not move: with the length, what identifies the song. Before the length:
+    # one loop reads every value at once, and a new length (a new song) must find its tempo already there.
+    (10, 1, "base_bpm", "deck 1 get_bpm 'absolute'"),
+    (11, 2, "base_bpm", "deck 2 get_bpm 'absolute'"),
     # get_songlength gives whole seconds: too coarse to tell songs apart (224.57 s and 224.70 s both read 224)
     (5, 1, "length_ms", "deck 1 get_time 'total' 'absolute' 1000"),
     (6, 2, "length_ms", "deck 2 get_time 'total' 'absolute' 1000"),
     (7, 1, "bpm", "deck 1 get_bpm"),
     (8, 2, "bpm", "deck 2 get_bpm"),
     (9, 0, "crossfader", "crossfader"),
-    # the song's own tempo, which pitch does not move: what identifies the song against the library
-    (10, 1, "base_bpm", "deck 1 get_bpm 'absolute'"),
-    (11, 2, "base_bpm", "deck 2 get_bpm 'absolute'"),
 )
 TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW
 

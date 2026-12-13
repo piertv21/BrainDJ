@@ -79,6 +79,7 @@ class _Job:
     sent_t: float
     attempt: int = 1  # 1: search_text, 2: plain_search_text
     step: int = 0  # search results tried after the first one
+    before: float = 0.0  # the deck's song length before the last load: a new length is the song that load put there
 
 
 def sync_ok(bpm_a: float | None, bpm_b: float | None) -> bool:
@@ -323,7 +324,7 @@ class Engine:
                 return
             self.log(f"Avvio: carico «{track.title}» sul Deck A")
             out += ["d1.reset", Load(1, track.search_text)]
-            self._job = _Job(1, track, self._first_cue, "start", now)
+            self._job = _Job(1, track, self._first_cue, "start", now, before=self.decks[1].length)
             self._first_cue = CueRef("start_cue")
 
     def _resync(self, now, playing: list[int], out) -> None:
@@ -373,8 +374,10 @@ class Engine:
             else:
                 self.state = State.READY
             self.log(f"Caricato «{j.track.title}» sul Deck {'AB'[j.deck - 1]}")
-        elif now - j.sent_t > (config.LOAD_TIMEOUT_S if j.step == 0 else NEXT_RESULT_TIMEOUT_S):
+        elif (now - j.sent_t > (config.LOAD_TIMEOUT_S if j.step == 0 else NEXT_RESULT_TIMEOUT_S)
+              or (d.length_t > j.sent_t and abs(d.length - j.before) > LENGTH_TOLERANCE_S)):  # another song came: no wait
             text = j.track.search_text if j.attempt == 1 else j.track.plain_search_text
+            j.before = d.length
             if j.step < min(search_results(text, self.library), MAX_RESULTS) - 1:
                 j.step, j.sent_t = j.step + 1, now
                 out.append(f"d{j.deck}.load_next")
@@ -402,7 +405,7 @@ class Engine:
                 tr = self.transition(self.index)
                 # reset: the new song must not inherit EQ/fx, nor the tempo an earlier sync left on the deck
                 out += [f"d{other}.reset", f"d{other}.pitch_reset", Load(other, nxt.search_text)]
-                self._job = _Job(other, nxt, tr.incoming_cue, "preload", now)
+                self._job = _Job(other, nxt, tr.incoming_cue, "preload", now, before=od.length)
                 self._preloaded = self._next_key()
                 self.state = State.PRELOADING
                 self.log(f"Precarico «{nxt.title}» sul Deck {'AB'[other - 1]}")
@@ -641,7 +644,8 @@ class Engine:
         A song listed twice: the entry nearest `want` (default: where deck n is expected)."""
         found = {t.path: t for t in self._matches(n)}
         if want is None:
-            want = self.index if n == self.cur_deck else (self._next() or self.index + 1)
+            want = self.index if n == self.cur_deck else self._next()
+            want = self.index + 1 if want is None else want
         hits = [i for i, e in enumerate(self.session.setlist) if e.path in found]
         if hits:
             i = min(hits, key=lambda i: abs(i - want))

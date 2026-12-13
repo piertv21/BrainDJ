@@ -745,6 +745,17 @@ def test_a_wrong_first_search_result_steps_to_the_next_ones():
     sim.run(until=lambda: sim.engine.state is State.READY)
     assert sim.loaded[2] == b and not sim.engine.alarm
     assert names(sim).count("d2.load_next") == 1  # only two library songs hold the words: one step
+    load = next(t for t, c in sim.sent if isinstance(c, Load) and c.deck == 2)
+    step = next(t for t, c in sim.sent if c == "d2.load_next")
+    assert step - load < 4  # the wrong song's length is enough: no LOAD_TIMEOUT_S wait
+
+
+def test_a_song_listed_twice_on_the_free_deck_is_the_chosen_first_row():
+    a, b = track("alpha one"), track("bravo two")
+    e = Engine(Session(setlist=[Entry(a.path), Entry(b.path), Entry(a.path)], index=1), {t.path: t for t in (a, b)})
+    e.cur_deck, e._queued = 1, e.session.setlist[0]
+    _on_deck(e, 2, a.length, a.bpm)
+    assert e.identify(2) == (0, a)
 
 
 def test_a_song_found_only_without_symbols_loads_on_the_second_search():
