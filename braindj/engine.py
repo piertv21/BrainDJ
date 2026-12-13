@@ -573,7 +573,7 @@ class Engine:
     def _mark_played(self) -> None:
         """A setlist song on air is played. Its length must be sampled after it started: a song loaded just before
         play still reports the old song's length for a moment. The preview loop plays nothing for real."""
-        if self.preview:
+        if self.preview or not self.session.mark_played:
             return
         for n, d in self.decks.items():
             if d.playing and d.length_t > d.since and not self._inaudible(n) and (k := self.identify(n)[0]) is not None:

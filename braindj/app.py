@@ -203,6 +203,13 @@ class Controller(QObject):
         self.transition_edited(True)  # the incoming cue may have changed
         self.changed.emit()
 
+    def set_mark_played(self, on: bool) -> None:
+        self.session.mark_played = on
+        if not on:  # a darkened row would still be skipped
+            for e in self.session.setlist:
+                e.played = False
+        self.save_soon()
+
     def calibration_problem(self) -> str | None:
         """Why the key-delay calibration cannot run now (Italian), or None."""
         e = self.engine

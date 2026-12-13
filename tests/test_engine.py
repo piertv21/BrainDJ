@@ -781,3 +781,13 @@ def test_wait_block_delays_the_ramp_after_it():
     sim.run(until=lambda: e.state is State.PLAYING and e.index == 1)
     xf = [t - t0 for t, c in sim.sent if c == "xf.up"]
     assert len(xf) == 20 and xf[0] == pytest.approx(2.05, abs=0.1) and xf[-1] == pytest.approx(3.0, abs=0.1)
+
+
+def test_marking_played_songs_can_be_turned_off():
+    sim, _ = three_songs()
+    sim.engine.session.mark_played = False
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)
+    sim.run(2)
+    assert played(sim) == [False, False, False]
+    assert Session.from_dict(Session(mark_played=False).to_dict()).mark_played is False

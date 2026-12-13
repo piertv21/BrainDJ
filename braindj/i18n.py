@@ -394,4 +394,9 @@ EN: dict[str, str] = {
     "Loop di {beats:g} battiti sul deck {deck}: diventa {size}.": "{beats:g}-beat loop on deck {deck}: becomes {size}.",
     "Stem del deck {deck} (voce {v:.0f}%, melodia {i:.0f}%, bassi {b:.0f}%): uso il preset più vicino.":
         "Stems of deck {deck} (vocal {v:.0f}%, melody {i:.0f}%, bass {b:.0f}%): using the nearest preset.",
+    "Segna i brani riprodotti": "Mark played songs",
+    "Acceso: i brani della scaletta già andati in onda si scuriscono e vengono saltati "
+    "(fino al riavvio di BrainDJ) · spento: nessun brano viene segnato":
+        "On: setlist songs that already went on air are darkened and skipped (until BrainDJ restarts) "
+        "· off: no song is marked",
 }

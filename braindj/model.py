@@ -68,6 +68,7 @@ class Session:
     preview_preroll_s: float = 8.0  # preview: the outgoing track restarts this long before the transition
     key_delays: tuple[int, int] = (config.AHK_KEY_DELAY_MS, config.AHK_PRESS_MS)  # AutoHotkey (delay, press) ms, per PC
     on_top: bool = True  # the window stays over VirtualDJ while the user works there
+    mark_played: bool = True  # songs that went on air are marked played (darkened, skipped) until BrainDJ restarts
     language: str = "system"  # i18n.LANGUAGES: system = Italian on an Italian Windows, English otherwise
     layout: dict[str, str] = field(default_factory=dict)  # card sizes: splitter name -> QSplitter state (base64)
     index: int = 0  # current entry
@@ -78,7 +79,8 @@ class Session:
         return {"version": VERSION,
                 "settings": {"auto_mode": self.auto_mode, "theme": self.theme,
                              "default_profile": self.default_profile, "preview_preroll_s": self.preview_preroll_s,
-                             "key_delays": list(self.key_delays), "on_top": self.on_top, "language": self.language,
+                             "key_delays": list(self.key_delays), "on_top": self.on_top, "mark_played": self.mark_played,
+                             "language": self.language,
                              "layout": self.layout},
                 "current": {"index": self.index, "deck": self.deck},
                 "setlist": [e.to_dict() for e in self.setlist]}
