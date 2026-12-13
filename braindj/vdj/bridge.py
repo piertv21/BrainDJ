@@ -45,6 +45,15 @@ class AhkBridge:
     def wait_idle(self) -> None:
         self._queue.join()
 
+    def clear(self) -> None:
+        """Drop the commands not typed yet (Manual mode: nothing more may reach VirtualDJ)."""
+        while True:
+            try:
+                self._queue.get_nowait()
+            except queue.Empty:
+                return
+            self._queue.task_done()
+
     def close(self) -> None:
         self._queue.put(None)
         self._thread.join(timeout=2)

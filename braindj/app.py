@@ -132,6 +132,8 @@ class Controller(QObject):
         if not auto and self.engine.preview:
             self.engine.set_preview(None)
         self.engine.set_auto(auto)
+        if not auto and self.bridge is not None:
+            self.bridge.clear()  # e.g. a load still waiting for the search to settle
         self.session.auto_mode = auto
         self.save_soon()
 

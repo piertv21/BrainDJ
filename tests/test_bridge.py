@@ -20,6 +20,18 @@ def test_reports_missing_window_and_keeps_working(caplog):
     assert all("err" in e for e in errors), errors
 
 
+def test_clear_drops_the_commands_not_sent_yet(caplog):
+    bridge = AhkBridge(target="ahk_exe braindj-no-such-window.exe")
+    with caplog.at_level(logging.ERROR, logger="braindj.vdj"):
+        bridge.load_track(1, "abc")  # the typed search waits SEARCH_SETTLE_S before the load
+        for _ in range(20):
+            bridge.send("d1.play")
+        bridge.clear()
+        bridge.wait_idle()
+    bridge.close()
+    assert len(caplog.records) < 5, [r.getMessage() for r in caplog.records]
+
+
 def test_rejects_unknown_command():
     bridge = AhkBridge(target="ahk_exe braindj-no-such-window.exe")
     with pytest.raises(KeyError):
