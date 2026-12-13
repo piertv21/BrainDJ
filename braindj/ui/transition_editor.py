@@ -20,7 +20,7 @@ DEFAULTS = {
     "eq": {"deck": "outgoing", "band": "mid", "pct": 0}, "bass_swap": {}, "filter": {"deck": "incoming", "pct": 50},
     "stems": {"deck": "incoming", "mode": "vocal_only"}, "effect": {"deck": "outgoing", "effect": "echo_out", "on": True},
     "loop": {"deck": "outgoing", "size": 4}, "key": {"deck": "incoming", "action": "up"},
-    "pitch": {"deck": "incoming", "reset": False, "pct": 0.0},
+    "pitch": {"deck": "incoming", "reset": False, "pct": 0.0}, "wait": {},
 }
 
 
@@ -193,6 +193,7 @@ class TransitionEditor(QFrame):
     changed = Signal(bool)  # True when the incoming track must be reloaded (its start cue changed)
     profile_saved = Signal(object)  # Profile
     preview_toggled = Signal(bool)
+    record_toggled = Signal(bool)
 
     def __init__(self):
         super().__init__()
@@ -240,9 +241,17 @@ class TransitionEditor(QFrame):
                                         "partenza). Spegni per proseguire."))
         self.preview.toggled.connect(self._preview_text)
         self.preview.toggled.connect(self.preview_toggled)
+        self.record = QPushButton(checkable=True)
+        self.record.setCursor(Qt.PointingHandCursor)
+        self.record.setToolTip(i18n.tr("Registra un mix fatto a mano in VirtualDJ (modalità manuale): premi, mixa i due brani, "
+                                       "poi premi Stop. BrainDJ propone le tue mosse come blocchi di questa transizione."))
+        self._record_text(False)
+        self.record.toggled.connect(self._record_text)
+        self.record.toggled.connect(self.record_toggled)
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
         top.addWidget(self.total)
+        top.addWidget(self.record)
         top.addWidget(self.preview)
         cues = QWidget()  # wraps to two rows when the card is narrow
         flow = FlowLayout(cues, spacing=8)
@@ -283,6 +292,18 @@ class TransitionEditor(QFrame):
             self.preview.setChecked(on)
             self.preview.blockSignals(False)
             self._preview_text(on)
+
+    def set_recording(self, on: bool, allowed: bool) -> None:
+        """`allowed`: Manual mode (in Automatic BrainDJ's own commands would be recorded)."""
+        self.record.setEnabled(allowed or on)
+        if self.record.isChecked() != on:
+            self.record.blockSignals(True)
+            self.record.setChecked(on)
+            self.record.blockSignals(False)
+            self._record_text(on)
+
+    def _record_text(self, on: bool) -> None:
+        self.record.setText(i18n.tr("■  Stop") if on else i18n.tr("●  Registra"))
 
     def _preview_text(self, on: bool) -> None:
         self.preview.setText(i18n.tr("■  Ferma preview") if on else "▶  Preview")

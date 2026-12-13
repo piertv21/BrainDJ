@@ -117,6 +117,7 @@ class MainWindow(QMainWindow):
             ed.changed.connect(ctl.transition_edited)
             ed.profile_saved.connect(ctl.save_profile)
             ed.preview_toggled.connect(lambda on, ed=ed: ctl.set_preview(ed.entry if on else None))
+            ed.record_toggled.connect(self._record)
         ctl.library_loaded.connect(self._library_loaded)
         ctl.changed.connect(self._force_refresh)
         self._apply_theme(ctl.session.theme)
@@ -186,6 +187,32 @@ class MainWindow(QMainWindow):
     def closeEvent(self, ev):
         self.ctl.close()
         super().closeEvent(ev)
+
+    def _record(self, on: bool) -> None:
+        title = tr("Registra mix")
+        if on:
+            problem = self.ctl.start_recording()
+            if problem:
+                QMessageBox.warning(self, title, problem)
+            self.refresh()
+            return
+        res = self.ctl.stop_recording()
+        self.refresh()
+        if res is None:
+            return
+        if isinstance(res, str):
+            QMessageBox.information(self, title, res)
+            return
+        row, tran, notes = res
+        lib, entries = self.ctl.engine.library, self.ctl.session.setlist
+        name = lambda i: lib[entries[i].path].title if i < len(entries) and entries[i].path in lib else "?"
+        text = tr("Mix registrato da «{out}»: {n} blocchi, {seconds:.1f} s.\n\nLo uso come transizione di «{out}»? "
+                  "Quella attuale viene sostituita; poi puoi ritoccarla qui.", out=name(row), n=len(tran.blocks),
+                  seconds=tran.duration_s)
+        if notes:
+            text += "\n\n" + "\n".join(f"• {n}" for n in notes)
+        if QMessageBox.question(self, title, text, QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) == QMessageBox.Yes:
+            self.ctl.apply_recording(row, tran)
 
     def _clear_setlist(self) -> None:
         n = len(self.ctl.session.setlist)
@@ -537,6 +564,7 @@ class MainWindow(QMainWindow):
         activity = e.block_activity(now)
         for ed in self.editors.values():
             ed.set_previewing(cur is not None and ed.entry is cur)
+            ed.set_recording(self.ctl.recorder is not None, not e.auto)
             ed.set_activity(activity if running is not None and ed.entry is running else {})
         on_air = e.index if e.state is not State.IDLE else None
         key = (tuple((id(x), x.transition and x.transition.profile) for x in entries), id(lib),

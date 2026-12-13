@@ -365,4 +365,33 @@ EN: dict[str, str] = {
     "Esiste già un file «{name}»: lo sostituisco con quello di questa versione?":
         "A file “{name}” already exists: replace it with this version's?",
     "Non riesco a scrivere in {folder}:\n{error}": "Could not write to {folder}:\n{error}",
+    "Attendi": "Wait",
+    "Attendi {seconds:g} s": "Wait {seconds:g} s",
+    "●  Registra": "●  Record",
+    "■  Stop": "■  Stop",
+    "Registra mix": "Record mix",
+    "Registra un mix fatto a mano in VirtualDJ (modalità manuale): premi, mixa i due brani, poi premi Stop. "
+    "BrainDJ propone le tue mosse come blocchi di questa transizione.":
+        "Record a mix you make by hand in VirtualDJ (Manual mode): press, mix the two songs, then press Stop. "
+        "BrainDJ offers your moves as the blocks of this transition.",
+    "Fai partire il brano uscente, poi premi Registra.": "Start the outgoing song, then press Record.",
+    "Il brano uscente non è in scaletta: aggiungilo e registra di nuovo.":
+        "The outgoing song is not in the setlist: add it and record again.",
+    "Il brano entrante non è il successivo in scaletta.": "The incoming song is not the next one in the setlist.",
+    "Nessuna azione registrata.": "Nothing was recorded.",
+    "Mix registrato da «{out}»: {n} blocchi, {seconds:.1f} s.\n\nLo uso come transizione di «{out}»? "
+    "Quella attuale viene sostituita; poi puoi ritoccarla qui.":
+        "Mix recorded from “{out}”: {n} blocks, {seconds:.1f} s.\n\nUse it as the transition of “{out}”? "
+        "It replaces the current one; you can fine-tune it here afterwards.",
+    "Posizione del brano uscente sconosciuta: la transizione parte dal punto automatico.":
+        "Position of the outgoing song unknown: the transition starts at the automatic point.",
+    "Il brano entrante non è partito durante la registrazione: aggiungi il blocco «Avvia entrante».":
+        "The incoming song did not start during the recording: add the “Start incoming” block.",
+    "Brano entrante non riconosciuto: parte dal suo punto automatico.":
+        "Incoming song not recognized: it starts from its automatic point.",
+    "Il brano entrante è partito da {time:.1f} s, lontano dalle sue cue: parte dalla più vicina.":
+        "The incoming song started at {time:.1f} s, far from its cues: it starts from the nearest one.",
+    "Loop di {beats:g} battiti sul deck {deck}: diventa {size}.": "{beats:g}-beat loop on deck {deck}: becomes {size}.",
+    "Stem del deck {deck} (voce {v:.0f}%, melodia {i:.0f}%, bassi {b:.0f}%): uso il preset più vicino.":
+        "Stems of deck {deck} (vocal {v:.0f}%, melody {i:.0f}%, bass {b:.0f}%): using the nearest preset.",
 }

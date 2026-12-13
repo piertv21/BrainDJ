@@ -1,0 +1,305 @@
+"""Records a mix made by hand in VirtualDJ and turns it into the blocks of a transition (no Qt).
+
+While recording, `telemetry.rec` sends each knob only when it changes (fields "rec_*", values already divided by
+TELEMETRY_SCALE): the first reading of each is the state the mix started from. `tick` follows play and pause from
+the engine's decks. `result` lays the moves out as blocks: a move that lasts becomes a ramp, a quick one an instant
+action, and moves that overlap start together ("insieme").
+"""
+import math
+from collections import defaultdict
+from dataclasses import dataclass
+
+from .blocks import Block, duration
+from .i18n import tr
+from .library import Track
+from .model import CueRef, Transition
+from .profiles import CUSTOM
+from .vdj.shortcuts import EFFECTS, TELEMETRY_REC_MS
+
+GAP_S = 0.6  # changes of one knob closer than this are one move
+RAMP_MIN_S = 0.4  # a move at least this long becomes a ramp ("in X s")
+POLL_S = TELEMETRY_REC_MS / 1000  # a move's first change happened during the poll before it arrived
+GROUP_TOL_S = 0.25  # an action this close to the end of the running group starts the next group
+SYNC_TOL = 0.002  # tempo ratio this close to 1: synced
+CUE_NEAR_S = 1.0  # the incoming track started this close to a cue: it started from that cue
+STEM_PRESETS = {"reset": (50, 50, 50), "vocal_only": (50, 0, 0), "instrumental": (0, 50, 50), "no_bass": (50, 50, 0)}
+STEM_NEAR = 15  # sum of the stem gaps (%) still taken as that preset
+LOOPS = (4, 8, 16)
+
+
+@dataclass
+class _Event:
+    t: float
+    dur: float  # > 0: a ramp (rampable blocks only)
+    block: Block
+
+
+def _q(v: float, step: float) -> float:
+    return round(round(v / step) * step, 1)
+
+
+def _at(trace: list, base, t: float):
+    """Value of a (t, value) trace at time t; `base` before its first change."""
+    v = base
+    for tt, x in trace:
+        if tt > t:
+            break
+        v = x
+    return v
+
+
+def _moves(trace: list, start, same) -> list[tuple[float, float, object]]:
+    """(first change, last change, final value) of each move; a move that ends where it began is dropped."""
+    out, group = [], []
+    for t, v in trace + [(math.inf, None)]:
+        if group and t - group[-1][0] > GAP_S:
+            if not same(group[-1][1], start):
+                out.append((group[0][0], group[-1][0], group[-1][1]))
+            start, group = group[-1][1], []
+        group.append((t, v))
+    return out
+
+
+class Recorder:
+    def __init__(self, out_deck: int, t0: float):
+        self.out, self.t0 = out_deck, t0
+        self.first: dict[tuple[int, str], float] = {}  # (deck, field) -> reading when the recording started
+        self.changes: dict[tuple[int, str], list] = defaultdict(list)  # (deck, field) -> [(t, value)]
+        self.out_pos: list[tuple[float, float]] = []  # (sample time, position) of the outgoing deck
+        self.flips: list[tuple[float, int, bool]] = []  # (t, deck, now playing)
+        self.in_start: float | None = None  # where the incoming track was parked before it started (s)
+        self._was: dict[int, bool] = {}
+        self._still: dict[int, float] = {}
+
+    def sample(self, t: float, deck: int, field: str, value: float) -> None:
+        key = (deck, field.removeprefix("rec_"))
+        if key in self.first:
+            self.changes[key].append((t, value))
+        else:
+            self.first[key] = value
+
+    def tick(self, decks: dict) -> None:
+        """`decks`: the engine's decks (pos, t, playing, moved)."""
+        for n, d in decks.items():
+            if d.pos is None:
+                continue
+            if n == self.out and (not self.out_pos or self.out_pos[-1][0] != d.t):
+                self.out_pos.append((d.t, d.pos))
+            was = self._was.setdefault(n, d.playing)
+            if d.playing != was:
+                self._was[n] = d.playing
+                still = self._still.get(n)
+                t = d.t - max(d.pos - still, 0.0) if d.playing and still is not None else d.t
+                self.flips.append((t, n, d.playing))
+                if d.playing and n != self.out and self.in_start is None:
+                    self.in_start = still
+            if not d.playing and not d.moved:
+                self._still[n] = d.pos
+
+    @property
+    def empty(self) -> bool:
+        return not (self.flips or any(self.changes.values()))
+
+    # ---- blocks ----
+    def _spec(self, n: int) -> str:
+        return "outgoing" if n == self.out else "incoming"
+
+    def _trace(self, n: int, field: str, scale: float = 1.0) -> tuple[float | None, list]:
+        base = self.first.get((n, field))
+        return (None if base is None else base * scale), [(t, v * scale) for t, v in self.changes.get((n, field), [])]
+
+    def _knob(self, n, field, step, make, events, sync=None) -> None:
+        base, trace = self._trace(n, field, 100)
+        if base is None:
+            return
+        for t0, t1, v in _moves(trace, base, lambda a, b: _q(a, step) == _q(b, step)):
+            ramp = t1 - t0 >= RAMP_MIN_S
+            t = t0 - POLL_S if ramp else t0
+            block = sync(n, t0, t1) if sync else None
+            if block:
+                events.append(_Event(t, 0.0, block))
+            else:
+                events.append(_Event(t, t1 - t0 + POLL_S if ramp else 0.0, make(n, _q(v, step))))
+
+    def _xf_block(self, _n, pct) -> Block:
+        to = {0: "outgoing", 100: "incoming"} if self.out == 1 else {0: "incoming", 100: "outgoing"}
+        return Block("crossfader", {"to": {**to, 50: "center"}.get(pct, pct)})
+
+    def _pitch_block(self, n, pct) -> Block:
+        if not pct:
+            return Block("pitch", {"deck": self._spec(n), "reset": True})
+        return Block("pitch", {"deck": self._spec(n), "reset": False, "pct": pct})
+
+    def _bpm(self, n: int, t: float) -> float | None:
+        base, trace = self._trace(n, "bpm")
+        return _at(trace, base, t)
+
+    def _synced(self, t: float) -> bool:
+        a, b = self._bpm(1, t), self._bpm(2, t)
+        return bool(a and b and abs(a / b - 1) <= SYNC_TOL)
+
+    def _sync(self, n, t0, t1) -> Block | None:
+        """A pitch move that lands the deck on the other one's tempo: the sync button (it moves the pitch)."""
+        if not self._synced(t0 - POLL_S) and self._synced(t1 + POLL_S):
+            return Block("sync", {"deck": self._spec(n)})
+        return None
+
+    def _stems(self, n, events, notes) -> None:
+        names = ("stem_Vocal", "stem_Instru", "stem_Bass")
+        bases = [self._trace(n, f)[0] for f in names]
+        if all(b is None for b in bases):
+            return
+        cur = [50.0 if b is None else b * 100 for b in bases]
+        base, trace = tuple(cur), []
+        for t, k, v in sorted((t, k, v) for k, f in enumerate(names) for t, v in self.changes.get((n, f), [])):
+            cur[k] = v * 100
+            trace.append((t, tuple(cur)))
+        near = lambda a, b: sum(abs(x - y) for x, y in zip(a, b)) < 5
+        for t0, t1, v in _moves(trace, base, near):
+            block, ramp = self._stem_block(n, v, notes), t1 - t0 >= RAMP_MIN_S
+            ramp = ramp and block.type == "eq"
+            events.append(_Event(t0 - POLL_S if ramp else t0, t1 - t0 + POLL_S if ramp else 0.0, block))
+
+    def _stem_block(self, n, levels, notes) -> Block:
+        vocal, instru, bass = levels
+        gap = {m: sum(abs(a - b) for a, b in zip(levels, p)) for m, p in STEM_PRESETS.items()}
+        mode = min(gap, key=gap.get)
+        if gap[mode] > STEM_NEAR and abs(bass - 50) <= 10 and abs(vocal + instru - 100) <= 10:
+            return Block("eq", {"deck": self._spec(n), "band": "vocal", "pct": _q(vocal, 5)})
+        if gap[mode] > STEM_NEAR:
+            notes.append(tr("Stem del deck {deck} (voce {v:.0f}%, melodia {i:.0f}%, bassi {b:.0f}%): uso il preset più vicino.",
+                            deck="AB"[n - 1], v=vocal, i=instru, b=bass))
+        return Block("stems", {"deck": self._spec(n), "mode": mode})
+
+    def _discrete(self, n, events, notes) -> None:
+        spec = self._spec(n)
+        base, trace = self._trace(n, "loop")
+        for t, v in trace:
+            if v < 0.01:
+                events.append(_Event(t, 0.0, Block("loop", {"deck": spec, "size": "exit"})))
+            else:
+                size = min(LOOPS, key=lambda s: abs(math.log(v / s)))
+                if abs(v - size) > 0.01:
+                    notes.append(tr("Loop di {beats:g} battiti sul deck {deck}: diventa {size}.", beats=v, deck="AB"[n - 1], size=size))
+                events.append(_Event(t, 0.0, Block("loop", {"deck": spec, "size": size})))
+        prev, trace = self._trace(n, "key")
+        for t, v in trace:
+            v, prev = round(v), round(prev or 0)
+            if v == 0:
+                events.append(_Event(t, 0.0, Block("key", {"deck": spec, "action": "reset"})))
+            else:
+                events += [_Event(t, 0.0, Block("key", {"deck": spec, "action": "up" if v > prev else "down"}))
+                           for _ in range(abs(v - prev))]
+            prev = v
+        for suffix, _ in EFFECTS:
+            prev, trace = self._trace(n, f"fx_{suffix}")
+            for t, v in trace:
+                on = v >= 0.5
+                if on != (prev is not None and prev >= 0.5):
+                    events.append(_Event(t, 0.0, Block("effect", {"deck": spec, "effect": suffix, "on": on})))
+                prev = v
+
+    def _baseline(self, t: float) -> list[_Event]:
+        """Knobs not at their neutral level when the mix began: set first, since the engine starts from neutral."""
+        out = []
+        for n in (1, 2):
+            spec = self._spec(n)
+            for field, make in (("filter", lambda p: Block("filter", {"deck": spec, "pct": p})),
+                                ("eq_mid", lambda p: Block("eq", {"deck": spec, "band": "mid", "pct": p}))):
+                base = self._trace(n, field, 100)[0]
+                if base is not None and _q(base, 5) != 50:
+                    out.append(_Event(t, 0.0, make(_q(base, 5))))
+            stems = [self._trace(n, f, 100)[0] for f in ("stem_Vocal", "stem_Instru", "stem_Bass")]
+            if None not in stems and sum(abs(s - 50) for s in stems) >= 5:
+                out.append(_Event(t, 0.0, self._stem_block(n, stems, [])))
+            pitch = self._trace(n, "pitch", 100)[0]
+            if n != self.out and pitch is not None and _q(pitch, 0.2):  # the incoming track beat-matched by hand
+                out.append(_Event(t, 0.0, self._pitch_block(n, _q(pitch, 0.2))))
+        return out
+
+    def events(self, notes: list[str]) -> list[_Event]:
+        ev: list[_Event] = []
+        self._knob(0, "xf", 5.0, self._xf_block, ev)
+        for n in (1, 2):
+            spec = self._spec(n)
+            self._knob(n, "filter", 5.0, lambda n, p: Block("filter", {"deck": self._spec(n), "pct": p}), ev)
+            self._knob(n, "eq_mid", 5.0, lambda n, p: Block("eq", {"deck": self._spec(n), "band": "mid", "pct": p}), ev)
+            self._knob(n, "pitch", 0.2, self._pitch_block, ev, sync=self._sync)
+            self._stems(n, ev, notes)
+            self._discrete(n, ev, notes)
+        started = False
+        for t, n, playing in self.flips:
+            if n != self.out and playing and not started:
+                started = True
+                ev.append(_Event(t, 0.0, Block("play_incoming", {"sync": self._synced(t)})))
+            elif n == self.out and not playing:
+                ev.append(_Event(t, 0.0, Block("pause_outgoing")))
+        return ev
+
+    def result(self, out_track: Track, in_track: Track | None) -> tuple[Transition | None, list[str]]:
+        """The recorded transition (None: nothing happened) and notes on what could only be approximated."""
+        notes: list[str] = []
+        ev = sorted(self.events(notes), key=lambda e: e.t)
+        if not ev:
+            return None, [tr("Nessuna azione registrata.")]
+        blocks = layout(self._baseline(ev[0].t) + ev)
+        return Transition(self._start_ref(out_track, ev[0].t, duration(blocks), notes),
+                          self._incoming_ref(in_track, notes), CUSTOM, blocks), notes
+
+    def _start_ref(self, track: Track, t: float, dur: float, notes) -> CueRef:
+        before = [(tt, p) for tt, p in self.out_pos if tt <= t] or self.out_pos[:1]
+        if not before:
+            notes.append(tr("Posizione del brano uscente sconosciuta: la transizione parte dal punto automatico."))
+            return CueRef("end_cue")
+        tt, p = before[-1]
+        pos = p + max(t - tt, 0.0)
+        song_end = (track.real_end or track.length) - dur  # "Fine brano": the transition ends with the song
+        anchors = [(c.pos, c.num) for c in track.cues] + [(song_end, 0)]
+        at, num = min(anchors, key=lambda a: abs(pos - a[0]))
+        end = track.end_cue
+        if end and num == end.num:
+            num = None  # the automatic end cue
+        return CueRef("end_cue", num, round(pos - at, 1), round(pos, 1))
+
+    def _incoming_ref(self, track: Track | None, notes) -> CueRef:
+        if self.in_start is None:
+            notes.append(tr("Il brano entrante non è partito durante la registrazione: aggiungi il blocco «Avvia entrante»."))
+            return CueRef("start_cue")
+        if track is None:
+            notes.append(tr("Brano entrante non riconosciuto: parte dal suo punto automatico."))
+            return CueRef("start_cue")
+        anchors = [(0.0, 0)] + [(c.pos, c.num) for c in track.cues]
+        at, num = min(anchors, key=lambda a: abs(self.in_start - a[0]))
+        if abs(self.in_start - at) > CUE_NEAR_S:
+            notes.append(tr("Il brano entrante è partito da {time:.1f} s, lontano dalle sue cue: parte dalla più vicina.",
+                            time=self.in_start))
+        start = track.start_cue
+        if start and num == start.num:
+            num = None  # the automatic start cue
+        return CueRef("start_cue", num, 0.0, round(at, 1))
+
+
+def layout(events: list[_Event]) -> list[Block]:
+    """Timed actions -> blocks. One that starts at or after the running group's end opens the next group ("dopo X";
+    a ramp after a pause gets a wait block first); one inside the group starts with it and waits its own offset (a ramp
+    there stretches to end on time)."""
+    blocks: list[Block] = []
+    start = end = events[0].t
+    for e in events:
+        b = e.block
+        if not blocks or e.t >= end - GROUP_TOL_S:
+            gap = round(max(e.t - end, 0.0), 1)
+            if e.dur and gap:
+                blocks.append(Block("wait", seconds=gap))
+                end += gap
+                gap = 0.0
+            start = end
+            b.with_prev = False
+            b.timing, b.seconds = ("over", round(e.dur, 1)) if e.dur else ("after", gap)
+        else:
+            b.with_prev = True
+            off = max(e.t - start, 0.0)
+            b.timing, b.seconds = ("over", round(off + e.dur, 1)) if e.dur else ("after", round(off, 1))
+        blocks.append(b)
+        end = max(end, start + b.seconds)
+    return blocks

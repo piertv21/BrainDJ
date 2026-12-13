@@ -15,8 +15,9 @@ from PySide6.QtWidgets import QApplication
 from braindj import config, i18n, storage
 from braindj.engine import Engine, Load
 from braindj.library import Track, load_library
-from braindj.model import Entry, Session
+from braindj.model import Entry, Session, Transition
 from braindj.profiles import BUILTIN, Profile
+from braindj.recorder import Recorder
 from braindj.vdj.os2l import TELEMETRY_BY_ID, Os2lServer
 from braindj.vdj.shortcuts import MAPPER_NAME, TELEMETRY_SCALE, render_mapper
 
@@ -40,6 +41,7 @@ class Controller(QObject):
         self._closed = False
         self.connected, self._last_msg, self._last_telemetry = False, float("-inf"), float("-inf")
         self._db_mtime: float | None = None
+        self.recorder: Recorder | None = None  # a hand-made mix being recorded (Registra)
         self.server = None
         self.message.connect(self._on_message)
         self.connection.connect(self._on_connection)
@@ -55,6 +57,7 @@ class Controller(QObject):
         self._tick.start()
         self._db.start()
         self.poll_library()
+        self._send("telemetry.rec_stop")  # a recording loop outlives BrainDJ in VirtualDJ
 
     # ---- profiles, library ----
     def all_profiles(self) -> dict[str, Profile]:
@@ -102,6 +105,8 @@ class Controller(QObject):
         meta = TELEMETRY_BY_ID.get(msg.get("id")) if msg.get("evt") == "cmd" else None
         if meta and isinstance(msg.get("param"), (int, float)):
             self.engine.on_sample(now, meta[0], meta[1], msg["param"] / TELEMETRY_SCALE)
+            if self.recorder and meta[1].startswith("rec_"):
+                self.recorder.sample(now, meta[0], meta[1], msg["param"] / TELEMETRY_SCALE)
 
     def vdj_alive(self, now: float) -> bool:
         return now - self._last_msg < SILENT_S
@@ -110,6 +115,8 @@ class Controller(QObject):
         now = time.monotonic()
         for cmd in self.engine.tick(now):
             self._send(cmd)
+        if self.recorder:
+            self.recorder.tick(self.engine.decks)
         if not self.engine.auto and not self.vdj_alive(now) and now - self._last_telemetry > 5:
             # Manual mode only watches, but VirtualDJ must be asked to stream telemetry (read-only queries).
             self._last_telemetry = now
@@ -130,6 +137,9 @@ class Controller(QObject):
 
     # ---- user actions ----
     def set_auto(self, auto: bool) -> None:
+        if auto and self.recorder:  # BrainDJ's own commands must not end up in the recording
+            self.recorder = None
+            self._send("telemetry.rec_stop")
         if not auto and self.engine.preview:
             self.engine.set_preview(None)
         self.engine.set_auto(auto)
@@ -151,6 +161,47 @@ class Controller(QObject):
     def deck_command(self, deck: int, action: str) -> None:
         """Play/Pause buttons of a deck card. A click is the user acting, so it is sent in Manual mode too."""
         self._send(f"d{deck}.{action}")
+
+    def start_recording(self) -> str | None:
+        """Registra: record the mix the user makes by hand. Returns why it cannot start (in the UI language), or None."""
+        e, now = self.engine, time.monotonic()
+        if e.auto:
+            return i18n.tr("Passa prima in modalità manuale (Automix OFF).")
+        if self.bridge is None or not self.vdj_alive(now):
+            return i18n.tr("VirtualDJ non è connesso.")
+        playing = [n for n in (1, 2) if e.decks[n].playing]
+        if not playing:
+            return i18n.tr("Fai partire il brano uscente, poi premi Registra.")
+        out = min(playing, key=lambda n: e.decks[n].since)  # both playing: the one that started first is leaving
+        self.recorder = Recorder(out, now)
+        self._send("telemetry.rec")
+        log.info("Registrazione del mix: uscente Deck %s", "AB"[out - 1])
+        return None
+
+    def stop_recording(self) -> tuple[int, Transition, list[str]] | str | None:
+        """(setlist row of the outgoing song, recorded transition, notes), or why there is none (UI language)."""
+        rec, self.recorder = self.recorder, None
+        if rec is None:
+            return None
+        self._send("telemetry.rec_stop")
+        e = self.engine
+        row, out_track = e.identify(rec.out)
+        if row is None:
+            return i18n.tr("Il brano uscente non è in scaletta: aggiungilo e registra di nuovo.")
+        _, in_track = e.identify(3 - rec.out, want=row + 1)
+        tran, notes = rec.result(out_track, in_track)
+        if tran is None:
+            return notes[0]
+        nxt = self.session.setlist[row + 1].path if row + 1 < len(self.session.setlist) else None
+        if in_track and in_track.path != nxt:
+            notes.append(i18n.tr("Il brano entrante non è il successivo in scaletta."))
+        log.info("Mix registrato: %d blocchi, %.1f s", len(tran.blocks), tran.duration_s)
+        return row, tran, notes
+
+    def apply_recording(self, row: int, tran: Transition) -> None:
+        self.session.setlist[row].transition = tran
+        self.transition_edited(True)  # the incoming cue may have changed
+        self.changed.emit()
 
     def calibration_problem(self) -> str | None:
         """Why the key-delay calibration cannot run now (Italian), or None."""

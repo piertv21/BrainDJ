@@ -61,7 +61,21 @@ TELEMETRY_SLOW = (  # ids 3 and 4 were the unused position fractions: every quer
     (8, 2, "bpm", "deck 2 get_bpm"),
     (9, 0, "crossfader", "crossfader"),
 )
-TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW
+# Recording a hand-made mix: the knobs BrainDJ's blocks drive, read every TELEMETRY_REC_MS but sent only when they
+# change (the slow loop pauses meanwhile), so a still mixer costs nothing on the wire.
+TELEMETRY_REC_MS = 200
+TELEMETRY_REC = ((20, 0, "rec_xf", "crossfader"),) + tuple(
+    (base + k, n, field, f"deck {n} {query}")
+    for n, base in ((1, 21), (2, 41))
+    for k, (field, query) in enumerate([
+        ("rec_filter", "filter"), ("rec_eq_mid", "eq_mid"),
+        *[(f"rec_stem_{s}", f"stem '{s}'") for s in STEMS],
+        ("rec_pitch", "get_pitch"), ("rec_bpm", "get_bpm"), ("rec_loop", "get_active_loop"),
+        ("rec_key", "get_key_modifier"),
+        *[(f"rec_fx_{suffix}", f"effect_active '{fx}'") for suffix, fx in EFFECTS],
+    ])
+)
+TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW + TELEMETRY_REC
 
 
 def _stems(n: int, levels: dict[str, int]) -> str:
@@ -167,7 +181,20 @@ def _build() -> dict[str, Shortcut]:
         return f"repeat_stop '{name}' & repeat_start '{name}' {ms}ms & " + " & ".join(
             f"os2l_cmd {i} `{query}`" for i, _, _, query in fields)
 
+    def on_change(i: int, query: str) -> str:
+        # $bdjN = this reading, $bdjO = the last one sent. Whether "& set" binds to the else branch or to the whole
+        # condition, $bdjO ends equal to $bdjN; the brackets keep one value's condition away from the next one's.
+        return (f"(set '$bdjN{i}' `{query}` & var_equal '$bdjN{i}' '$bdjO{i}' ? nothing : "
+                f"os2l_cmd {i} `get_var '$bdjN{i}'` & set '$bdjO{i}' '$bdjN{i}')")
+
+    rec = (f"repeat_stop 'bdj_slow' & repeat_stop 'bdj_rec' & "
+           + " & ".join(f"set '$bdjO{i}' -999" for i, *_ in TELEMETRY_REC)  # no real value: the first reading goes out
+           + f" & repeat_start 'bdj_rec' {TELEMETRY_REC_MS}ms & "
+           + " & ".join(on_change(i, query) for i, _, _, query in TELEMETRY_REC))
     items += [
+        Shortcut("telemetry.rec", "CTRL+F9", rec, "Registrazione del mix: invia mixer, stem, effetti, loop e key quando cambiano"),
+        Shortcut("telemetry.rec_stop", "CTRL+F10", "repeat_stop 'bdj_rec' & " + telemetry("bdj_slow", TELEMETRY_SLOW_MS, TELEMETRY_SLOW),
+                 "Fine registrazione del mix (riparte la telemetria lenta)"),
         Shortcut("xf.center", "CTRL+F1", "crossfader 50%", "Crossfader al centro"),
         Shortcut("xf.up", "CTRL+F2", "crossfader +5%", "Crossfader +5% (verso destra)"),
         Shortcut("xf.down", "CTRL+F3", "crossfader -5%", "Crossfader -5% (verso sinistra)"),
