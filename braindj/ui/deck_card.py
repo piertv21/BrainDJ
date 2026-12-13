@@ -10,11 +10,13 @@ from braindj.ui.setlist import fmt_time
 
 COVER = 76
 GAP = 12
+DECK_COLORS = {"A": "#1e7b96", "B": "#b73841"}  # VirtualDJ's BPM color of each deck
 
 
 class ProgressBar(QWidget):
-    def __init__(self):
+    def __init__(self, color: str):
         super().__init__()
+        self.color = color  # the played part
         self.setMinimumHeight(36)  # room for the cue numbers above the bar
         self.length, self.pos, self.cues, self.mark = 0.0, 0.0, [], None
 
@@ -32,7 +34,7 @@ class ProgressBar(QWidget):
         p.setBrush(QColor(theme.tok("border")))
         p.drawRoundedRect(QRectF(1, y - 5, w, 10), 5, 5)
         if self.length:
-            p.setBrush(QColor(theme.tok("accent")))
+            p.setBrush(QColor(self.color))
             p.drawRoundedRect(QRectF(1, y - 5, x(self.pos) - 1, 10), 5, 5)
             for num, pos in self.cues:
                 p.setPen(QPen(QColor(theme.tok("muted")), 1))
@@ -105,7 +107,7 @@ class DeckCard(QFrame):
         self.title, self.artist = _label(size=14, bold=True, elide=True), _label(muted=True, elide=True)
         self.bpm = _label("–", mono=True, size=26, bold=True)
         self.elapsed, self.remaining = _label("0:00", mono=True, size=13), _label("-0:00", mono=True, size=13)
-        self.bar = ProgressBar()
+        self.bar = ProgressBar(DECK_COLORS[letter])
         self.countdown = _label(size=10, bold=True)
         self.countdown.setMinimumHeight(18)  # always takes its row, so an idle deck lines up with a playing one
         self.countdown.setStyleSheet(f"color: {theme.TOKENS['dark']['warn']};")
@@ -186,7 +188,7 @@ class DeckCard(QFrame):
             self.title.setText(track.title if track else (tr("Brano sconosciuto") if length else tr("Deck vuoto")))
             self.artist.setText(track.artist if track else "")
             self.cover.setPixmap(icons.cover(track, COVER, 12))
-        self.bpm.setText(f"{bpm:.1f}" if length and bpm else "–")
+        self.bpm.setText(f"{bpm:.2f}" if length and bpm else "–")
         pos = pos or 0.0
         self.elapsed.setText(fmt_time(pos))
         self.remaining.setText("-" + fmt_time(max(length - pos, 0)))
