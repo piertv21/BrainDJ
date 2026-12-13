@@ -104,7 +104,6 @@ class MainWindow(QMainWindow):
         self.setlist.play_from_requested.connect(lambda row: ctl.play_setlist(row, from_song_start=True))
         self.setlist.remove_requested.connect(ctl.remove_rows)
         self.setlist.selected.connect(self._row_selected)
-        self._sel_row: int | None = None
         self._quiet_selection = False  # a setlist rebuild moves the selection by itself: no question then
         for n, card in self.decks.items():
             card.play_clicked.connect(lambda n=n: ctl.deck_command(n, "play"))
@@ -621,7 +620,6 @@ class MainWindow(QMainWindow):
 
     def _row_selected(self, row: int) -> None:
         """Another row hides a transition with unsaved edits: ask first; going on drops the edits."""
-        prev, self._sel_row = self._sel_row, row
         if self._quiet_selection or row < 0 or not self._follows_selection():
             return
         entries, ed = self.ctl.session.setlist, self.editor
@@ -636,14 +634,15 @@ class MainWindow(QMainWindow):
             self.timer.start()
         if go_on:
             return
-        self._sel_row = prev
+        shown = next((i for i, x in enumerate(entries) if x is ed.entry), None)  # with no row selected yet: row 1
+        if shown is None:
+            return
 
         def back():
             self._quiet_selection = True
-            self.setlist.table.selectRow(prev)
+            self.setlist.table.selectRow(shown)
             self._quiet_selection = False
-        if prev is not None and prev >= 0:
-            QTimer.singleShot(0, back)  # not from inside the selection change itself
+        QTimer.singleShot(0, back)  # not from inside the selection change itself
 
     def _refresh_editor(self, entries, lib) -> None:
         """The transition of the song in the decks (or of the selected row when nothing plays)."""

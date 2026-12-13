@@ -612,7 +612,11 @@ class TransitionEditor(QFrame):
         name, ok = QInputDialog.getText(self, i18n.tr("Salva come profilo"), i18n.tr("Nome del profilo:"))
         if ok and name.strip():
             tr = self.entry.transition
-            pid = "user_" + "".join(c if c.isalnum() else "_" for c in name.strip().lower())
+            base = pid = "user_" + "".join(c if c.isalnum() else "_" for c in name.strip().lower())
+            n = 1
+            while pid in self._profiles:  # a new profile never replaces one that exists
+                n += 1
+                pid = f"{base}_{n}"
             p = Profile(pid, name.strip(), tuple(b.copy() for b in tr.blocks))
             tr.profile = pid
             self.profile_saved.emit(p)

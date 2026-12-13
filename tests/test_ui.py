@@ -108,7 +108,7 @@ def test_reorder_by_drop_follows_the_playing_entry(window):
 
 def test_add_and_remove(window):
     ctl = window.ctl
-    ctl.add_track(ctl.session.setlist[0].path, 0)
+    ctl.set_setlist(ctl.session.setlist + [Entry(ctl.session.setlist[0].path)])
     assert len(ctl.session.setlist) == 4
     ctl.remove_rows([1])
     assert len(ctl.session.setlist) == 3
@@ -193,7 +193,7 @@ def test_setlist_search_hides_the_other_rows(window):
     window.setlist.filter.setText(title.upper())
     hidden = [window.setlist.table.isRowHidden(i) for i in range(3)]
     assert not hidden[1] and hidden.count(False) == sum(lib[e.path].title == title for e in entries)
-    window.ctl.add_track(entries[0].path, None)  # a rebuild keeps the filter
+    window.ctl.set_setlist(entries + [Entry(entries[0].path)])  # a rebuild keeps the filter
     window.refresh()
     assert window.setlist.table.isRowHidden(3) == hidden[0]
     window.setlist.filter.clear()
@@ -678,7 +678,6 @@ def test_profiles_are_the_users_to_rename_update_and_delete(window):
 
 def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
-    from braindj.blocks import Block
     ctl, s = window.ctl, window.ctl.session
     ed = window.editor
     window.refresh()
@@ -749,3 +748,48 @@ def test_old_custom_transitions_keep_their_blocks_as_the_custom_one():
     tr.custom_name, tr.profile = "Mia", "quick_mix"
     back = Transition.from_dict(tr.to_dict())
     assert back.custom == tr.custom and back.custom_name == "Mia" and back.profile == "quick_mix"
+
+
+def test_add_tracks_dialog_ticks_once_per_click_on_the_box_or_the_row(window):
+    from PySide6.QtCore import QPoint
+    from PySide6.QtTest import QTest
+    from braindj.ui.search import AddTracksDialog
+    dlg = AddTracksDialog(window, window.ctl.engine.library, set(), [])
+    dlg.show()
+    dlg.box.setText("anna")
+    dlg._refresh()
+    QApplication.processEvents()
+    rect = dlg.list.visualItemRect(dlg.list.item(0))
+    for x in (rect.left() + 12, rect.center().x()):  # the check box, then the text
+        QTest.mouseClick(dlg.list.viewport(), Qt.LeftButton, pos=QPoint(x, rect.center().y()))
+        QApplication.processEvents()
+        assert len(dlg.paths()) == 1, x
+        dlg.list.item(0).setCheckState(Qt.Unchecked)
+        QApplication.processEvents()
+    dlg.deleteLater()
+
+
+def test_staying_on_unsaved_edits_goes_back_to_the_shown_row_even_with_none_selected(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    table, ed = window.setlist.table, window.editor
+    table.clearSelection()
+    table.setCurrentIndex(table.model().index(-1, 0))
+    window.refresh()
+    assert window.setlist.selected_row() is None and ed.entry is window.ctl.session.setlist[0]
+    ed._add("wait")
+    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.No)
+    table.selectRow(2)
+    QApplication.processEvents()
+    assert window.setlist.selected_row() == 0 and ed.entry.transition.blocks[-1].type == "wait"
+
+
+def test_a_new_profile_never_replaces_one_with_the_same_name(window, monkeypatch):
+    from PySide6.QtWidgets import QInputDialog
+    ed, saved = window.editor, []
+    window.refresh()
+    ed.profile_saved.disconnect()
+    ed.profile_saved.connect(saved.append)
+    ed._profiles = {**ed._profiles, "user_mio": None}
+    monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Mio", True))
+    ed._save_profile()
+    assert saved[0].id == "user_mio_2" and saved[0].label == "Mio"
