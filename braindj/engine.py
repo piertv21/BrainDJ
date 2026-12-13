@@ -4,13 +4,14 @@ The caller feeds telemetry with `on_sample` and calls `tick(now)` every ~25 ms. 
 to VirtualDJ: command names (str, see vdj/shortcuts.py) and `Load` requests (for AhkBridge.load_track).
 In Manual mode nothing is returned, but telemetry keeps updating the state.
 """
+import bisect
 import math
 from collections import deque
 from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from . import config, i18n
-from .blocks import Block, expand, timeline
+from .blocks import Block, deck_of, expand, timeline
 from .library import Cue, Track, search_results
 from .model import CueRef, Entry, Session, Transition
 from .profiles import STARTER, Profile, default_profile
@@ -57,6 +58,7 @@ class _Deck:
     length_t: float = -1.0
     bpm: float | None = None  # tempo it plays at (pitch and sync included)
     base_bpm: float | None = None  # the song's own tempo (pitch does not move it)
+    eq_mid: float | None = None  # MEL/VOX knob %, sent by VirtualDJ when it changes
     seen: bool = False
     since: float = 0.0  # when it last started playing
     recent: deque = field(default_factory=lambda: deque(maxlen=SAMPLE_WINDOW))  # (pos, t) since it last started or seeked
@@ -130,8 +132,9 @@ class Engine:
         self.decks = {1: _Deck(), 2: _Deck()}
         self._job: _Job | None = None
         self._preloaded: tuple | None = None  # _next_key() when the preload began
-        self._sched: list[tuple[float, str]] = []
+        self._sched: list[tuple[float, str | Block]] = []  # (when, command), or (block start, block to expand then)
         self._levels: dict[str, float] = {}  # knob levels the running transition left (blocks.expand)
+        self._seeded: dict[str, float] = {}  # the levels VirtualDJ reported when the transition began
         self._end = 0.0
         self._spans: list[tuple[Block, float, float]] = []  # running transition: (editor's block, start time, seconds)
         self._missed: int | None = None
@@ -243,6 +246,8 @@ class Engine:
             d.bpm = value
         elif field == "base_bpm":
             d.base_bpm = value
+        elif field == "eq_mid":
+            d.eq_mid = value * 100
         elif field == "elapsed_ms":
             self._position(now, deck, d, value / 1000)
 
@@ -448,12 +453,15 @@ class Engine:
             shown = [b for b in tr.blocks if len(blocks) == len(tr.blocks) or b.type != "sync"]
         else:
             shown = [None] * len(blocks)  # built here (finishing a mix): nothing in the editor to light up
-        levels = self._levels = {} if self.xf is None else {"xf": self.xf}
+        # The knobs where VirtualDJ says they are: a ramp starts from there.
+        self._levels = {} if self.xf is None else {"xf": self.xf}
+        self._levels |= {f"d{n}.eq_mid": d.eq_mid for n, d in self.decks.items() if d.eq_mid is not None}
+        self._seeded = dict(self._levels)
         starts, total = timeline(blocks)
         lead = self._sync_lead(blocks)  # started this early: only play_sync goes now, the rest keeps the chosen point
-        self._sched = [(now + s + off + (0 if self._is_sync_start(b) else lead), cmd)
-                       for b, s in zip(blocks, starts) for off, cmd in expand(b, o, levels)]
-        self._sched.sort(key=lambda x: x[0])
+        # Each block is expanded when it starts, with the levels left by the blocks before it.
+        self._sched = sorted(((now + s + (0 if self._is_sync_start(b) else lead), b) for b, s in zip(blocks, starts)),
+                             key=lambda x: x[0])  # stable: blocks that start together keep their order
         self._end = t = now + lead + total
         self._spans = [(b, now + s + (0 if self._is_sync_start(u) else lead), u.seconds)
                        for b, u, s in zip(shown, blocks, starts) if b is not None]
@@ -471,7 +479,18 @@ class Engine:
 
     def _run_transition(self, now, out) -> None:
         while self._sched and self._sched[0][0] <= now:
-            out.append(self._sched.pop(0)[1])
+            at, item = self._sched.pop(0)
+            if not isinstance(item, Block):
+                out.append(item)
+                continue
+            if item.type == "melvox":
+                n = deck_of(item.params["deck"], self.cur_deck)
+                if f"d{n}.eq_mid" not in self._levels and self.decks[n].eq_mid is not None:
+                    # a Stem block turned the knob: start where VirtualDJ says it is now
+                    # shortcut: read within ~0.2 s of the change; a Mel/Vox ramp right after a Stem block may start from a stale value
+                    self._levels[f"d{n}.eq_mid"] = self.decks[n].eq_mid
+            for off, cmd in expand(item, self.cur_deck, self._levels):
+                bisect.insort_right(self._sched, (at + off, cmd), key=lambda x: x[0])
         if self._sched or now < self._end:
             return
         if self.preview:
@@ -480,7 +499,8 @@ class Engine:
             return
         o = self.cur_deck  # the outgoing deck keeps playing unless the transition has a "pause outgoing" block
         # The incoming track now plays alone: a filter or EQ the blocks left on it would stay for the whole song.
-        left = [k for k, v in self._levels.items() if k.startswith(f"d{3 - o}.") and k[3:] != "pitch" and v != 50]
+        left = [k for k, v in self._levels.items() if k.startswith(f"d{3 - o}.") and k[3:] != "pitch" and v != 50
+                and v != self._seeded.get(k)]  # a knob the blocks did not move stays where the user put it
         out += [f"{k}_50" for k in left]
         if left:
             self.log(f"Fine transizione: filtro/EQ del Deck {'AB'[2 - o]} tornano neutri")

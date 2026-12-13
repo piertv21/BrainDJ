@@ -101,12 +101,12 @@ def duration(blocks: list[Block]) -> float:
     return timeline(blocks)[1]
 
 
-def _deck(spec: str, out_deck: int) -> int:
+def deck_of(spec: str, out_deck: int) -> int:
     return out_deck if spec == "outgoing" else 3 - out_deck
 
 
 def _letter(spec: str, out_deck: int) -> str:
-    return "AB"[_deck(spec, out_deck) - 1]
+    return "AB"[deck_of(spec, out_deck) - 1]
 
 
 def _level(kind, key, anchors, up, down, target, b: Block, levels) -> list[tuple[float, str]]:
@@ -145,9 +145,9 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
     if b.type == "pause_outgoing":
         return [(t, f"d{out_deck}.pause")]
     if b.type == "sync":
-        return [(t, f"d{_deck(p['deck'], out_deck)}.sync")]
+        return [(t, f"d{deck_of(p['deck'], out_deck)}.sync")]
     if b.type in ("melvox", "filter", "pitch"):
-        n = _deck(p["deck"], out_deck)
+        n = deck_of(p["deck"], out_deck)
         if b.type == "melvox":
             return _level("melvox", f"d{n}.eq_mid", {v: f"d{n}.eq_mid_{v}" for v in (0, 25, 50, 75, 100)},
                           f"d{n}.eq_mid_up", f"d{n}.eq_mid_down", p["pct"], b, levels)
@@ -166,8 +166,9 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         fine = round((abs(target) - coarse * PITCH_COARSE) / STEP["pitch"])
         cmds = [f"d{n}.pitch_reset"] + [f"d{n}.pitch_{sign}1"] * coarse + [f"d{n}.pitch_{sign}"] * fine
         return [(t, c) for c in cmds]
-    n = _deck(p["deck"], out_deck)
+    n = deck_of(p["deck"], out_deck)
     if b.type == "stems":
+        levels.pop(f"d{n}.eq_mid", None)  # VirtualDJ turns the MEL/VOX knob with the stems: where to is read back
         return [(t, f"d{n}.{STEMS_MODES[p['mode']]}")]
     if b.type == "effect":
         return [(t, f"d{n}.fx_{p['effect']}" if p.get("on", True) else f"d{n}.fx_off")]

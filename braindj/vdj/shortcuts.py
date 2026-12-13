@@ -49,6 +49,12 @@ TELEMETRY_FAST = (
     (1, 1, "elapsed_ms", "deck 1 get_time 'elapsed' 'absolute'"),
     (2, 2, "elapsed_ms", "deck 2 get_time 'elapsed' 'absolute'"),
 )
+# Knobs a transition ramps from where they really are (a Stem preset also turns the MEL/VOX knob): read in the fast
+# loop but sent only when they change, so a still knob costs nothing on the wire.
+TELEMETRY_KNOBS = (
+    (12, 1, "eq_mid", "deck 1 eq_mid"),
+    (13, 2, "eq_mid", "deck 2 eq_mid"),
+)
 TELEMETRY_SLOW = (  # ids 3 and 4 were the unused position fractions: every query delays the samples queued behind it
     # The song's own tempo, which pitch does not move: with the length, what identifies the song. Before the length:
     # one loop reads every value at once, and a new length (a new song) must find its tempo already there.
@@ -78,7 +84,7 @@ TELEMETRY_REC = ((20, 0, "rec_xf", "crossfader"),) + tuple(
         *[(f"rec_fx_{suffix}", query) for suffix, query in REC_FX],
     ])
 )
-TELEMETRY = TELEMETRY_FAST + TELEMETRY_SLOW + TELEMETRY_REC
+TELEMETRY = TELEMETRY_FAST + TELEMETRY_KNOBS + TELEMETRY_SLOW + TELEMETRY_REC
 
 
 def _stems(n: int, levels: dict[str, int]) -> str:
@@ -188,10 +194,15 @@ def _build() -> dict[str, Shortcut]:
         return (f"(set '$bdjN{i}' `{query}` & var_equal '$bdjN{i}' '$bdjO{i}' ? nothing : "
                 f"os2l_cmd {i} `get_var '$bdjN{i}'` & set '$bdjO{i}' '$bdjN{i}')")
 
-    rec = ("repeat_stop 'bdj_slow' & repeat_stop 'bdj_rec' & "
-           + " & ".join(f"set '$bdjO{i}' -999" for i, *_ in TELEMETRY_REC)  # no real value: the first reading goes out
+    def unsent(fields) -> str:  # no real value: the first reading goes out
+        return " & ".join(f"set '$bdjO{i}' -999" for i, *_ in fields)
+
+    rec = ("repeat_stop 'bdj_slow' & repeat_stop 'bdj_rec' & " + unsent(TELEMETRY_REC)
            + f" & repeat_start 'bdj_rec' {TELEMETRY_REC_MS}ms & "
            + " & ".join(on_change(i, query) for i, _, _, query in TELEMETRY_REC))
+    fast = (f"repeat_stop 'bdj_fast' & {unsent(TELEMETRY_KNOBS)} & repeat_start 'bdj_fast' {TELEMETRY_FAST_MS}ms & "
+            + " & ".join([f"os2l_cmd {i} `{query}`" for i, _, _, query in TELEMETRY_FAST]
+                         + [on_change(i, query) for i, _, _, query in TELEMETRY_KNOBS]))
     items += [
         Shortcut("telemetry.rec", "CTRL+F9", rec, "Registrazione del mix: invia mixer, stem, effetti, loop e key quando cambiano"),
         Shortcut("telemetry.rec_stop", "CTRL+F10", "repeat_stop 'bdj_rec' & " + telemetry("bdj_slow", TELEMETRY_SLOW_MS, TELEMETRY_SLOW),
@@ -199,8 +210,7 @@ def _build() -> dict[str, Shortcut]:
         Shortcut("xf.center", "CTRL+F1", "crossfader 50%", "Crossfader al centro"),
         Shortcut("xf.up", "CTRL+F2", "crossfader +5%", "Crossfader +5% (verso destra)"),
         Shortcut("xf.down", "CTRL+F3", "crossfader -5%", "Crossfader -5% (verso sinistra)"),
-        Shortcut("telemetry.fast", "CTRL+F5", telemetry("bdj_fast", TELEMETRY_FAST_MS, TELEMETRY_FAST),
-                 "Telemetria OS2L veloce (posizioni)"),
+        Shortcut("telemetry.fast", "CTRL+F5", fast, "Telemetria OS2L veloce (posizioni; manopola Mel/Vox quando cambia)"),
         Shortcut("telemetry.slow", "CTRL+F6", telemetry("bdj_slow", TELEMETRY_SLOW_MS, TELEMETRY_SLOW),
                  "Telemetria OS2L lenta (durata, BPM, crossfader)"),
         Shortcut("xf.left", "CTRL+F7", "crossfader 0%", "Crossfader tutto a sinistra"),

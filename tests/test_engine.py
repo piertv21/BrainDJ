@@ -43,6 +43,7 @@ class Sim:
         self._fast = self._slow = 0.0
         self.quantize, self.sync_at, self.started_at = quantize, {}, {}  # play_sync: deck -> other deck's beat to start on
         self.late, self._samples = late, 0  # every other position sample arrives `late` s old (OS2L queue)
+        self.mid, self._mid_sent = {1: 50.0, 2: 50.0}, {}  # MEL/VOX knob %, sent when it changes
 
     def apply(self, cmd):
         if self.key_lag and isinstance(cmd, str):
@@ -72,6 +73,13 @@ class Sim:
             self.xf = min(100, max(0, self.xf + {"up": 5, "down": -5}.get(cmd[3:], 0)))
             return
         deck, verb = int(cmd[1]), cmd[3:]
+        if verb.startswith("eq_mid_"):
+            step = {"up": 5, "down": -5}.get(verb[7:])
+            self.mid[deck] = min(100.0, max(0.0, self.mid[deck] + step)) if step else float(verb[7:])
+        elif verb == "stems_vocal":  # VirtualDJ turns the MEL/VOX knob with the stems
+            self.mid[deck] = 100.0
+        elif verb == "reset":
+            self.mid[deck] = 50.0
         if verb == "play_sync" and self.quantize:  # VirtualDJ starts on the other deck's next beat
             beat = 60 / self.loaded[3 - deck].bpm
             self.sync_at[deck] = math.ceil(self.pos[3 - deck] / beat - 1e-9) * beat
@@ -108,6 +116,9 @@ class Sim:
             lag = self.late if self._samples % 2 else 0.0
             for n in (1, 2):
                 e.on_sample(self.now, n, "elapsed_ms", (self.pos[n] - (lag if self.playing[n] else 0)) * 1000)
+                if self._mid_sent.get(n) != self.mid[n]:
+                    self._mid_sent[n] = self.mid[n]
+                    e.on_sample(self.now, n, "eq_mid", self.mid[n] / 100)
         if self.telemetry_on and self.now >= self._slow:
             self._slow += 1.5
             for n in (1, 2):
@@ -555,6 +566,35 @@ def test_filter_left_on_the_incoming_track_is_reset_at_the_end():
     sim.run(until=lambda: sim.engine.index == 1)
     cmds = names(sim)
     assert cmds[-1] == "d2.filter_50" and cmds.count("d1.filter_50") == 0
+
+
+def test_mel_vox_ramp_starts_where_a_stem_block_turned_the_knob():
+    from braindj.blocks import Block
+    a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
+    tr = Transition(CueRef("end_cue"), CueRef("start_cue"), "custom", [
+        Block("play_incoming", {"sync": True}), Block("stems", {"deck": "incoming", "mode": "vocal_only"}),
+        Block("crossfader", {"to": "center"}, seconds=2), Block("melvox", {"deck": "incoming", "pct": 50}, "over", 1.5)])
+    sim = Sim([a, b, c], [Entry(a.path, tr), entry(b), Entry(c.path)])
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1)
+    steps = [(t, c) for t, c in sim.sent if isinstance(c, str) and c.startswith("d2.eq_mid")]
+    # solo voce left the knob at +50: back to normal in 10 steps spread over 1.5 s, no jump
+    assert [c for _, c in steps] == ["d2.eq_mid_down"] * 10
+    assert steps[-1][0] - steps[0][0] == pytest.approx(1.35, abs=0.1)
+    assert sim.mid[2] == 50
+
+
+def test_mel_vox_left_by_the_user_is_kept():
+    from braindj.blocks import Block
+    a, b, c = track("alpha one"), track("bravo two"), track("charlie three")
+    tr = Transition(CueRef("end_cue"), CueRef("start_cue"), "custom", [
+        Block("play_incoming", {"sync": True}), Block("melvox", {"deck": "outgoing", "pct": 0}, "over", 1),
+        Block("crossfader", {"to": "incoming"})])
+    sim = Sim([a, b, c], [Entry(a.path, tr), entry(b), Entry(c.path)])
+    sim.mid[2] = 70.0  # turned by hand on the incoming deck before the mix
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.index == 1)
+    assert names(sim).count("d1.eq_mid_down") == 10 and "d2.eq_mid_50" not in names(sim)
 
 
 def test_start_from_here_begins_at_the_song_start():
