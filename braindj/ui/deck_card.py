@@ -119,6 +119,7 @@ class DeckCard(QFrame):
         self.toggle = self._round()
         self.toggle.clicked.connect(lambda: (self.pause_clicked if self.playing else self.play_clicked).emit())
         self._set_playing(False)
+        self.live.setAlignment(Qt.AlignCenter)
         # Deck A: tag and state on top, song on the left, tempo on the right; deck B mirrors it.
         # One gap everywhere (GAP) so the card reads as an even grid.
         side = Qt.AlignLeft if mirrored else Qt.AlignRight  # the edge toward the middle of the window
@@ -193,11 +194,21 @@ class DeckCard(QFrame):
         self.countdown.setText("" if countdown is None else tr("Inizio transizione tra {time}", time=fmt_time(countdown)))
         self._set_playing(bool(playing))
         self.toggle.setEnabled(bool(length))
+        if not self.live.minimumWidth():  # first update, the app's style sheet is set by now
+            self._fit_live()
         theme.set_badge(self.live, tr("IN ONDA") if on_air else ("PLAY" if playing else "STOP"),
                         "ok" if on_air else ("warn" if playing else "off"))
         theme.set_badge(self.key, track.camelot or "key –" if track else "key –", "off")
         pitch = (bpm / track.bpm - 1) * 100 if track and track.bpm and bpm else None
         theme.set_badge(self.pitch, "pitch –" if pitch is None else f"pitch {pitch:+.1f}%", "off")
+
+    def _fit_live(self) -> None:
+        """One width for every state, so the badge never changes size."""
+        widths = []
+        for text, kind in ((tr("IN ONDA"), "ok"), ("PLAY", "warn"), ("STOP", "off")):
+            theme.set_badge(self.live, text, kind)
+            widths.append(self.live.sizeHint().width())
+        self.live.setMinimumWidth(max(widths))
 
     def _cover_ready(self, path: str) -> None:
         if self._track and self._track.path == path:
