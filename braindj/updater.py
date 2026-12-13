@@ -3,6 +3,7 @@
 Settings live in %LOCALAPPDATA%\\BrainDJ, outside the exe, so an update keeps them.
 """
 import json
+import time
 import urllib.request
 from pathlib import Path
 
@@ -74,9 +75,14 @@ def install(url: str, exe: Path, progress=lambda stage, done, total: None) -> No
     progress("install", INSTALL_STEPS, INSTALL_STEPS)
 
 
-def cleanup(exe: Path) -> None:
-    """Delete the exe an update replaced (best effort: the old process may still be closing)."""
-    try:
-        exe.with_name(OLD).unlink(missing_ok=True)
-    except OSError:
-        pass
+def cleanup(exe: Path, tries: int = 60, wait: float = 0.5, sleep=time.sleep) -> bool:
+    """Delete the exe an update replaced. Blocking: the old process is still closing when the new one starts, and
+    Windows keeps its exe locked until it exits, so retry for a while (call it from a worker thread)."""
+    for attempt in range(tries):
+        try:
+            exe.with_name(OLD).unlink(missing_ok=True)
+            return True
+        except OSError:
+            if attempt < tries - 1:
+                sleep(wait)
+    return False

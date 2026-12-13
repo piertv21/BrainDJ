@@ -288,7 +288,7 @@ def main() -> None:
     setup_logging()
     if config.FROZEN:
         from braindj import updater
-        updater.cleanup(Path(sys.executable))
+        threading.Thread(target=updater.cleanup, args=(Path(sys.executable),), name="cleanup", daemon=True).start()
     first_run = not config.SESSION_PATH.exists()
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise

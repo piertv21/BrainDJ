@@ -32,6 +32,20 @@ def test_install_swaps_the_exe_and_cleanup_removes_the_old_one(tmp_path):
     assert sorted(p.name for p in tmp_path.iterdir()) == ["BrainDJ.exe", "src"]
 
 
+def test_cleanup_waits_for_the_old_exe_to_be_released(tmp_path):
+    exe, old = tmp_path / "BrainDJ.exe", tmp_path / updater.OLD
+    old.write_bytes(b"MZ old")
+    held = open(old, "rb")  # the old version is still closing: Windows refuses to delete its exe
+    naps = []
+
+    def sleep(s):
+        naps.append(s)
+        if len(naps) == 3:
+            held.close()
+
+    assert updater.cleanup(exe, sleep=sleep) and not old.exists() and len(naps) == 3
+
+
 def test_install_rejects_a_non_exe_and_keeps_the_running_one(tmp_path):
     exe, download = tmp_path / "BrainDJ.exe", tmp_path / "src" / "page.html"
     download.parent.mkdir()
