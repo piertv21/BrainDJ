@@ -18,7 +18,7 @@ from braindj.library import Track, load_library
 from braindj.model import Entry, Session
 from braindj.profiles import BUILTIN, Profile
 from braindj.vdj.os2l import TELEMETRY_BY_ID, Os2lServer
-from braindj.vdj.shortcuts import TELEMETRY_SCALE
+from braindj.vdj.shortcuts import MAPPER_NAME, TELEMETRY_SCALE, render_mapper
 
 log = logging.getLogger("braindj.app")
 SILENT_S = 3.0  # no OS2L message for this long: VirtualDJ is not connected (or its telemetry loop died)
@@ -310,7 +310,10 @@ def main() -> None:
     ctl = Controller(session, storage.load_profiles(), AhkBridge())
     win = MainWindow(ctl)
     win.show()
-    if first_run:
+    mapper = config.VDJ_MAPPERS / MAPPER_NAME
+    # an update changed the shortcuts or the telemetry: the old mapper would feed the engine wrong values
+    stale = mapper.exists() and mapper.read_bytes() != render_mapper().encode("utf-8")
+    if first_run or stale:
         win.open_wizard()
     code = app.exec()
     if _restart:
