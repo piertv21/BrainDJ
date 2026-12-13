@@ -11,7 +11,7 @@ from enum import Enum
 
 from . import config, i18n
 from .blocks import Block, expand, timeline
-from .library import Cue, Track
+from .library import Cue, Track, search_results
 from .model import CueRef, Entry, Session, Transition
 from .profiles import BUILTIN
 
@@ -28,6 +28,8 @@ PREVIEW_LAND_TIMEOUT_S = 5.0  # ...or after this long (the seek keys go out one 
 FINISH_MIX_S = 2.0  # back to Automatic in the middle of a mix: crossfade to the incoming track this fast
 PREVIEW_WAIT_S = 3.0  # preview: after the transition, let the incoming track play this long, then rewind
 SYNC_LEAD_BEATS = 0.5  # play_sync waits for the next beat: send it this early, so any latency under half a beat lands on the chosen one
+NEXT_RESULT_TIMEOUT_S = 3.5  # after load_next (no typing): two slow telemetry samples to see the song
+MAX_RESULTS = 10  # search results tried before typing the search again
 SAMPLE_WINDOW = 8  # positions kept for the estimate (~1.6 s): a sample stuck in VirtualDJ's OS2L queue arrives late
 
 
@@ -74,7 +76,8 @@ class _Job:
     cue: CueRef
     purpose: str  # "start" | "preload"
     sent_t: float
-    attempt: int = 1
+    attempt: int = 1  # 1: search_text, 2: plain_search_text
+    step: int = 0  # search results tried after the first one
 
 
 def sync_ok(bpm_a: float | None, bpm_b: float | None) -> bool:
@@ -367,11 +370,16 @@ class Engine:
             else:
                 self.state = State.READY
             self.log(f"Caricato «{j.track.title}» sul Deck {'AB'[j.deck - 1]}")
-        elif now - j.sent_t > config.LOAD_TIMEOUT_S:
-            if j.attempt == 1:
+        elif now - j.sent_t > (config.LOAD_TIMEOUT_S if j.step == 0 else NEXT_RESULT_TIMEOUT_S):
+            text = j.track.search_text if j.attempt == 1 else j.track.plain_search_text
+            if j.step < min(search_results(text, self.library), MAX_RESULTS) - 1:
+                j.step, j.sent_t = j.step + 1, now
+                out.append(f"d{j.deck}.load_next")
+                self.log(f"Non è «{j.track.title}»: provo il risultato n. {j.step + 1} della ricerca")
+            elif j.attempt == 1:
                 self.log(f"Brano non confermato dalla telemetria: riprovo «{j.track.title}»")
-                out.append(Load(j.deck, j.track.search_text))
-                j.sent_t, j.attempt = now, 2
+                out.append(Load(j.deck, j.track.plain_search_text))
+                j.sent_t, j.attempt, j.step = now, 2, 0
             else:
                 self._job = None
                 self.state = State.PLAYING if j.purpose == "preload" else State.IDLE

@@ -148,6 +148,9 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
         ("pitch_down1", f"{d} pitch -1%", "Pitch -1%"),
     ]
     cmds += [(name, f"CTRL+F{13 + 5 * (n - 1) + k}", action, label) for k, (name, action, label) in enumerate(extra)]
+    # The first search result may be another song with the same words: try the next ones.
+    cmds.append(("load_next", f"CTRL+F{22 + n}", f"browser_scroll +1 & {d} load",
+                 "Carica il risultato successivo della ricerca"))
     return cmds
 
 

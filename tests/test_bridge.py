@@ -56,3 +56,11 @@ def test_two_bridges_run_side_by_side_without_dialog(caplog):
     first.close()
     second.close()
     assert [r.getMessage().endswith("Target window not found.") for r in caplog.records] == [True] * 3
+
+def test_search_escapes_autohotkey_modifiers():
+    from braindj.vdj.bridge import AhkBridge
+    b, typed = AhkBridge.__new__(AhkBridge), []
+    b._put = lambda name, keys, pause: typed.append(keys)
+    b.send = lambda name: None
+    b.load_track(1, "p!nk a+b s&m")
+    assert typed[-1] == "p{!}nk a{+}b s&m"

@@ -62,6 +62,7 @@
 	<map value="CTRL+F15" action="deck 1 padfx &apos;loop out&apos; ? nothing : deck 1 padfx &apos;loop out&apos; 0.3 0.7 0.55 0.5 &apos;Slip:on&apos; &apos;Stop:on&apos;" name="BDJ d1.fx_loop_out" />
 	<map value="CTRL+F16" action="deck 1 pitch +1%" name="BDJ d1.pitch_up1" />
 	<map value="CTRL+F17" action="deck 1 pitch -1%" name="BDJ d1.pitch_down1" />
+	<map value="CTRL+F23" action="browser_scroll +1 &amp; deck 1 load" name="BDJ d1.load_next" />
 	<map value="CTRL+ALT+SHIFT+P" action="deck 2 play" name="BDJ d2.play" />
 	<map value="CTRL+ALT+SHIFT+O" action="deck 2 pause" name="BDJ d2.pause" />
 	<map value="CTRL+ALT+SHIFT+I" action="deck 2 play_sync" name="BDJ d2.play_sync" />
@@ -123,6 +124,7 @@
 	<map value="CTRL+F20" action="deck 2 padfx &apos;loop out&apos; ? nothing : deck 2 padfx &apos;loop out&apos; 0.3 0.7 0.55 0.5 &apos;Slip:on&apos; &apos;Stop:on&apos;" name="BDJ d2.fx_loop_out" />
 	<map value="CTRL+F21" action="deck 2 pitch +1%" name="BDJ d2.pitch_up1" />
 	<map value="CTRL+F22" action="deck 2 pitch -1%" name="BDJ d2.pitch_down1" />
+	<map value="CTRL+F24" action="browser_scroll +1 &amp; deck 2 load" name="BDJ d2.load_next" />
 	<map value="CTRL+F1" action="crossfader 50%" name="BDJ xf.center" />
 	<map value="CTRL+F2" action="crossfader +5%" name="BDJ xf.up" />
 	<map value="CTRL+F3" action="crossfader -5%" name="BDJ xf.down" />

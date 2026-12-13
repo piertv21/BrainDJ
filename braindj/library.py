@@ -9,6 +9,7 @@ from pathlib import Path
 from braindj import config
 
 SKIPPED_EXTENSIONS = (".vdjsample",)
+SEARCH_KEEP = "&'.!$+"  # typed inside words too (keys of the keyboard, "S&M" -> "s&m"); other punctuation is a space
 _PITCH_CLASS = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
 
 
@@ -55,12 +56,28 @@ class Track:
     def search_text(self) -> str:
         """What BrainDJ types in VirtualDJ's search box to find this track (VirtualDJ matches substrings).
 
-        It is typed as plain key presses (VirtualDJ ignores WM_CHAR text), so: lowercase ASCII letters and
-        digits only, punctuation becomes spaces, words with accented letters are skipped, and 'q' is dropped
-        because a keyboard mapping may bind Q to an action (e.g. an echo effect).
+        It is typed as plain key presses (VirtualDJ ignores WM_CHAR text), so: lowercase ASCII letters, digits and
+        SEARCH_KEEP inside words; other punctuation and accented letters become spaces ("désolée" -> "d sol e", still
+        pieces of the title), and 'q' is dropped because a keyboard mapping may bind Q to an action (an echo effect).
         """
-        text = "".join(c if c.isalnum() else " " for c in f"{self.artist} {self.title}".lower())
-        return " ".join(w.replace("q", "") for w in text.split() if w.isascii())
+        return _search_words(f"{self.artist} {self.title}", SEARCH_KEEP)
+
+    @property
+    def plain_search_text(self) -> str:
+        """search_text with letters and digits only: the fallback if VirtualDJ mishandles a symbol."""
+        return _search_words(f"{self.artist} {self.title}", "")
+
+
+def _search_words(text: str, keep: str) -> str:
+    text = "".join(c if (c.isalnum() and c.isascii()) or c in keep else " " for c in text.lower())
+    words = (w.replace("q", "") for w in text.split())
+    return " ".join(w for w in words if any(c.isalnum() for c in w))
+
+
+def search_results(text: str, library: dict[str, "Track"]) -> int:
+    """About how many songs VirtualDJ lists for a typed search: those holding every word (artist, title, file name)."""
+    words = text.split()
+    return sum(all(w in f"{t.artist} {t.title} {Path(t.path).name}".lower() for w in words) for t in library.values())
 
 
 def camelot(key: str | None) -> str | None:

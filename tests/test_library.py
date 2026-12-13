@@ -62,7 +62,23 @@ def test_search_matches_all_words():
 
 def test_search_text_strips_punctuation_and_q():
     t = Track("x.mp3", "Qué Bonito (feat. Ana) - Remix", "Quevedo", 100.0, None, None, (), None)
-    assert t.search_text == "uevedo bonito feat ana remix"
+    assert t.search_text == "uevedo u bonito feat. ana remix"  # "qué": q dropped, é cannot be typed
+    assert t.plain_search_text == "uevedo u bonito feat ana remix"
+    assert Track("x.ogg", "DÉSOLÉE", "ANNA", 1.0, None, None, (), None).search_text == "anna d sol e"
+
+
+def test_search_text_keeps_symbols_inside_words():
+    t = Track("S&M - Rihanna.m4a", "S&M", "Rihanna", 100.0, None, None, (), None)
+    assert (t.search_text, t.plain_search_text) == ("rihanna s&m", "rihanna s m")
+    assert Track("x.mp3", "Don't Stop & Go", "P!nk", 1.0, None, None, (), None).search_text == "p!nk don't stop go"
+
+
+def test_search_results_counts_the_songs_holding_every_word():
+    sm = Track("C:\\S&M - Rihanna.m4a", "S&M", "Rihanna", 100.0, None, None, (), None)
+    music = Track("C:\\x.mp3", "Don't Stop The Music", "Rihanna", 100.0, None, None, (), None)
+    lib = {t.path: t for t in (sm, music)}
+    assert library.search_results(sm.plain_search_text, lib) == 2
+    assert library.search_results(sm.search_text, lib) == 1
 
 
 def test_cover_is_found_by_artist_and_title(tmp_path, monkeypatch):

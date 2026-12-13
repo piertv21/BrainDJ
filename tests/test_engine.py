@@ -30,7 +30,9 @@ class Sim:
     """Minimal VirtualDJ: executes the command names the engine returns and reports telemetry back."""
 
     def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5, key_lag=0.0, quantize=False, late=0.0):
-        self.tracks = {t.search_text: t for t in tracks}
+        self.tracks = {**{t.plain_search_text: t for t in tracks}, **{t.search_text: t for t in tracks}}
+        self.results: dict[str, list] = {}  # typed search -> what VirtualDJ lists (default: the song alone)
+        self._listed, self._row = [], 0
         self.library = {t.path: t for t in tracks}
         self.logs, self.sent, self.now, self.xf = [], [], 0.0, 50.0
         self.engine = Engine(Session(setlist=entries), self.library, log=self.logs.append)
@@ -53,8 +55,14 @@ class Sim:
         self.sent.append((round(self.now, 3), cmd))
         if isinstance(cmd, Load):
             assert not self.playing[cmd.deck], "load onto a playing deck"
-            t = self.wrong_load or self.tracks[cmd.search_text]
-            self.pending.append((self.now + self.load_delay, cmd.deck, t))
+            self._listed = self.results.get(cmd.search_text) or [self.wrong_load or self.tracks[cmd.search_text]]
+            self._row = 0
+            self.pending.append((self.now + self.load_delay, cmd.deck, self._listed[0]))
+            return
+        if cmd.endswith(".load_next"):
+            assert not self.playing[int(cmd[1])], "load onto a playing deck"
+            self._row = min(self._row + 1, len(self._listed) - 1)
+            self.pending.append((self.now + 0.3, int(cmd[1]), self._listed[self._row]))
             return
         if cmd.startswith("telemetry."):
             self.telemetry_on = True
@@ -709,3 +717,24 @@ def test_play_next_on_the_song_on_air_continues_from_it():
     assert e.index == 2 and sim.loaded[2] == d  # not song 3 again on the other deck
     e._queued = e.session.setlist[2]
     assert e._next() == 3  # a queued song that is the current one is ignored
+
+
+def test_a_wrong_first_search_result_steps_to_the_next_ones():
+    sim, (a, b, c) = three_songs()
+    other = track("bravo two remix")  # holds every word of "artist bravo two": listed first
+    sim.library[other.path] = other
+    sim.results[b.search_text] = [other, b]
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.READY)
+    assert sim.loaded[2] == b and not sim.engine.alarm
+    assert names(sim).count("d2.load_next") == 1  # only two library songs hold the words: one step
+
+
+def test_a_song_found_only_without_symbols_loads_on_the_second_search():
+    a, b = track("alpha one"), Track("C:\\S&M.mp3", "S&M", "Rihanna", 41.0, 120.0, None, (), None)
+    sim = Sim([a, b], [entry(a), Entry(b.path)])
+    sim.results[b.search_text] = [a]  # VirtualDJ found nothing useful for "rihanna s&m"
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.READY)
+    loads = [x.search_text for _, x in sim.sent if isinstance(x, Load) and x.deck == 2]
+    assert loads == ["rihanna s&m", "rihanna s m"] and sim.loaded[2] == b

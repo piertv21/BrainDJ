@@ -36,7 +36,8 @@ class AhkBridge:
         caller must check the loaded song (telemetry length) against the library.
         """
         self._put("search", "{Escape}", config.KEY_INTERVAL_S)  # unmapped keys go to the search box
-        self._put("search", search_text, config.SEARCH_SETTLE_S)  # plain keys: no AHK specials in it
+        keys = search_text.replace("!", "{!}").replace("+", "{+}")  # the only Send modifiers search_text may hold
+        self._put("search", keys, config.SEARCH_SETTLE_S)
         self.send(f"d{deck}.load")
 
     def _put(self, name: str, keys: str, pause: float) -> None:
