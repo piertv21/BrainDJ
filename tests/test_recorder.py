@@ -89,7 +89,7 @@ def test_classic_hand_mix():
 def test_nothing_recorded():
     m = Mix()
     m.run_to(5.0)
-    assert m.rec.empty and m.result()[0] is None
+    assert m.result()[0] is None
 
 
 def test_quick_move_is_instant_and_wiggle_back_is_dropped():

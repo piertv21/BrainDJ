@@ -77,7 +77,6 @@ class SetlistView(QFrame):
         super().__init__()
         self.setObjectName("card")
         self._entries: list[Entry] = []
-        self._rebuilding = False
         self._follow: int | None = None  # id of an entry that was just moved: keep it selected
         self._lib: dict[str, library.Track] = {}
         self._current: tuple[int | None, int | None] = (None, None)
@@ -152,7 +151,7 @@ class SetlistView(QFrame):
         """`on_air` is the row BrainDJ is playing: it cannot be removed (the engine would lose its place)."""
         keep = next((i for i, e in enumerate(entries) if id(e) == self._follow), self.selected_row())
         self._follow = None
-        self._entries, self._lib, self._rebuilding = list(entries), lib, True
+        self._entries, self._lib = list(entries), lib
         self.table.setUpdatesEnabled(False)
         self.model.setRowCount(0)
         grip = icons.icon("grip", theme.tok("muted"), 22, COVER)
@@ -176,7 +175,6 @@ class SetlistView(QFrame):
         self.set_current(current, on_air)
         self._apply_filter()
         self.table.setUpdatesEnabled(True)
-        self._rebuilding = False
         self.play.setEnabled(bool(entries))
         if keep is not None and keep < len(entries):
             self.table.selectRow(keep)

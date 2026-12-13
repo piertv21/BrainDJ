@@ -124,7 +124,6 @@ class BlockRow(QWidget):
             lay.addWidget(w)
         self.timing.currentIndexChanged.connect(self._timing)
         self.sec.valueChanged.connect(self._timing)
-        self._rm = rm
         self._progress: float | None = None  # while the transition plays this block: 0..1
 
     def set_run(self, progress: float | None) -> bool:

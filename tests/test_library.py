@@ -21,12 +21,12 @@ def test_outer_cues_by_position_not_slot():
     t = track("Anna")
     assert [c.num for c in t.cues] == [1, 3, 2]
     assert (t.start_cue.num, t.end_cue.num) == (1, 2)
-    assert t.start_pos == pytest.approx(22.274228)
+    assert t.start_cue.pos == pytest.approx(22.274228)
 
 
 def test_single_cue_in_second_half_is_the_end():
     t = track("Single End")
-    assert t.start_cue is None and t.end_cue.num == 1 and t.start_pos == 0
+    assert t.start_cue is None and t.end_cue.num == 1
 
 
 def test_single_cue_in_first_half_is_the_start():
@@ -36,7 +36,7 @@ def test_single_cue_in_first_half_is_the_start():
 
 def test_no_cues():
     t = track("No Cues")
-    assert (t.start_cue, t.end_cue, t.start_pos) == (None, None, 0)
+    assert (t.start_cue, t.end_cue) == (None, None)
     assert t.real_end == pytest.approx(197.829333)
 
 

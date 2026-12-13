@@ -48,7 +48,7 @@ class Controller(QObject):
             storage.save_session(session)
         self.engine = Engine(session, {}, log=logging.getLogger("braindj.engine").info, profiles=user_profiles)
         self._closed = False
-        self.connected, self._last_msg, self._last_telemetry = False, float("-inf"), float("-inf")
+        self._last_msg, self._last_telemetry = float("-inf"), float("-inf")
         self._db_mtime: float | None = None
         self.recorder: Recorder | None = None  # a hand-made mix being recorded (Registra)
         self.server = None
@@ -128,7 +128,6 @@ class Controller(QObject):
 
     # ---- OS2L in, commands out ----
     def _on_connection(self, ok: bool) -> None:
-        self.connected = ok
         log.info("VirtualDJ %s", "connesso" if ok else "disconnesso")
 
     def _on_message(self, now: float, msg: dict) -> None:

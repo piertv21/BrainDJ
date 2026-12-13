@@ -45,10 +45,6 @@ class Track:
         return None
 
     @property
-    def start_pos(self) -> float:
-        return self.start_cue.pos if self.start_cue else 0.0
-
-    @property
     def camelot(self) -> str | None:
         return camelot(self.key)
 

@@ -105,10 +105,6 @@ class Recorder:
             if not d.playing and not d.moved:
                 self._still[n] = d.pos
 
-    @property
-    def empty(self) -> bool:
-        return not (self.flips or any(self.changes.values()))
-
     # ---- blocks ----
     def _spec(self, n: int) -> str:
         return "outgoing" if n == self.out else "incoming"
