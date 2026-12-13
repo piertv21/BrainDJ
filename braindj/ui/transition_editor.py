@@ -276,7 +276,7 @@ class TransitionEditor(QFrame):
         top.addWidget(self.record)
         top.addWidget(self.preview)
         cues = QWidget()  # wraps to two rows when the card is narrow
-        flow = FlowLayout(cues, spacing=8)
+        flow = FlowLayout(cues, spacing=8, last_right=True)  # the next song's start on the right
         self.start_cue.setToolTip(i18n.tr("Punto di questo brano in cui inizia il mix"))
         self.in_cue.setToolTip(i18n.tr("Punto da cui parte il prossimo brano quando entra nel mix"))
         for label, group in ((i18n.tr("La transizione inizia a:"), (_compact(self.start_cue, 19), self.offset,
@@ -286,12 +286,16 @@ class TransitionEditor(QFrame):
             col = QVBoxLayout(box)
             col.setContentsMargins(0, 0, 0, 0)
             col.setSpacing(2)
-            col.addWidget(QLabel(label))
+            right = len(group) == 1  # the next song's start: label and selector aligned right
+            col.addWidget(QLabel(label), alignment=Qt.AlignRight if right else Qt.AlignLeft)
             row = QHBoxLayout()
             row.setSpacing(6)
+            if right:
+                row.addStretch(1)
             for w in group:
                 row.addWidget(w)
-            row.addStretch(1)
+            if not right:
+                row.addStretch(1)
             col.addLayout(row)
             flow.addWidget(box)
         lay = QVBoxLayout(self)

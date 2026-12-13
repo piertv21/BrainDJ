@@ -793,3 +793,16 @@ def test_a_new_profile_never_replaces_one_with_the_same_name(window, monkeypatch
     monkeypatch.setattr(QInputDialog, "getText", lambda *a, **k: ("Mio", True))
     ed._save_profile()
     assert saved[0].id == "user_mio_2" and saved[0].label == "Mio"
+
+
+def test_next_song_start_sits_on_the_right_of_the_transition_card(window):
+    window.show()
+    window.refresh()
+    ed = window.editor
+    for width in (1400, 420):  # side by side, then wrapped to its own row
+        ed.setFixedWidth(width)
+        QApplication.processEvents()
+        box = ed.in_cue.parentWidget()
+        cues = box.parentWidget()
+        right = box.mapTo(cues, ed.in_cue.geometry().topRight()).x()
+        assert abs(right - cues.width() + 1) <= 2, width
