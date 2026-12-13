@@ -49,9 +49,7 @@ TELEMETRY_FAST = (
     (1, 1, "elapsed_ms", "deck 1 get_time 'elapsed' 'absolute'"),
     (2, 2, "elapsed_ms", "deck 2 get_time 'elapsed' 'absolute'"),
 )
-TELEMETRY_SLOW = (
-    (3, 1, "position", "deck 1 get_position"),
-    (4, 2, "position", "deck 2 get_position"),
+TELEMETRY_SLOW = (  # ids 3 and 4 were the unused position fractions: every query delays the samples queued behind it
     (5, 1, "length", "deck 1 get_songlength"),
     (6, 2, "length", "deck 2 get_songlength"),
     (7, 1, "bpm", "deck 1 get_bpm"),

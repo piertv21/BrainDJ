@@ -127,7 +127,7 @@
 	<map value="CTRL+F2" action="crossfader +5%" name="BDJ xf.up" />
 	<map value="CTRL+F3" action="crossfader -5%" name="BDJ xf.down" />
 	<map value="CTRL+F5" action="repeat_stop &apos;bdj_fast&apos; &amp; repeat_start &apos;bdj_fast&apos; 200ms &amp; os2l_cmd 1 `deck 1 get_time &apos;elapsed&apos; &apos;absolute&apos;` &amp; os2l_cmd 2 `deck 2 get_time &apos;elapsed&apos; &apos;absolute&apos;`" name="BDJ telemetry.fast" />
-	<map value="CTRL+F6" action="repeat_stop &apos;bdj_slow&apos; &amp; repeat_start &apos;bdj_slow&apos; 1500ms &amp; os2l_cmd 3 `deck 1 get_position` &amp; os2l_cmd 4 `deck 2 get_position` &amp; os2l_cmd 5 `deck 1 get_songlength` &amp; os2l_cmd 6 `deck 2 get_songlength` &amp; os2l_cmd 7 `deck 1 get_bpm` &amp; os2l_cmd 8 `deck 2 get_bpm` &amp; os2l_cmd 9 `crossfader`" name="BDJ telemetry.slow" />
+	<map value="CTRL+F6" action="repeat_stop &apos;bdj_slow&apos; &amp; repeat_start &apos;bdj_slow&apos; 1500ms &amp; os2l_cmd 5 `deck 1 get_songlength` &amp; os2l_cmd 6 `deck 2 get_songlength` &amp; os2l_cmd 7 `deck 1 get_bpm` &amp; os2l_cmd 8 `deck 2 get_bpm` &amp; os2l_cmd 9 `crossfader`" name="BDJ telemetry.slow" />
 	<map value="CTRL+F7" action="crossfader 0%" name="BDJ xf.left" />
 	<map value="CTRL+F8" action="crossfader 100%" name="BDJ xf.right" />
 </mapper>
