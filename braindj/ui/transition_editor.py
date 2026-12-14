@@ -488,12 +488,18 @@ class TransitionEditor(QFrame):
         self.starts_at.setText(f"→ {fmt_time(tr.start.start_at_s)}")
         self.starts_at.setToolTip(i18n.tr("Punto di questo brano in cui inizia il mix"))
         a, b = self._track.bpm, self._next.bpm
-        no_sync = bool(a and b) and wants_sync(tr.blocks) and not sync_ok(a, b)
-        self.sync_warn.setVisible(no_sync)
-        if no_sync:
-            self.sync_warn.setText(i18n.tr(
+        warns = []
+        if bool(a and b) and wants_sync(tr.blocks) and not sync_ok(a, b):
+            warns.append(i18n.tr(
                 "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il brano entrante "
                 "partirà senza sync, anche se un blocco lo chiede.", bpm_out=a, bpm_in=b, limit=(SYNC_MAX_RATIO - 1) * 100))
+        if not any(x.type == "play_incoming" or (x.type == "effect" and x.params.get("effect") == "brakestart"
+                                                 and x.params.get("on", True) and x.params.get("deck") == "incoming")
+                   for x in tr.blocks):
+            warns.append(i18n.tr("Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o il mix finirà "
+                                 "su un deck fermo."))
+        self.sync_warn.setText("\n\n".join(warns))
+        self.sync_warn.setVisible(bool(warns))
 
     # ---- edits ----
     def _edited(self) -> None:

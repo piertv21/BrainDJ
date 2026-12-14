@@ -283,6 +283,8 @@ EN: dict[str, str] = {
     "partirà senza sync, anche se un blocco lo chiede.":
         "The two songs' BPMs ({bpm_out:.0f} → {bpm_in:.0f}) differ by more than {limit:.0f}%: the incoming song "
         "will start without sync, even if a block asks for it.",
+    "Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o il mix finirà su un deck fermo.":
+        "No block starts the incoming song: add «Start incoming», or the mix will end on a stopped deck.",
     "Salva come profilo": "Save as profile",
     "Nome del profilo:": "Profile name:",
     # setup wizard

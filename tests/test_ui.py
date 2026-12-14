@@ -877,3 +877,16 @@ def test_a_backup_from_another_pc_follows_the_songs_and_reports_what_to_fix(wind
     assert "Nowhere" in shown[0] and "cue di uscita 7" in shown[0]
     ctl._set_library(*app.scan_library([e.path for e in ctl.session.setlist], exists=lambda p: True))
     assert len(shown) == 1  # the same problems are not shown again
+
+
+def test_editor_warns_when_no_block_starts_the_incoming_song(window):
+    from braindj.blocks import Block
+    from braindj.model import Transition
+    ed = window.editor
+    a, b = list(window.ctl.engine.library.values())[:2]
+    fade = Block("crossfader", {"to": "incoming"}, timing="over", seconds=4.0)
+    ed.show_entry(Entry(a.path, transition=Transition(blocks=[fade])), a, b, 1, {})
+    assert not ed.sync_warn.isHidden() and "Avvia entrante" in ed.sync_warn.text()
+    brake = Block("effect", {"deck": "incoming", "effect": "brakestart", "on": True})
+    ed.show_entry(Entry(a.path, transition=Transition(blocks=[brake, fade])), a, b, 1, {})
+    assert ed.sync_warn.isHidden()
