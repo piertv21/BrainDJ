@@ -152,6 +152,7 @@ class Engine:
         self._to_track: Track | None = None
         self._chosen = False  # start() picked the entry: play it even if it was played already
         self._queued: Entry | None = None  # "Riproduci playlist da qui" with a song on air: the next one, chosen by hand
+        self._failed: set[int] = set()  # id() of the entries that could not be loaded: skipped until start()
 
     # ---- control ----
     def set_auto(self, auto: bool) -> None:
@@ -184,7 +185,7 @@ class Engine:
         self.auto = True
         self._restart = True
         self._sched, self._job, self.alarm, self.state, self.foreign = [], None, None, State.IDLE, None
-        self._chosen, self._queued = True, None
+        self._chosen, self._queued, self._failed = True, None, set()
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
 
@@ -398,8 +399,17 @@ class Engine:
                 j.sent_t, j.attempt, j.step = now, 2, 0
             else:
                 self._job = None
-                self.state = State.PLAYING if j.purpose == "preload" else State.IDLE
-                self._raise(i18n.tr("Caricamento fallito: «{title}» sul Deck {deck}", title=j.track.title, deck="AB"[j.deck - 1]))
+                if j.purpose == "start":
+                    self.state = State.IDLE
+                    self._raise(i18n.tr("Caricamento fallito: «{title}» sul Deck {deck}", title=j.track.title,
+                                        deck="AB"[j.deck - 1]))
+                    return
+                # at a party a song that cannot be loaded must not end in silence: the next one takes its place
+                if (k := self._next()) is not None:
+                    self._failed.add(id(self.session.setlist[k]))
+                self.state = State.PLAYING
+                self._raise(i18n.tr("Caricamento fallito: «{title}» sul Deck {deck}. Passo al brano successivo.",
+                                    title=j.track.title, deck="AB"[j.deck - 1]))
 
     def _raise(self, msg: str) -> None:
         self.alarm = msg
@@ -409,7 +419,7 @@ class Engine:
         nxt = self._track(self._next())
         other = 3 - self.cur_deck
         od = self.decks[other]
-        if (self.state is State.PLAYING and nxt and not self._job and not self.alarm and od.seen
+        if (self.state is State.PLAYING and nxt and not self._job and od.seen
                 and now - self._pause_t > PRELOAD_HOLD_S):
             if not od.playing:
                 tr = self.transition(self.index)
@@ -599,7 +609,8 @@ class Engine:
 
     def after(self, i: int) -> int | None:
         """The first setlist entry after i that has not been played: the next song."""
-        return next((k for k in range(i + 1, len(self.session.setlist)) if not self.session.setlist[k].played), None)
+        return next((k for k in range(i + 1, len(self.session.setlist))
+                     if not self.session.setlist[k].played and id(self.session.setlist[k]) not in self._failed), None)
 
     def following(self, i: int) -> int | None:
         """The entry played after entry i (for the UI)."""

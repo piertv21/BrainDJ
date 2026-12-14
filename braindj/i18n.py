@@ -41,6 +41,8 @@ EN: dict[str, str] = {
     "Brano non trovato nella libreria: {path}": "Song not found in the library: {path}",
     "Brano fuori libreria": "Song not in the library",
     "Caricamento fallito: «{title}» sul Deck {deck}": "Loading failed: “{title}” on Deck {deck}",
+    "Caricamento fallito: «{title}» sul Deck {deck}. Passo al brano successivo.":
+        "Loading failed: “{title}” on Deck {deck}. Moving on to the next song.",
     # blocks
     "Crossfader": "Crossfader",
     "Avvia entrante": "Start incoming",

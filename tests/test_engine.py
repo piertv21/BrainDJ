@@ -251,18 +251,19 @@ def test_late_next_song_mixes_as_soon_as_it_is_ready():
     assert sim.pos[1] > 31 and sum("Mix non avviato" in m for m in sim.logs) == 1
 
 
-def test_wrong_song_loaded_raises_alarm_and_never_mixes():
+def test_a_song_that_cannot_be_loaded_is_skipped():
     sim, (a, b, c) = three_songs()
-    sim.engine.set_auto(True)
-    sim.run(until=lambda: sim.engine.state is State.PRELOADING)
-    sim.wrong_load = track("other", length=99.0)
-    sim.pending.clear()
-    sim.pending.append((sim.now + 1, 2, sim.wrong_load))
-    sim.run(until=lambda: sim.engine.alarm is not None)
-    assert sum(isinstance(c, Load) and c.deck == 2 for _, c in sim.sent) == 2  # one retry
-    sim.run(40)
-    assert "d2.play_sync" not in names(sim) and sim.engine.index == 0
-    assert any("Mix non avviato" in m for m in sim.logs)
+    e = sim.engine
+    sim.results[b.search_text] = [track("other", length=99.0)]  # VirtualDJ never finds bravo two
+    e.set_auto(True)
+    sim.run(until=lambda: e.alarm is not None)
+    loads_of = lambda t: sum(isinstance(cmd, Load) and cmd.search_text in (t.search_text, t.plain_search_text)
+                             for _, cmd in sim.sent)
+    assert loads_of(b) == 2 and "successivo" in e.alarm  # one retry, then bravo two is skipped
+    sim.run(until=lambda: e.index == 2 and e.state is State.PLAYING, limit=60)  # alpha one mixes into charlie three
+    assert loads_of(b) == 2 and loads_of(c) == 1
+    e.start(0)  # "Avvia playlist" tries every song again
+    assert e.following(0) == 1
 
 
 def test_returning_to_auto_finds_the_current_track():
