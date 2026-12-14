@@ -527,7 +527,7 @@ class Engine:
             self.foreign = self._to_track
         else:
             self.foreign, self.index = None, self._to
-        if self._queued is not None and self._queued is self.session.setlist[self.index]:
+        if any(x is self._queued for x in self.session.setlist[self.index:self.index + 1]):  # the setlist may be empty now
             self._queued = None
         self.cur_deck = 3 - o
         self.state = State.PLAYING

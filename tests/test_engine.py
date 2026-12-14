@@ -899,3 +899,15 @@ def test_a_new_start_cue_for_the_song_already_loaded_only_moves_it():
     sim.run(until=lambda: e.state is State.READY, limit=2)
     assert sum(isinstance(cmd, Load) for _, cmd in sim.sent) == loads  # no search typed again
     assert names(sim)[-1] == "d2.goto_cue2" and sim.pos[2] == 30.0
+
+
+def test_clearing_the_setlist_during_a_mix_to_a_chosen_song_does_not_crash():
+    sim, (a, b, c) = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.PLAYING)
+    e.play_next(e.session.setlist[2])  # "Riproduci playlist da qui" on charlie three
+    sim.run(until=lambda: e.state is State.TRANSITION)
+    e.session.setlist, e._to = [], None  # what Controller.set_setlist does for "Svuota scaletta"
+    sim.run(until=lambda: e.state is State.PLAYING, limit=10)
+    assert e.foreign is not None  # the song coming in plays on
