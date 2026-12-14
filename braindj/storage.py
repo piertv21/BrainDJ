@@ -1,6 +1,7 @@
 """Atomic JSON persistence for the session and user profiles (no Qt)."""
 import json
 import os
+import shutil
 import time
 from pathlib import Path
 
@@ -10,11 +11,32 @@ from .model import Session, _make
 from .profiles import Profile
 
 
+recovered: list[Path] = []  # corrupt files this run set aside (the UI tells the user where they are)
+BACKUP_DAYS = 5
+
+
 def save_json(path: Path, data: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_name(path.name + ".tmp")
-    tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False), encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, indent=2, ensure_ascii=False))
+        f.flush()
+        os.fsync(f.fileno())  # on disk before the swap: a power cut must not leave an empty file
     os.replace(tmp, path)
+
+
+def daily_backup(folder: Path, *paths: Path, keep: int = BACKUP_DAYS) -> None:
+    """A copy of each file as folder/<name>-<YYYYMMDD>, the first time it runs each day; the last `keep` days stay."""
+    day = time.strftime("%Y%m%d")
+    for path in paths:
+        if not path.exists():
+            continue
+        folder.mkdir(parents=True, exist_ok=True)
+        dest = folder / f"{path.stem}-{day}{path.suffix}"
+        if not dest.exists():
+            shutil.copy2(path, dest)
+        for old in sorted(folder.glob(f"{path.stem}-*{path.suffix}"))[:-keep]:
+            old.unlink()
 
 
 def load_json(path: Path, parse, default):
@@ -24,7 +46,9 @@ def load_json(path: Path, parse, default):
     except FileNotFoundError:
         return default()
     except (ValueError, KeyError, TypeError, AttributeError):  # JSONDecodeError and UnicodeDecodeError are ValueErrors
-        os.replace(path, path.with_name(f"{path.stem}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}{path.suffix}"))
+        backup = path.with_name(f"{path.stem}.corrupt-{time.strftime('%Y%m%d-%H%M%S')}{path.suffix}")
+        os.replace(path, backup)
+        recovered.append(backup)
         return default()
 
 

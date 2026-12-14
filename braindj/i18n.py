@@ -461,4 +461,10 @@ EN: dict[str, str] = {
     "Tolgo «{title}» dalla scaletta? La sua transizione andrà persa.":
         "Remove “{title}” from the setlist? Its transition will be lost.",
     "Rimuovi": "Remove",
+    # startup
+    "File danneggiato": "Damaged file",
+    "Non riesco a leggere questi file, li ho messi da parte senza cancellarli:\n{files}\n\n"
+    "Le copie dei giorni precedenti sono in {folder}.":
+        "I cannot read these files, so I set them aside without deleting them:\n{files}\n\n"
+        "The copies of the previous days are in {folder}.",
 }

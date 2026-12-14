@@ -74,3 +74,26 @@ def test_import_rejects_invalid_files(tmp_path, text):
     with pytest.raises(ValueError):
         import_all(p)
     assert p.read_text(encoding="utf-8") == text  # left as it was, not backed up like a corrupt session
+
+
+def test_a_corrupt_file_is_reported(tmp_path):
+    from braindj import storage
+    p = tmp_path / "session.json"
+    p.write_text("{not json", encoding="utf-8")
+    storage.recovered.clear()
+    load_session(p)
+    assert len(storage.recovered) == 1 and storage.recovered[0].read_text() == "{not json"
+
+
+def test_daily_backups_keep_the_last_days(tmp_path, monkeypatch):
+    from braindj import storage
+    session, folder = tmp_path / "session.json", tmp_path / "backups"
+    for day in range(1, 9):
+        session.write_text(f"day {day}", encoding="utf-8")
+        monkeypatch.setattr(storage.time, "strftime", lambda fmt, day=day: f"202612{day:02d}")
+        storage.daily_backup(folder, session, tmp_path / "missing.json")
+        session.write_text("later the same day", encoding="utf-8")
+        storage.daily_backup(folder, session)  # a restart the same day keeps the first copy
+    kept = sorted(f.name for f in folder.iterdir())
+    assert kept == [f"session-202612{d:02d}.json" for d in range(4, 9)]
+    assert (folder / "session-20261208.json").read_text(encoding="utf-8") == "day 8"

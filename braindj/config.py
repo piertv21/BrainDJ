@@ -25,6 +25,7 @@ DATA_DIR = LOCALAPPDATA / "BrainDJ"
 SESSION_PATH = DATA_DIR / "session.json"
 PROFILES_PATH = DATA_DIR / "profiles.json"
 LOG_PATH = DATA_DIR / "braindj.log"
+BACKUP_DIR = DATA_DIR / "backups"  # a copy of session.json and profiles.json per day (storage.daily_backup)
 
 OS2L_PORT = 7700
 KEY_INTERVAL_S = 0.0  # gap between two commands sent to VirtualDJ (the key delays are enough)

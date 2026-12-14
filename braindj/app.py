@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QObject, Qt, QTimer, QTranslator, Signal
 from PySide6.QtGui import QFontDatabase, QIcon
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMessageBox
 
 from braindj import config, i18n, storage
 from braindj.engine import Engine, Load
@@ -389,6 +389,10 @@ def main() -> None:
         from braindj import updater
         threading.Thread(target=updater.cleanup, args=(Path(sys.executable),), name="cleanup", daemon=True).start()
     first_run = not config.SESSION_PATH.exists()
+    try:
+        storage.daily_backup(config.BACKUP_DIR, config.SESSION_PATH, config.PROFILES_PATH)
+    except OSError:
+        log.exception("Backup giornaliero non riuscito")
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise
     system = (QLocale.system().uiLanguages() or [QLocale.system().name()])[0]  # Windows display language first
@@ -401,6 +405,11 @@ def main() -> None:
     ctl = Controller(session, storage.load_profiles(), AhkBridge())
     win = MainWindow(ctl)
     win.show()
+    if storage.recovered:  # set aside, not lost: say where, or an empty setlist would look like everything is gone
+        QTimer.singleShot(0, lambda: QMessageBox.warning(win, i18n.tr("File danneggiato"), i18n.tr(
+            "Non riesco a leggere questi file, li ho messi da parte senza cancellarli:\n{files}\n\n"
+            "Le copie dei giorni precedenti sono in {folder}.",
+            files="\n".join(str(p) for p in storage.recovered), folder=config.BACKUP_DIR)))
     mapper = config.VDJ_MAPPERS / MAPPER_NAME
     # an update changed the shortcuts or the telemetry: the old mapper would feed the engine wrong values
     stale = mapper.exists() and mapper.read_bytes() != render_mapper().encode("utf-8")
