@@ -60,17 +60,17 @@ def test_search_matches_all_words():
     assert search(LIB, "zzz") == []
 
 
-def test_search_text_strips_punctuation_and_q():
+def test_search_text_strips_punctuation():
     t = Track("x.mp3", "Qué Bonito (feat. Ana) - Remix", "Quevedo", 100.0, None, None, (), None)
-    assert t.search_text == "u bonito feat. ana remix"  # "qué": q dropped, é cannot be typed; "uevedo" left out
-    assert t.plain_search_text == "u bonito feat ana remix"
+    assert t.search_text == "qu bonito feat. ana remix quevedo"  # é cannot be typed
+    assert t.plain_search_text == "qu bonito feat ana remix quevedo"
     assert Track("x.ogg", "DÉSOLÉE", "ANNA", 1.0, None, None, (), None).search_text == "d sol e anna"
 
 
 def test_search_text_puts_the_title_first_and_skips_mangled_or_repeated_artists():
     t = Track("x.mp3", "50 BRIVIDI (MATTEO LELLI MASHUP)", "Guè Pequeno， Lùnapop， Matteo Lelli", 1.0, None, None, (),
               None)
-    assert t.search_text == "50 brividi matteo lelli mashup"
+    assert t.search_text == "50 brividi matteo lelli mashup pequeno"
 
 
 def test_search_text_keeps_symbols_inside_words():
