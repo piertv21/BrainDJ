@@ -461,6 +461,7 @@ EN: dict[str, str] = {
     "Tolgo «{title}» dalla scaletta? La sua transizione andrà persa.":
         "Remove “{title}” from the setlist? Its transition will be lost.",
     "Rimuovi": "Remove",
+    "Errore interno di BrainDJ: i dettagli sono in braindj.log": "BrainDJ internal error: the details are in braindj.log",
     # startup
     "BrainDJ è già aperto: usa la finestra che c'è già.": "BrainDJ is already open: use the window that is there.",
     "La porta {port} è occupata da un altro programma: BrainDJ non riceve lo stato di VirtualDJ e non può "

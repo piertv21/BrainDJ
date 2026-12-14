@@ -6,6 +6,7 @@ import subprocess
 import sys
 import threading
 import time
+import traceback
 from pathlib import Path
 
 from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QObject, Qt, QTimer, QTranslator, Signal
@@ -149,7 +150,12 @@ class Controller(QObject):
 
     def _on_tick(self) -> None:
         now = time.monotonic()
-        for cmd in self.engine.tick(now):
+        try:
+            cmds = self.engine.tick(now)
+        except Exception:  # a bug must not freeze the mix in silence: log it and show it
+            log_unhandled(*sys.exc_info())
+            self.engine.alarm, cmds = i18n.tr("Errore interno di BrainDJ: i dettagli sono in braindj.log"), []
+        for cmd in cmds:
             self._send(cmd)
         if self.recorder:
             self.recorder.tick(self.engine.decks)
@@ -344,6 +350,18 @@ class Controller(QObject):
             self.bridge.close()
 
 
+_logged: set[tuple] = set()
+
+
+def log_unhandled(kind, value, tb) -> None:
+    """The exe has no console: an unhandled error goes to braindj.log, once per place (a slot that fails at every
+    tick would flood it)."""
+    key = (kind, *(f"{f.filename}:{f.lineno}" for f in traceback.extract_tb(tb)[-1:]))
+    if key not in _logged:
+        _logged.add(key)
+        log.error("Errore non gestito", exc_info=(kind, value, tb))
+
+
 def setup_logging() -> None:
     """The `braindj` loggers write to braindj.log (there is no log view in the window)."""
     root = logging.getLogger("braindj")
@@ -353,6 +371,8 @@ def setup_logging() -> None:
     fh = logging.handlers.RotatingFileHandler(config.LOG_PATH, maxBytes=1_000_000, backupCount=3, encoding="utf-8")
     fh.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(name)s %(message)s"))
     root.addHandler(fh)
+    sys.excepthook = log_unhandled  # Qt slots included: PySide hands their errors to it
+    threading.excepthook = lambda a: log_unhandled(a.exc_type, a.exc_value, a.exc_traceback)
 
 
 def single_instance(wait_ms: int = 5000) -> QLockFile | None:

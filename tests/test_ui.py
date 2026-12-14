@@ -837,3 +837,18 @@ def test_a_second_braindj_does_not_start(tmp_path, monkeypatch):
     assert first is not None and app.single_instance(wait_ms=0) is None
     first.unlock()  # closed (or restarting): the next one starts
     assert app.single_instance(wait_ms=0) is not None
+
+
+def test_an_engine_error_is_logged_once_and_shown(window, monkeypatch, caplog):
+    import logging
+    ctl = window.ctl
+
+    def broken(now):
+        raise RuntimeError("bug")
+
+    monkeypatch.setattr(ctl.engine, "tick", broken)
+    with caplog.at_level(logging.ERROR, logger="braindj"):
+        for _ in range(3):
+            ctl._on_tick()
+    assert ctl.engine.alarm and "braindj.log" in ctl.engine.alarm
+    assert [r.message for r in caplog.records].count("Errore non gestito") == 1
