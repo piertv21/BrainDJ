@@ -32,6 +32,7 @@ SYNC_LEAD_BEATS = 0.5  # play_sync waits for the next beat: send it this early, 
 NEXT_RESULT_TIMEOUT_S = 3.5  # after load_next (no typing): two slow telemetry samples to see the song
 MAX_RESULTS = 10  # search results tried before typing the search again
 SAMPLE_WINDOW = 8  # positions kept for the estimate (~1.6 s): a sample stuck in VirtualDJ's OS2L queue arrives late
+SONG_END_S = 1.0  # a deck stopped this close to its song's end has finished (VirtualDJ stops it there)
 
 
 class State(Enum):
@@ -425,6 +426,11 @@ class Engine:
         d = self.decks[self.cur_deck]
         if nxt and self.preview and self.state is State.READY and not self._preview_armed:
             out += self._preview_rewind(now)
+            return
+        if (nxt and self.state is State.READY and not self.preview and not d.playing and d.length
+                and d.pos is not None and d.pos >= d.length - SONG_END_S):
+            self.log("Il brano in onda è finito prima del mix: parte subito il prossimo")  # else silence
+            self._begin_transition(now, out)
             return
         if not nxt or not d.playing or now < self._hold_until or self._landing_pending(now):
             return

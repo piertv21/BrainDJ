@@ -29,7 +29,9 @@ def entry(t, profile="quick_mix", **start):
 class Sim:
     """Minimal VirtualDJ: executes the command names the engine returns and reports telemetry back."""
 
-    def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5, key_lag=0.0, quantize=False, late=0.0):
+    def __init__(self, tracks, entries, wrong_load=None, load_delay=1.5, key_lag=0.0, quantize=False, late=0.0,
+                 stop_at_end=False):
+        self.stop_at_end = stop_at_end  # VirtualDJ stops a deck at the end of its song
         self.tracks = {**{t.plain_search_text: t for t in tracks}, **{t.search_text: t for t in tracks}}
         self.results: dict[str, list] = {}  # typed search -> what VirtualDJ lists (default: the song alone)
         self._listed, self._row = [], 0
@@ -99,6 +101,8 @@ class Sim:
         for n in (1, 2):
             if self.playing[n]:
                 self.pos[n] += TICK
+                if self.stop_at_end and self.loaded[n] and self.pos[n] >= self.loaded[n].length:
+                    self.playing[n], self.pos[n] = False, self.loaded[n].length
         while self.keys and self.keys[0][0] <= self.now:
             self._apply(self.keys.pop(0)[1])
         for n, beat_pos in list(self.sync_at.items()):
@@ -850,3 +854,14 @@ def test_manual_drops_a_start_that_never_began():
     sim.run(3)
     assert "d1.pause" not in names(sim)[sent:] and sim.playing[1]
     assert e.index == 1 and e.cur_deck == 1 and e.state is not State.IDLE  # it follows the song on air
+
+
+def test_next_song_starts_when_the_one_on_air_ends_before_it_is_ready():
+    sim, (a, b, c) = three_songs(load_delay=3.0, stop_at_end=True)
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.PRELOADING)
+    sim.pos[1] = a.length - 1.0  # a seek near the end while the next song is still loading
+    sim.run(until=lambda: e.index == 1 and e.state is State.PLAYING, limit=15)
+    assert sim.playing[2] and not sim.playing[1]
+    assert any("finito prima del mix" in m for m in sim.logs)
