@@ -237,9 +237,9 @@ def test_clear_setlist_asks_first(window, monkeypatch):
     assert window.setlist.model.rowCount() == 0
 
 
-def test_setlist_locks_the_row_on_air_and_shows_the_default_mix(window):
+def test_setlist_locks_the_row_on_air_and_shows_the_default_mix(window, monkeypatch):
     from braindj.engine import State
-    from braindj.ui import setlist as S
+    from braindj.ui import setlist as S, theme
     e = window.ctl.engine
     window.refresh()
     labels = {p.id: p.label for p in window.ctl.all_profiles().values()}
@@ -251,6 +251,11 @@ def test_setlist_locks_the_row_on_air_and_shows_the_default_mix(window):
     assert locked(1) and not locked(0)
     window.setlist._clicked(window.setlist.model.index(1, S.TRASH))  # the row on air stays
     assert len(window.ctl.session.setlist) == 3
+    asked = []
+    monkeypatch.setattr(theme, "confirm", lambda *a, **k: asked.append(a[2]) or False)
+    window.setlist._clicked(window.setlist.model.index(0, S.TRASH))  # asked first: Cancel keeps it
+    assert len(window.ctl.session.setlist) == 3 and len(asked) == 1
+    monkeypatch.setattr(theme, "confirm", lambda *a, **k: True)
     window.setlist._clicked(window.setlist.model.index(0, S.TRASH))
     assert len(window.ctl.session.setlist) == 2
     e.state = State.IDLE
@@ -678,6 +683,7 @@ def test_profiles_are_the_users_to_rename_update_and_delete(window):
 
 def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
+    from braindj.ui import theme
     ctl, s = window.ctl, window.ctl.session
     ed = window.editor
     window.refresh()
@@ -687,6 +693,7 @@ def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
     assert tr.profile == pid and not ed.save.isHidden() and not ed.save_song.isHidden()
     answers = []
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers.pop(0))
+    monkeypatch.setattr(theme, "confirm", lambda *a, **k: answers.pop(0) == QMessageBox.Yes)
     answers.append(QMessageBox.No)  # another pill while dirty: asked, No = stay
     other = next(p for p in ctl.user_profiles if p != pid)
     ed._pick_profile(other)
@@ -723,13 +730,14 @@ def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
 
 def test_another_setlist_row_asks_before_dropping_unsaved_edits(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
+    from braindj.ui import theme
     table, ed = window.setlist.table, window.editor
     table.selectRow(0)
     window.refresh()
     tr = ed.entry.transition
     ed._add("wait")
     answers = [QMessageBox.No]
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers.pop(0))
+    monkeypatch.setattr(theme, "confirm", lambda *a, **k: answers.pop(0) == QMessageBox.Yes)
     table.selectRow(2)  # the edited transition (row 1's) would go out of sight
     QApplication.processEvents()
     assert window.setlist.selected_row() == 0 and tr.blocks[-1].type == "wait" and not answers
@@ -771,13 +779,14 @@ def test_add_tracks_dialog_ticks_once_per_click_on_the_box_or_the_row(window):
 
 def test_staying_on_unsaved_edits_goes_back_to_the_shown_row_even_with_none_selected(window, monkeypatch):
     from PySide6.QtWidgets import QMessageBox
+    from braindj.ui import theme
     table, ed = window.setlist.table, window.editor
     table.clearSelection()
     table.setCurrentIndex(table.model().index(-1, 0))
     window.refresh()
     assert window.setlist.selected_row() is None and ed.entry is window.ctl.session.setlist[0]
     ed._add("wait")
-    monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: QMessageBox.No)
+    monkeypatch.setattr(theme, "confirm", lambda *a, **k: False)
     table.selectRow(2)
     QApplication.processEvents()
     assert window.setlist.selected_row() == 0 and ed.entry.transition.blocks[-1].type == "wait"

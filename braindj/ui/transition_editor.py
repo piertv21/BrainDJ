@@ -432,11 +432,8 @@ class TransitionEditor(QFrame):
                 if tr.profile != CUSTOM else
                 i18n.tr("Hai modificato «{name}» senza salvare. Vuoi annullare le modifiche?\n\n"
                         "Per tenerle, premi «Continua a modificare» e poi «Salva».", name=self._pill_label()))
-        box = QMessageBox(QMessageBox.Warning, i18n.tr("Modifiche non salvate"), text, parent=self)
-        drop = box.addButton(i18n.tr("Annulla modifiche"), QMessageBox.DestructiveRole)
-        box.setDefaultButton(box.addButton(i18n.tr("Continua a modificare"), QMessageBox.RejectRole))
-        box.exec()
-        return box.clickedButton() is drop
+        return theme.confirm(self, i18n.tr("Modifiche non salvate"), text, i18n.tr("Annulla modifiche"),
+                             i18n.tr("Continua a modificare"), QMessageBox.Warning)
 
     def revert(self) -> None:
         """Back to the saved version of the pill in use."""

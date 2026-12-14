@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QPointF, Qt
 from PySide6.QtGui import QColor, QImage, QPainter, QPolygonF
+from PySide6.QtWidgets import QMessageBox
 
 TOKENS = {
     "dark": dict(bg="#0f1115", panel="#171a21", card="#1b1f27", border="#2a2f3a", text="#e8eaf0",
@@ -151,6 +152,15 @@ QScrollBar::add-page, QScrollBar::sub-page {{ background: transparent; }}
 
 def cue_color(num: int) -> str:
     return CUE_COLORS[num - 1] if 1 <= num <= len(CUE_COLORS) else tok("muted")
+
+
+def confirm(parent, title: str, text: str, yes: str, no: str, icon=QMessageBox.Question) -> bool:
+    """A question with named buttons (not Yes/No); `no` is the default. True = `yes` clicked."""
+    box = QMessageBox(icon, title, text, parent=parent)
+    ok = box.addButton(yes, QMessageBox.DestructiveRole)
+    box.setDefaultButton(box.addButton(no, QMessageBox.RejectRole))
+    box.exec()
+    return box.clickedButton() is ok
 
 
 def set_badge(label, text: str, kind: str) -> None:

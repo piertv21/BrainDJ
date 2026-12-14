@@ -225,15 +225,12 @@ class MainWindow(QMainWindow):
             return
         entry = entries[rows[0]]
         t = self.ctl.engine.library.get(entry.path)
-        box = QMessageBox(QMessageBox.Question, tr("Rimuovi brano"),
-                          tr("Tolgo «{title}» dalla scaletta? La sua transizione andrà persa.",
-                             title=t.title if t else Path(entry.path).stem), parent=self)
-        remove = box.addButton(tr("Rimuovi"), QMessageBox.DestructiveRole)
-        box.setDefaultButton(box.addButton(tr("Annulla"), QMessageBox.RejectRole))
-        box.exec()
+        if not theme.confirm(self, tr("Rimuovi brano"), tr("Tolgo «{title}» dalla scaletta? La sua transizione andrà persa.",
+                             title=t.title if t else Path(entry.path).stem), tr("Rimuovi"), tr("Annulla")):
+            return
         # the setlist may have changed while the question was open: remove that entry, wherever it is now
         row = next((i for i, e in enumerate(self.ctl.session.setlist) if e is entry), -1)
-        if box.clickedButton() is remove and row >= 0:
+        if row >= 0:
             self.ctl.remove_rows([row])
 
     def _import_playlist(self) -> None:
