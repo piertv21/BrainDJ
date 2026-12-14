@@ -21,6 +21,13 @@ def test_skips_noise_between_messages():
     assert parser.feed(b',"id":3,"param":0}') == [{"evt": "cmd", "id": 3, "param": 0}]
 
 
+
+def test_a_broken_message_does_not_hold_the_next_ones():
+    parser = Os2lParser()
+    assert parser.feed(b'{"evt":"cmd","id":1,"param":-nan(ind)}{"evt":"cmd","id":2,"param":5}') == [
+        {"evt": "cmd", "id": 2, "param": 5}]
+    assert parser.feed(b'{"evt":"cmd","id":2,"param":6}') == [{"evt": "cmd", "id": 2, "param": 6}]
+
 def test_server_receives_messages_and_survives_handler_errors():
     import socket
     import threading

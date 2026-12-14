@@ -41,7 +41,9 @@ class Os2lParser:
             try:
                 obj, end = self._json.raw_decode(self._buf, start)
             except json.JSONDecodeError:
-                if len(self._buf) - start > _MAX_BUFFER:  # garbage, not an incomplete message
+                # OS2L messages are flat objects: a "{" after this one means it is broken (e.g. a NaN printed as
+                # -nan(ind)), not incomplete; waiting for more data would hold every message behind it
+                if self._buf.find("{", start + 1) >= 0 or len(self._buf) - start > _MAX_BUFFER:
                     self._buf = self._buf[start + 1:]
                     continue
                 self._buf = self._buf[start:]
