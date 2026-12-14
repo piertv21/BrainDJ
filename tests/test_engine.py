@@ -160,9 +160,9 @@ def test_auto_plays_the_whole_setlist():
     assert "d2.play_sync" in cmds and "d1.pause" in cmds and "d2.pause" not in cmds[:cmds.index("d1.pause")]
     assert sim.engine.cur_deck == 1 and sim.xf == 0  # two swaps: back on deck 1, crossfader on its side
     loads = [c for _, c in sim.sent if isinstance(c, Load)]
-    assert [(l.deck, l.search_text) for l in loads] == [(1, "artist alpha one"), (2, "artist bravo two"),
-                                                         (2, "artist charlie three")][:1] + [
-        (2, "artist bravo two"), (1, "artist charlie three")]
+    assert [(l.deck, l.search_text) for l in loads] == [(1, "alpha one artist"), (2, "bravo two artist"),
+                                                         (2, "charlie three artist")][:1] + [
+        (2, "bravo two artist"), (1, "charlie three artist")]
 
 
 def test_transition_starts_at_the_end_cue():
@@ -783,7 +783,7 @@ def test_play_next_on_the_song_on_air_continues_from_it():
 
 def test_a_wrong_first_search_result_steps_to_the_next_ones():
     sim, (a, b, c) = three_songs()
-    other = track("bravo two remix")  # holds every word of "artist bravo two": listed first
+    other = track("bravo two remix")  # holds every word of "bravo two artist": listed first
     sim.library[other.path] = other
     sim.results[b.search_text] = [other, b]
     sim.engine.set_auto(True)
@@ -806,11 +806,11 @@ def test_a_song_listed_twice_on_the_free_deck_is_the_chosen_first_row():
 def test_a_song_found_only_without_symbols_loads_on_the_second_search():
     a, b = track("alpha one"), Track("C:\\S&M.mp3", "S&M", "Rihanna", 41.0, 120.0, None, (), None)
     sim = Sim([a, b], [entry(a), Entry(b.path)])
-    sim.results[b.search_text] = [a]  # VirtualDJ found nothing useful for "rihanna s&m"
+    sim.results[b.search_text] = [a]  # VirtualDJ found nothing useful for "s&m rihanna"
     sim.engine.set_auto(True)
     sim.run(until=lambda: sim.engine.state is State.READY)
     loads = [x.search_text for _, x in sim.sent if isinstance(x, Load) and x.deck == 2]
-    assert loads == ["rihanna s&m", "rihanna s m"] and sim.loaded[2] == b
+    assert loads == ["s&m rihanna", "s m rihanna"] and sim.loaded[2] == b
 
 
 def test_wait_block_delays_the_ramp_after_it():

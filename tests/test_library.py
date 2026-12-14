@@ -62,15 +62,21 @@ def test_search_matches_all_words():
 
 def test_search_text_strips_punctuation_and_q():
     t = Track("x.mp3", "Qué Bonito (feat. Ana) - Remix", "Quevedo", 100.0, None, None, (), None)
-    assert t.search_text == "uevedo u bonito feat. ana remix"  # "qué": q dropped, é cannot be typed
-    assert t.plain_search_text == "uevedo u bonito feat ana remix"
-    assert Track("x.ogg", "DÉSOLÉE", "ANNA", 1.0, None, None, (), None).search_text == "anna d sol e"
+    assert t.search_text == "u bonito feat. ana remix"  # "qué": q dropped, é cannot be typed; "uevedo" left out
+    assert t.plain_search_text == "u bonito feat ana remix"
+    assert Track("x.ogg", "DÉSOLÉE", "ANNA", 1.0, None, None, (), None).search_text == "d sol e anna"
+
+
+def test_search_text_puts_the_title_first_and_skips_mangled_or_repeated_artists():
+    t = Track("x.mp3", "50 BRIVIDI (MATTEO LELLI MASHUP)", "Guè Pequeno， Lùnapop， Matteo Lelli", 1.0, None, None, (),
+              None)
+    assert t.search_text == "50 brividi matteo lelli mashup"
 
 
 def test_search_text_keeps_symbols_inside_words():
     t = Track("S&M - Rihanna.m4a", "S&M", "Rihanna", 100.0, None, None, (), None)
-    assert (t.search_text, t.plain_search_text) == ("rihanna s&m", "rihanna s m")
-    assert Track("x.mp3", "Don't Stop & Go", "P!nk", 1.0, None, None, (), None).search_text == "p!nk don't stop go"
+    assert (t.search_text, t.plain_search_text) == ("s&m rihanna", "s m rihanna")
+    assert Track("x.mp3", "Don't Stop & Go", "P!nk", 1.0, None, None, (), None).search_text == "don't stop go p!nk"
 
 
 def test_search_results_counts_the_songs_holding_every_word():

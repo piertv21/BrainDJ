@@ -55,19 +55,29 @@ class Track:
         It is typed as plain key presses (VirtualDJ ignores WM_CHAR text), so: lowercase ASCII letters, digits and
         SEARCH_KEEP inside words; other punctuation and accented letters become spaces ("désolée" -> "d sol e", still
         pieces of the title), and 'q' is dropped because a keyboard mapping may bind Q to an action (an echo effect).
+        The title comes first; artist words follow only when they can be typed whole and are not in the title yet
+        (fragments such as "pe ueno" for "Pequeno" made VirtualDJ find nothing).
         """
-        return _search_words(f"{self.artist} {self.title}", SEARCH_KEEP)
+        return self._search(SEARCH_KEEP)
 
     @property
     def plain_search_text(self) -> str:
         """search_text with letters and digits only: the fallback if VirtualDJ mishandles a symbol."""
-        return _search_words(f"{self.artist} {self.title}", "")
+        return self._search("")
+
+    def _search(self, keep: str) -> str:
+        words = _search_words(self.title, keep)
+        for w in self.artist.lower().split():
+            w = w.strip(",;&()[]-，")
+            if "q" not in w and all(c.isascii() for c in w):
+                words += [x for x in _search_words(w, keep) if x not in words]
+        return " ".join(words)
 
 
-def _search_words(text: str, keep: str) -> str:
+def _search_words(text: str, keep: str) -> list[str]:
     text = "".join(c if (c.isalnum() and c.isascii()) or c in keep else " " for c in text.lower())
     words = (w.replace("q", "") for w in text.split())
-    return " ".join(w for w in words if any(c.isalnum() for c in w))
+    return [w for w in words if any(c.isalnum() for c in w)]
 
 
 def search_results(text: str, library: dict[str, "Track"]) -> int:
