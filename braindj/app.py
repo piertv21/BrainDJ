@@ -297,12 +297,11 @@ class Controller(QObject):
             index = next((i for i, x in enumerate(self.session.setlist) if not x.played), 0)
         if self.engine.preview:  # the setlist plays on, it does not loop one transition
             self.engine.set_preview(None)
+        self.set_auto(True)  # like the switch: it also ends a recording, which must not catch BrainDJ's own commands
         if any(d.playing for d in self.engine.decks.values()) and index < len(self.session.setlist):
             self.engine.play_next(self.session.setlist[index])
         else:
             self.engine.start(index, from_song_start)
-        self.session.auto_mode = True
-        self.save_soon()
 
     def set_setlist(self, entries: list[Entry]) -> None:
         """New order/content: the engine keeps following the entry that is currently playing."""

@@ -852,3 +852,11 @@ def test_an_engine_error_is_logged_once_and_shown(window, monkeypatch, caplog):
             ctl._on_tick()
     assert ctl.engine.alarm and "braindj.log" in ctl.engine.alarm
     assert [r.message for r in caplog.records].count("Errore non gestito") == 1
+
+
+def test_start_playlist_ends_a_recording(window):
+    from braindj.recorder import Recorder
+    ctl = window.ctl
+    ctl.recorder = Recorder(1, 0.0)
+    ctl.play_setlist()
+    assert ctl.recorder is None and ctl.engine.auto and ctl.session.auto_mode
