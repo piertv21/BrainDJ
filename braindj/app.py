@@ -404,8 +404,11 @@ def main() -> None:
     mapper = config.VDJ_MAPPERS / MAPPER_NAME
     # an update changed the shortcuts or the telemetry: the old mapper would feed the engine wrong values
     stale = mapper.exists() and mapper.read_bytes() != render_mapper().encode("utf-8")
-    if first_run or stale:
+    if first_run:
         win.open_wizard()
+    elif stale:
+        from braindj.ui.wizard import offer_mapper_update
+        QTimer.singleShot(0, lambda: offer_mapper_update(win))  # inside the event loop, over the shown window
     code = app.exec()
     if _restart:
         _relaunch()

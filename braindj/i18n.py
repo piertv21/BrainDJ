@@ -312,6 +312,18 @@ EN: dict[str, str] = {
         "2. Press <b>Install mapping</b>.<br>3. Open VirtualDJ → Settings → Controllers → <b>KEYBOARD</b> and "
         "pick the <b>BrainDJ</b> mapping.",
     "Installa mappatura": "Install mapping",
+    "Mappatura di VirtualDJ da aggiornare": "VirtualDJ mapping needs an update",
+    "Questa versione di BrainDJ usa una nuova mappatura della tastiera di VirtualDJ, ma in VirtualDJ c'è ancora "
+    "quella vecchia.\n\nFinché non la aggiorni, alcuni comandi possono non arrivare o fare la cosa sbagliata e le "
+    "nuove funzioni di BrainDJ non funzionano.\n\nChiudi VirtualDJ, premi «Aggiorna mappatura» e poi riapri "
+    "VirtualDJ: la mappatura BrainDJ resta quella scelta, non serve selezionarla di nuovo.":
+        "This version of BrainDJ uses a new VirtualDJ keyboard mapping, but VirtualDJ still has the old one.\n\n"
+        "Until you update it, some commands may not arrive or may do the wrong thing, and BrainDJ's new features "
+        "do not work.\n\nClose VirtualDJ, press “Update mapping”, then open VirtualDJ again: the BrainDJ mapping stays "
+        "selected, no need to choose it again.",
+    "Aggiorna mappatura": "Update mapping",
+    "Più tardi": "Later",
+    "Mappatura aggiornata: apri VirtualDJ per usarla.": "Mapping updated: open VirtualDJ to use it.",
     "3 · Opzioni di VirtualDJ": "3 · VirtualDJ options",
     "In VirtualDJ → Impostazioni → <b>Opzioni</b>, cerca ognuna di queste opzioni e impostala così:{table}Le prime "
     "due mandano a BrainDJ lo stato dei deck, le altre fanno trovare alla ricerca i tuoi file invece dei brani in "

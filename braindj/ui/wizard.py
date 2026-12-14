@@ -154,21 +154,45 @@ class SetupWizard(QWizard):
 
     # ---- actions ----
     def _install_mapper(self) -> None:
-        title = tr("Installa mappatura")
-        if QMessageBox.question(self, title, tr("VirtualDJ legge le mappature quando si apre: è chiuso?"),
-                                QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
-            return
-        dest, data = config.VDJ_MAPPERS / MAPPER_NAME, render_mapper().encode("utf-8")
-        if dest.exists() and dest.read_bytes() != data and QMessageBox.question(
-                self, title, tr("Esiste già un file «{name}»: lo sostituisco con quello di questa versione?", name=MAPPER_NAME),
+        dest = config.VDJ_MAPPERS / MAPPER_NAME
+        if dest.exists() and dest.read_bytes() != render_mapper().encode("utf-8") and QMessageBox.question(
+                self, tr("Installa mappatura"),
+                tr("Esiste già un file «{name}»: lo sostituisco con quello di questa versione?", name=MAPPER_NAME),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
             return
-        try:
-            dest.parent.mkdir(parents=True, exist_ok=True)
-            tmp = dest.with_name(dest.name + ".tmp")
-            tmp.write_bytes(data)  # CRLF like VirtualDJ's own mappers, no BOM
-            os.replace(tmp, dest)
-        except OSError as e:
-            QMessageBox.warning(self, title, tr("Non riesco a scrivere in {folder}:\n{error}", folder=dest.parent, error=e))
-            return
+        install_mapper(self)
         self._refresh()
+
+
+def install_mapper(parent) -> bool:
+    """Write this version's keyboard mapper into VirtualDJ's Mappers folder, once VirtualDJ is closed."""
+    title = tr("Installa mappatura")
+    if QMessageBox.question(parent, title, tr("VirtualDJ legge le mappature quando si apre: è chiuso?"),
+                            QMessageBox.Yes | QMessageBox.No, QMessageBox.Yes) != QMessageBox.Yes:
+        return False
+    dest = config.VDJ_MAPPERS / MAPPER_NAME
+    try:
+        dest.parent.mkdir(parents=True, exist_ok=True)
+        tmp = dest.with_name(dest.name + ".tmp")
+        tmp.write_bytes(render_mapper().encode("utf-8"))  # CRLF like VirtualDJ's own mappers, no BOM
+        os.replace(tmp, dest)
+    except OSError as e:
+        QMessageBox.warning(parent, title, tr("Non riesco a scrivere in {folder}:\n{error}", folder=dest.parent, error=e))
+        return False
+    return True
+
+
+def offer_mapper_update(parent) -> None:
+    """After an update that changed the mapper: explain why it matters and install it, instead of the whole guide."""
+    box = QMessageBox(QMessageBox.Warning, tr("Mappatura di VirtualDJ da aggiornare"), tr(
+        "Questa versione di BrainDJ usa una nuova mappatura della tastiera di VirtualDJ, ma in VirtualDJ c'è ancora "
+        "quella vecchia.\n\nFinché non la aggiorni, alcuni comandi possono non arrivare o fare la cosa sbagliata e le "
+        "nuove funzioni di BrainDJ non funzionano.\n\nChiudi VirtualDJ, premi «Aggiorna mappatura» e poi riapri "
+        "VirtualDJ: la mappatura BrainDJ resta quella scelta, non serve selezionarla di nuovo."), parent=parent)
+    update = box.addButton(tr("Aggiorna mappatura"), QMessageBox.AcceptRole)
+    box.addButton(tr("Più tardi"), QMessageBox.RejectRole)
+    box.setDefaultButton(update)
+    box.exec()
+    if box.clickedButton() is update and install_mapper(parent):
+        QMessageBox.information(parent, tr("Mappatura di VirtualDJ da aggiornare"),
+                                tr("Mappatura aggiornata: apri VirtualDJ per usarla."))
