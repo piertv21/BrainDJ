@@ -828,3 +828,12 @@ def test_a_cue_removed_in_virtualdj_stays_chosen_in_the_editor(window):
     assert ed.start_cue.currentData() == 7 and "7" in ed.start_cue.currentText()
     ed.offset.setValue(1.0)  # a touch to the offset keeps the choice
     assert e.transition.start.cue_num == 7 and transition_start(a, e.transition) == 50.0
+
+
+def test_a_second_braindj_does_not_start(tmp_path, monkeypatch):
+    from braindj import app
+    monkeypatch.setattr(config, "DATA_DIR", tmp_path)
+    first = app.single_instance()
+    assert first is not None and app.single_instance(wait_ms=0) is None
+    first.unlock()  # closed (or restarting): the next one starts
+    assert app.single_instance(wait_ms=0) is not None

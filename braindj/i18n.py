@@ -462,6 +462,11 @@ EN: dict[str, str] = {
         "Remove “{title}” from the setlist? Its transition will be lost.",
     "Rimuovi": "Remove",
     # startup
+    "BrainDJ è già aperto: usa la finestra che c'è già.": "BrainDJ is already open: use the window that is there.",
+    "La porta {port} è occupata da un altro programma: BrainDJ non riceve lo stato di VirtualDJ e non può "
+    "mixare. Chiudi quel programma e riapri BrainDJ.":
+        "Port {port} is taken by another program: BrainDJ does not receive VirtualDJ's state and cannot mix. "
+        "Close that program and open BrainDJ again.",
     "File danneggiato": "Damaged file",
     "Non riesco a leggere questi file, li ho messi da parte senza cancellarli:\n{files}\n\n"
     "Le copie dei giorni precedenti sono in {folder}.":

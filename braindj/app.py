@@ -8,7 +8,7 @@ import threading
 import time
 from pathlib import Path
 
-from PySide6.QtCore import QLibraryInfo, QLocale, QObject, Qt, QTimer, QTranslator, Signal
+from PySide6.QtCore import QLibraryInfo, QLocale, QLockFile, QObject, Qt, QTimer, QTranslator, Signal
 from PySide6.QtGui import QFontDatabase, QIcon
 from PySide6.QtWidgets import QApplication, QMessageBox
 
@@ -355,6 +355,13 @@ def setup_logging() -> None:
     root.addHandler(fh)
 
 
+def single_instance(wait_ms: int = 5000) -> QLockFile | None:
+    """This BrainDJ's lock, or None if another one runs (a double click on the slow one-file exe): two would both drive
+    VirtualDJ, and the one closed last would overwrite the other's session. The wait covers a restart."""
+    lock = QLockFile(str(config.DATA_DIR / "braindj.lock"))
+    return lock if lock.tryLock(wait_ms) else None
+
+
 _restart = False
 
 
@@ -385,6 +392,12 @@ def main() -> None:
         QFontDatabase.addApplicationFont(str(font))
     app.setEffectEnabled(Qt.UI_AnimateTooltip, False)  # the roll-in animation showed tooltips as an empty box first
     setup_logging()
+    system = (QLocale.system().uiLanguages() or [QLocale.system().name()])[0]  # Windows display language first
+    lock = single_instance()
+    if lock is None:
+        i18n.set_language(i18n.resolve("system", system))
+        QMessageBox.warning(None, "BrainDJ", i18n.tr("BrainDJ è già aperto: usa la finestra che c'è già."))
+        return
     if config.FROZEN:
         from braindj import updater
         threading.Thread(target=updater.cleanup, args=(Path(sys.executable),), name="cleanup", daemon=True).start()
@@ -395,7 +408,6 @@ def main() -> None:
         log.exception("Backup giornaliero non riuscito")
     session = storage.load_session()
     session.auto_mode = False  # always start in Manual: nothing plays by surprise
-    system = (QLocale.system().uiLanguages() or [QLocale.system().name()])[0]  # Windows display language first
     i18n.set_language(i18n.resolve(session.language, system))
     if not system.lower().startswith(i18n.language()):
         QLocale.setDefault(QLocale(i18n.language()))  # numbers (0.5 / 0,5) follow the chosen language
@@ -405,6 +417,10 @@ def main() -> None:
     ctl = Controller(session, storage.load_profiles(), AhkBridge())
     win = MainWindow(ctl)
     win.show()
+    if ctl.server is None:
+        QTimer.singleShot(0, lambda: QMessageBox.warning(win, "BrainDJ", i18n.tr(
+            "La porta {port} è occupata da un altro programma: BrainDJ non riceve lo stato di VirtualDJ e non può "
+            "mixare. Chiudi quel programma e riapri BrainDJ.", port=config.OS2L_PORT)))
     if storage.recovered:  # set aside, not lost: say where, or an empty setlist would look like everything is gone
         QTimer.singleShot(0, lambda: QMessageBox.warning(win, i18n.tr("File danneggiato"), i18n.tr(
             "Non riesco a leggere questi file, li ho messi da parte senza cancellarli:\n{files}\n\n"
@@ -419,6 +435,7 @@ def main() -> None:
         from braindj.ui.wizard import offer_mapper_update
         QTimer.singleShot(0, lambda: offer_mapper_update(win))  # inside the event loop, over the shown window
     code = app.exec()
+    lock.unlock()
     if _restart:
         _relaunch()
     sys.exit(code)
