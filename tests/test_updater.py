@@ -54,3 +54,17 @@ def test_install_rejects_a_non_exe_and_keeps_the_running_one(tmp_path):
     with pytest.raises(ValueError):
         updater.install(download.as_uri(), exe)
     assert sorted(p.name for p in tmp_path.iterdir()) == ["BrainDJ.exe", "src"] and exe.read_bytes() == b"MZ old"
+
+
+def test_install_rejects_a_download_cut_short_and_keeps_the_running_one(tmp_path, monkeypatch):
+    import io
+
+    class Cut(io.BytesIO):  # the server closed the connection early: http.client returns what came, no error
+        headers = {"Content-Length": "1000"}
+
+    exe = tmp_path / "BrainDJ.exe"
+    exe.write_bytes(b"MZ old")
+    monkeypatch.setattr(updater.urllib.request, "urlopen", lambda req, timeout: Cut(b"MZ" + b"x" * 98))
+    with pytest.raises(ValueError):
+        updater.install("https://x/BrainDJ.exe", exe)
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["BrainDJ.exe"] and exe.read_bytes() == b"MZ old"

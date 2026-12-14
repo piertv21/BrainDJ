@@ -56,6 +56,8 @@ def install(url: str, exe: Path, progress=lambda stage, done, total: None) -> No
                 f.write(chunk)
                 done += len(chunk)
                 progress("download", done, total)
+        if total and done != total:  # http.client does not raise when the server closes early: a cut exe would install
+            raise ValueError(tr("download incompleto ({done} di {total} byte)", done=done, total=total))
         progress("install", 0, INSTALL_STEPS)
         with open(new, "rb") as f:
             if f.read(2) != b"MZ":
