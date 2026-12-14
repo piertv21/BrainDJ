@@ -831,3 +831,22 @@ def test_marking_played_songs_can_be_turned_off():
     sim.run(2)
     assert played(sim) == [False, False, False]
     assert Session.from_dict(Session(mark_played=False).to_dict()).mark_played is False
+
+
+def test_manual_drops_a_start_that_never_began():
+    sim, (a, b, c) = three_songs()
+    e = sim.engine
+    sim.telemetry_on = False  # VirtualDJ not connected yet: "Avvia playlist" waits
+    e.start(0)
+    for _ in range(10):
+        e.tick(sim.now)
+        sim.now += TICK
+    e.set_auto(False)
+    sim.telemetry_on = True
+    sim.loaded[1], sim.playing[1], sim.xf = b, True, 0.0  # the DJ plays a song by hand
+    sim.run(3)
+    sent = len(sim.sent)
+    e.set_auto(True)
+    sim.run(3)
+    assert "d1.pause" not in names(sim)[sent:] and sim.playing[1]
+    assert e.index == 1 and e.cur_deck == 1 and e.state is not State.IDLE  # it follows the song on air

@@ -161,6 +161,8 @@ class Engine:
         self.foreign = None
         if not auto:
             self._queued = None  # the DJ took over: the song chosen as next is forgotten
+            # a start() not begun yet (VirtualDJ silent) must not pause the DJ's music when Automatic comes back
+            self._restart, self._chosen, self._first_cue = False, False, CueRef("start_cue")
         self.log("Modalità automatica" if auto else "Modalità manuale: BrainDJ non invia più nulla")
 
     def set_preview(self, index: int | None) -> None:
