@@ -886,3 +886,16 @@ def test_the_song_on_air_leaving_the_library_does_not_stop_the_engine():
     sim.run(1)
     assert e.countdown(sim.now) is None
     sim.run(until=lambda: e.index == 1 and sim.playing[2], limit=60)  # it plays to its end, then the next one
+
+
+def test_a_new_start_cue_for_the_song_already_loaded_only_moves_it():
+    sim, (a, b, c) = three_songs()
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.READY)
+    loads = sum(isinstance(cmd, Load) for _, cmd in sim.sent)
+    e.session.setlist[0].transition.incoming_cue.cue_num = 2  # the user picks another start cue for bravo two
+    e.on_setlist_changed()
+    sim.run(until=lambda: e.state is State.READY, limit=2)
+    assert sum(isinstance(cmd, Load) for _, cmd in sim.sent) == loads  # no search typed again
+    assert names(sim)[-1] == "d2.goto_cue2" and sim.pos[2] == 30.0

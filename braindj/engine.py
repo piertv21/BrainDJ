@@ -414,11 +414,18 @@ class Engine:
             if not od.playing:
                 tr = self.transition(self.index)
                 # reset: the new song must not inherit EQ/fx, nor the tempo an earlier sync left on the deck
-                out += [f"d{other}.reset", f"d{other}.pitch_reset", Load(other, nxt.search_text)]
-                self._job = _Job(other, nxt, tr.incoming_cue, "preload", now, before=od.length)
+                out += [f"d{other}.reset", f"d{other}.pitch_reset"]
                 self._preloaded = self._next_key()
-                self.state = State.PRELOADING
-                self.log(f"Precarico «{nxt.title}» sul Deck {'AB'[other - 1]}")
+                if any(t.path == nxt.path for t in self._matches(other)):
+                    # already there (a new start cue, a load by hand): typing the search again would only lose time
+                    out.append(self._goto(other, nxt, tr.incoming_cue))
+                    self.state = State.READY
+                    self.log(f"«{nxt.title}» è già sul Deck {'AB'[other - 1]}: lo porto al punto di partenza")
+                else:
+                    out.append(Load(other, nxt.search_text))
+                    self._job = _Job(other, nxt, tr.incoming_cue, "preload", now, before=od.length)
+                    self.state = State.PRELOADING
+                    self.log(f"Precarico «{nxt.title}» sul Deck {'AB'[other - 1]}")
             elif self._inaudible(other):
                 # The old song was left playing by the transition; it is silent now, and VirtualDJ cannot load onto it.
                 out.append(f"d{other}.pause")
