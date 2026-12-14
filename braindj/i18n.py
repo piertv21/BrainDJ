@@ -212,8 +212,10 @@ EN: dict[str, str] = {
     "Mix": "Mix",
     "▶  Avvia playlist": "▶  Start playlist",
     "▶  Riproduci playlist da qui": "▶  Play playlist from here",
-    "Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)":
-        "Switches to Automatic and starts the setlist from the first song (pauses whatever is playing)",
+    "Passa in automatico e fa partire la scaletta dal primo brano non ancora suonato (se un brano è in onda, "
+    "quello arriva subito dopo, mixato)":
+        "Switches to Automatic and starts the setlist from the first song not played yet (with a song on air, "
+        "that one comes right after it, mixed in)",
     "Importa playlist…": "Import playlist…",
     "Aggiunge in fondo alla scaletta le canzoni di un file .txt (una per riga, es. «Artista - Titolo»)":
         "Appends the songs of a .txt file to the setlist (one per line, e.g. “Artist - Title”)",
@@ -348,11 +350,11 @@ EN: dict[str, str] = {
         "version of BrainDJ already contains it; if you run it from source, install "
         "<a href='https://www.autohotkey.com/'>AutoHotkey v2</a> in its default folder.",
     "5 · La scaletta": "5 · The setlist",
-    "Puoi aggiungere i brani dalla card <b>Libreria</b> oppure importarli da un file di testo: un brano per riga, "
+    "Puoi aggiungere i brani con il pulsante <b>+ Aggiungi brano</b> oppure importarli da un file di testo: un brano per riga, "
     "come <code>Artista - Titolo</code> (o il percorso del file). Le righe vuote e quelle che iniziano con "
     "<code>#</code> vengono saltate; BrainDJ ti dice quali righe non ha trovato nella libreria. A ogni brano BrainDJ "
     "dà la transizione predefinita, che poi puoi cambiare.":
-        "You can add songs from the <b>Library</b> card or import them from a text file: one song per line, like "
+        "You can add songs with the <b>+ Add song</b> button or import them from a text file: one song per line, like "
         "<code>Artist - Title</code> (or the file path). Empty lines and lines starting with <code>#</code> are "
         "skipped; BrainDJ tells you which lines it did not find in the library. Each song gets the default "
         "transition, which you can change later.",

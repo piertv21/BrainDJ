@@ -86,7 +86,7 @@ class SetupWizard(QWizard):
                  "<a href='https://www.autohotkey.com/'>AutoHotkey v2</a> nella cartella predefinita."),
                  self._check_ahk),
             Step(tr("5 · La scaletta"),
-                 tr("Puoi aggiungere i brani dalla card <b>Libreria</b> oppure importarli da un file di testo: "
+                 tr("Puoi aggiungere i brani con il pulsante <b>+ Aggiungi brano</b> oppure importarli da un file di testo: "
                  "un brano per riga, come <code>Artista - Titolo</code> (o il percorso del file). Le righe vuote e "
                  "quelle che iniziano con <code>#</code> vengono saltate; BrainDJ ti dice quali righe non ha "
                  "trovato nella libreria. A ogni brano BrainDJ dà la transizione predefinita, che poi puoi "

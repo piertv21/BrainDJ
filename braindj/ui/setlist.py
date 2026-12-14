@@ -106,7 +106,8 @@ class SetlistView(QFrame):
         play = self.play = QPushButton(tr("▶  Avvia playlist"))
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
-        play.setToolTip(tr("Passa in automatico e fa partire la scaletta dal primo brano (mette in pausa ciò che sta suonando)"))
+        play.setToolTip(tr("Passa in automatico e fa partire la scaletta dal primo brano non ancora suonato "
+                           "(se un brano è in onda, quello arriva subito dopo, mixato)"))
         play.clicked.connect(self.play_requested)
         add = QPushButton(tr("+ Aggiungi brano"))
         add.setCursor(Qt.PointingHandCursor)
