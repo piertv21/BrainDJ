@@ -114,7 +114,7 @@ class MainWindow(QMainWindow):
         ed.profile_renamed.connect(ctl.rename_profile)
         ed.profile_updated.connect(ctl.update_profile)
         ed.profile_deleted.connect(ctl.delete_profile)
-        ed.preview_toggled.connect(lambda on: ctl.set_preview(ed.entry if on else None))
+        ed.preview_toggled.connect(self._preview)
         ed.record_toggled.connect(self._record)
         ctl.library_loaded.connect(self._library_loaded)
         ctl.changed.connect(self._force_refresh)
@@ -185,6 +185,15 @@ class MainWindow(QMainWindow):
     def closeEvent(self, ev):
         self.ctl.close()
         super().closeEvent(ev)
+
+    def _preview(self, on: bool) -> None:
+        ctl, ed = self.ctl, self.editor
+        if on and any(d.playing for d in ctl.engine.decks.values()) and not theme.confirm(
+                self, "Preview", tr("Un brano sta suonando: la preview lo interrompe per provare questa transizione. "
+                                    "Continuo?"), tr("Avvia preview"), tr("Annulla"), QMessageBox.Warning):
+            ed.set_previewing(False)
+            return
+        ctl.set_preview(ed.entry if on else None)
 
     def _record(self, on: bool) -> None:
         title = tr("Registra mix")

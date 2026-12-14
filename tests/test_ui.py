@@ -890,3 +890,16 @@ def test_editor_warns_when_no_block_starts_the_incoming_song(window):
     brake = Block("effect", {"deck": "incoming", "effect": "brakestart", "on": True})
     ed.show_entry(Entry(a.path, transition=Transition(blocks=[brake, fade])), a, b, 1, {})
     assert ed.sync_warn.isHidden()
+
+
+def test_preview_asks_before_it_interrupts_a_song_on_air(window, monkeypatch):
+    from braindj.ui import theme
+    ctl, ed, asked = window.ctl, window.editor, []
+    monkeypatch.setattr(theme, "confirm", lambda *a: asked.append(a) or False)
+    ed.show_entry(ctl.session.setlist[0], *[ctl.engine.library[e.path] for e in ctl.session.setlist[:2]], 1, {})
+    ed.preview.click()
+    assert not asked and ctl.engine.preview  # nothing on air: no question
+    ed.preview.click()
+    ctl.engine.decks[1].playing = True
+    ed.preview.click()
+    assert asked and not ctl.engine.preview and not ed.preview.isChecked()

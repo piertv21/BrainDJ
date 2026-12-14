@@ -285,6 +285,9 @@ EN: dict[str, str] = {
         "will start without sync, even if a block asks for it.",
     "Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o il mix finirà su un deck fermo.":
         "No block starts the incoming song: add «Start incoming», or the mix will end on a stopped deck.",
+    "Un brano sta suonando: la preview lo interrompe per provare questa transizione. Continuo?":
+        "A song is playing: the preview interrupts it to try this transition. Go on?",
+    "Avvia preview": "Start preview",
     "Salva come profilo": "Save as profile",
     "Nome del profilo:": "Profile name:",
     # setup wizard
