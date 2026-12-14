@@ -15,7 +15,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 
 from braindj import config, i18n, storage
 from braindj.engine import Engine, Load
-from braindj.library import Track, load_library
+from braindj.library import Track, load_library, relink
 from braindj.model import Entry, Session, Transition
 from dataclasses import replace
 
@@ -35,6 +35,7 @@ class Controller(QObject):
     library_loaded = Signal()
     changed = Signal()  # setlist or session changed: views must rebuild
     calibrated = Signal(object)  # (delay, press) found, or None
+    setlist_report = Signal(str, bool)  # (text, something to fix): the setlist on this PC, shown when it changes
 
     def __init__(self, session: Session, user_profiles: dict[str, Profile], bridge=None, serve: bool = True):
         super().__init__()
@@ -51,6 +52,7 @@ class Controller(QObject):
         self._closed = False
         self._last_msg, self._last_telemetry = float("-inf"), float("-inf")
         self._db_mtime: float | None = None
+        self._reported: tuple | None = None  # the setlist problems last shown
         self.recorder: Recorder | None = None  # a hand-made mix being recorded (Registra)
         self.server = None
         self.message.connect(self._on_message)
@@ -116,21 +118,64 @@ class Controller(QObject):
         if mtime == self._db_mtime:
             return
         self._db_mtime = mtime
+        paths = [e.path for e in self.session.setlist]
 
         def work():
             try:
-                lib = load_library(config.VDJ_DATABASE)
+                found = scan_library(paths)
             except Exception:
                 log.exception("Lettura di database.xml fallita")
                 return
-            QTimer.singleShot(0, self, lambda: self._set_library(lib))  # back to the GUI thread
+            QTimer.singleShot(0, self, lambda: self._set_library(*found))  # back to the GUI thread
 
         threading.Thread(target=work, name="library", daemon=True).start()
 
-    def _set_library(self, lib: dict[str, Track]) -> None:
+    def _set_library(self, lib: dict[str, Track], moved: dict[str, str] | None = None,
+                     missing: set[str] = frozenset()) -> None:
+        """`moved`: setlist paths found under another folder on this PC; `missing`: setlist files not on disk."""
         self.engine.library = lib
         log.info("Libreria: %d brani", len(lib))
+        moved = {k: v for k, v in (moved or {}).items() if any(e.path == k for e in self.session.setlist)}
+        for e in self.session.setlist:
+            if e.path in moved:
+                log.info("Brano ricollegato alla libreria di questo PC: %s -> %s", e.path, moved[e.path])
+                e.path = moved[e.path]
+        if moved:
+            self.save_soon()
+        self._report(moved, missing)
         self.library_loaded.emit()
+
+    def _report(self, moved: dict[str, str], missing: set[str]) -> None:
+        """What to fix in VirtualDJ before playing this setlist here (another PC, music moved): once per change."""
+        lib, entries = self.engine.library, self.session.setlist
+        lost = [Path(e.path).stem for e in entries if e.path not in lib]
+        gone = [lib[e.path].title for e in entries if e.path in missing and e.path in lib]
+        cues = []
+        for i, e in enumerate(entries):
+            t, out = e.transition, lib.get(e.path)
+            nxt = lib.get(entries[i + 1].path) if i + 1 < len(entries) else None
+            if t and out and t.start.cue_num and all(c.num != t.start.cue_num for c in out.cues):
+                cues.append(i18n.tr("«{title}»: cue di uscita {num}", title=out.title, num=t.start.cue_num))
+            if t and nxt and t.incoming_cue.cue_num and all(c.num != t.incoming_cue.cue_num for c in nxt.cues):
+                cues.append(i18n.tr("«{title}»: cue d'ingresso {num}", title=nxt.title, num=t.incoming_cue.cue_num))
+        problems = (tuple(lost), tuple(gone), tuple(cues))
+        if not moved and problems == self._reported:
+            return
+        self._reported = problems
+        if not (moved or any(problems)):
+            return
+
+        def bullets(items, limit=12):
+            more = [i18n.tr("… e altri {n}", n=len(items) - limit)] if len(items) > limit else []
+            return "\n".join(f"• {x}" for x in list(items[:limit]) + more)
+
+        parts = [text + "\n" + bullets(items) for text, items in (
+            (i18n.tr("Ricollegati ai file di questo PC ({n}):", n=len(moved)), [Path(p).stem for p in moved.values()]),
+            (i18n.tr("Non trovati nella libreria di VirtualDJ ({n}):", n=len(lost)), lost),
+            (i18n.tr("File che non esistono su questo PC ({n}):", n=len(gone)), gone),
+            (i18n.tr("Cue usate dalle transizioni che in VirtualDJ non esistono ({n}): l'uscita parte all'orario "
+                     "salvato, l'ingresso dal punto automatico.", n=len(cues)), cues)) if items]
+        self.setlist_report.emit("\n\n".join(parts), any(problems))
 
     # ---- OS2L in, commands out ----
     def _on_connection(self, ok: bool) -> None:
@@ -359,6 +404,13 @@ def log_unhandled(kind, value, tb) -> None:
     if key not in _logged:
         _logged.add(key)
         log.error("Errore non gestito", exc_info=(kind, value, tb))
+
+
+def scan_library(paths: list[str], exists=os.path.exists) -> tuple[dict[str, Track], dict[str, str], set[str]]:
+    """Worker thread: the library, the setlist paths it relinks to this PC's files, and the setlist files not on disk."""
+    lib = load_library(config.VDJ_DATABASE)
+    moved = relink(paths, lib)
+    return lib, moved, {p for p in (moved.get(q, q) for q in paths) if p in lib and not exists(p)}
 
 
 def setup_logging() -> None:

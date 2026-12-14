@@ -462,6 +462,17 @@ EN: dict[str, str] = {
         "Remove “{title}” from the setlist? Its transition will be lost.",
     "Rimuovi": "Remove",
     "Errore interno di BrainDJ: i dettagli sono in braindj.log": "BrainDJ internal error: the details are in braindj.log",
+    "«{title}»: cue di uscita {num}": "“{title}”: exit cue {num}",
+    "«{title}»: cue d'ingresso {num}": "“{title}”: start cue {num}",
+    "… e altri {n}": "… and {n} more",
+    "Ricollegati ai file di questo PC ({n}):": "Linked to this PC's files ({n}):",
+    "Non trovati nella libreria di VirtualDJ ({n}):": "Not found in VirtualDJ's library ({n}):",
+    "File che non esistono su questo PC ({n}):": "Files that do not exist on this PC ({n}):",
+    "Cue usate dalle transizioni che in VirtualDJ non esistono ({n}): l'uscita parte all'orario salvato, "
+    "l'ingresso dal punto automatico.":
+        "Cues used by transitions that do not exist in VirtualDJ ({n}): the exit starts at the saved time, "
+        "the incoming song from its automatic point.",
+    "Controllo della scaletta": "Setlist check",
     # startup
     "BrainDJ è già aperto: usa la finestra che c'è già.": "BrainDJ is already open: use the window that is there.",
     "La porta {port} è occupata da un altro programma: BrainDJ non riceve lo stato di VirtualDJ e non può "

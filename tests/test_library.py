@@ -176,3 +176,16 @@ def test_the_files_own_cover_wins_over_the_cache(tmp_path, monkeypatch):
     song.write_bytes(b"\xff\xfbaudio only")
     library._no_cover.clear()
     assert library.cover(t) == tmp_path / "IT-Rihanna - Rude Boy.jpg"
+
+
+def test_relink_finds_the_same_file_in_this_pcs_library():
+    from braindj.library import relink
+    t = lambda path: Track(path, "t", "a", 100.0, None, None, (), None)
+    lib = {p: t(p) for p in (r"D:\Musica\Party\Song A.mp3", r"D:\Musica\Party\Song B.mp3", r"D:\Musica\Old\Song B.mp3",
+                             r"D:\X\Twin.mp3", r"D:\Y\Twin.mp3", r"C:\Music\Here.mp3")}
+    old = [r"C:\Users\me\Music\Party\song a.MP3",  # another PC: same name, case ignored
+           r"C:\Users\me\Music\Party\Song B.mp3",  # two copies: the one in a "Party" folder
+           r"C:\Users\me\Music\Twin.mp3",  # two copies, nothing tells them apart: left alone
+           r"C:\Users\me\Music\Gone.mp3",  # not in this library
+           r"C:\Music\Here.mp3"]  # already known
+    assert relink(old, lib) == {old[0]: r"D:\Musica\Party\Song A.mp3", old[1]: r"D:\Musica\Party\Song B.mp3"}

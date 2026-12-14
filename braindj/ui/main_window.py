@@ -118,6 +118,8 @@ class MainWindow(QMainWindow):
         ed.record_toggled.connect(self._record)
         ctl.library_loaded.connect(self._library_loaded)
         ctl.changed.connect(self._force_refresh)
+        ctl.setlist_report.connect(lambda text, bad: (QMessageBox.warning if bad else QMessageBox.information)(
+            self, tr("Controllo della scaletta"), text))
         self._apply_theme(ctl.session.theme)
         self.folds.even_headers()  # sizes are right only with the style sheet
         self.timer = QTimer(self, interval=100, timeout=self.refresh)

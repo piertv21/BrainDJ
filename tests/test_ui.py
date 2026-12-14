@@ -860,3 +860,20 @@ def test_start_playlist_ends_a_recording(window):
     ctl.recorder = Recorder(1, 0.0)
     ctl.play_setlist()
     assert ctl.recorder is None and ctl.engine.auto and ctl.session.auto_mode
+
+
+def test_a_backup_from_another_pc_follows_the_songs_and_reports_what_to_fix(window, monkeypatch):
+    from PySide6.QtWidgets import QMessageBox
+    from braindj import app
+    from braindj.model import CueRef, Transition
+    ctl, shown = window.ctl, []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: shown.append(a[2]))
+    here = ctl.session.setlist[0].path
+    ctl.session.setlist[0].path = "D:\\Old PC\\Music\\" + Path(here).name
+    ctl.session.setlist[0].transition = Transition(start=CueRef(cue_num=7, start_at_s=90.0))
+    ctl.session.setlist[1].path = "D:\\Old PC\\Music\\Nowhere.mp3"
+    ctl._set_library(*app.scan_library([e.path for e in ctl.session.setlist], exists=lambda p: True))
+    assert ctl.session.setlist[0].path == here
+    assert "Nowhere" in shown[0] and "cue di uscita 7" in shown[0]
+    ctl._set_library(*app.scan_library([e.path for e in ctl.session.setlist], exists=lambda p: True))
+    assert len(shown) == 1  # the same problems are not shown again

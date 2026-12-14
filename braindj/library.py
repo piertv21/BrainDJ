@@ -185,6 +185,33 @@ def match_playlist(tracks: dict[str, Track], text: str) -> tuple[list[str], list
     return found, missing
 
 
+def relink(paths: list[str], tracks: dict[str, Track]) -> dict[str, str]:
+    """old path -> path in this database.xml, for setlist songs it does not know (a backup made on another PC, a
+    music folder moved): the song with the same file name; with several, the one sharing the most folders at the end
+    of the path. A tie stays unlinked. A path database.xml still has is left alone, even if its file is gone: a copy
+    elsewhere may lack its cues."""
+    by_name: dict[str, list[str]] = {}
+    for t in tracks:
+        by_name.setdefault(Path(t).name.lower(), []).append(t)
+
+    def shared(a: str, b: str) -> int:  # folders in common at the end, file name included
+        n = 0
+        for x, y in zip(reversed(Path(a).parts), reversed(Path(b).parts)):
+            if x.lower() != y.lower():
+                break
+            n += 1
+        return n
+
+    out = {}
+    for old in paths:
+        if old in tracks or old in out:
+            continue
+        scored = sorted(((shared(old, t), t) for t in by_name.get(Path(old).name.lower(), [])), reverse=True)
+        if scored and (len(scored) == 1 or scored[0][0] > scored[1][0]):
+            out[old] = scored[0][1]
+    return out
+
+
 ONLINE_SEARCH_OPTIONS = ("searchInOnlineCatalogs",)  # searchInContentUnlimited exists in settings.xml but not in the Options page
 
 
