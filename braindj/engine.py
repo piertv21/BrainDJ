@@ -236,8 +236,8 @@ class Engine:
         if self.state in (State.IDLE, State.TRANSITION) or self._track(self._next()) is None:
             return None
         d = self.decks[self.cur_deck]
-        est = d.est(now, self._ratio(self.cur_deck))
-        return None if est is None else max((self._start_at(self.index) - est) / self._ratio(self.cur_deck), 0.0)
+        est, start = d.est(now, self._ratio(self.cur_deck)), self._start_at(self.index)
+        return None if est is None or start is None else max((start - est) / self._ratio(self.cur_deck), 0.0)
 
     # ---- telemetry (values already divided by TELEMETRY_SCALE) ----
     def on_sample(self, now: float, deck: int, field: str, value: float) -> None:
@@ -437,6 +437,8 @@ class Engine:
             return
         ratio = self._ratio(self.cur_deck)
         start = self._start_at(self.index)
+        if start is None:  # the song on air left the library (a moved file): no mix point, it plays to its end
+            return
         est = d.est(now, ratio)
         if est < start - 1:
             self._missed = None
@@ -528,6 +530,9 @@ class Engine:
         """Preview: incoming deck back to its start cue (paused), outgoing PREVIEW_PREROLL_S before the transition."""
         o, i = self.cur_deck, 3 - self.cur_deck
         cur, nxt, tr = self._track(self.index), self._track(self._next()), self.transition(self.index)
+        if cur is None or nxt is None:  # a song left the library: nothing to loop
+            self.set_preview(None)
+            return []
         preroll = self.session.preview_preroll_s
         target = max(self._start_at(self.index) - preroll, 0.0)
         self._preview_armed, self._missed, self.state = True, None, State.READY
@@ -648,8 +653,9 @@ class Engine:
         cue = self._cue(track, ref)
         return f"d{deck}.goto_cue{cue.num}" if cue else f"d{deck}.goto_start"
 
-    def _start_at(self, i: int) -> float:
-        return transition_start(self._track(i), self.transition(i))
+    def _start_at(self, i: int) -> float | None:
+        track = self._track(i)
+        return None if track is None else transition_start(track, self.transition(i))
 
     def position(self, n: int, now: float) -> float | None:
         """Estimated position (s) of deck n."""

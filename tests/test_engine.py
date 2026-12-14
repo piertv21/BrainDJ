@@ -875,3 +875,14 @@ def test_a_cue_removed_in_virtualdj_keeps_the_saved_start_time():
     assert tr.start.start_at_s == 148.0
     gone = track("alpha one", length=200.0, cues=((1, 10.0), (2, 180.0)))  # cue 3 deleted in VirtualDJ
     assert transition_start(gone, tr) == 148.0  # not the last cue (178 s)
+
+
+def test_the_song_on_air_leaving_the_library_does_not_stop_the_engine():
+    sim, (a, b, c) = three_songs(stop_at_end=True)
+    e = sim.engine
+    e.set_auto(True)
+    sim.run(until=lambda: e.state is State.READY)
+    e.library = {k: v for k, v in e.library.items() if k != a.path}  # database.xml re-read: its file was moved
+    sim.run(1)
+    assert e.countdown(sim.now) is None
+    sim.run(until=lambda: e.index == 1 and sim.playing[2], limit=60)  # it plays to its end, then the next one
