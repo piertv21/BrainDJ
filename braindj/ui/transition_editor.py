@@ -452,6 +452,8 @@ class TransitionEditor(QFrame):
         combo.addItem(song_edge, 0)
         for c in track.cues:
             combo.addItem(icons.icon("dot", theme.cue_color(c.num), 12), f"Cue {c.num} ({fmt_time(c.pos)})", c.num)
+        if current and combo.findData(current) < 0:  # removed in VirtualDJ: the choice stays (the start keeps its time)
+            combo.addItem(i18n.tr("Cue {num} (rimossa in VirtualDJ)", num=current), current)
         combo.setCurrentIndex(max(combo.findData(current), 0))
         combo.view().setMinimumWidth(combo.view().sizeHintForColumn(0) + 30)  # the closed combo is compact
 

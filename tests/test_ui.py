@@ -815,3 +815,16 @@ def test_next_song_start_sits_on_the_right_of_the_transition_card(window):
         cues = box.parentWidget()
         right = box.mapTo(cues, ed.in_cue.geometry().topRight()).x()
         assert abs(right - cues.width() + 1) <= 2, width
+
+
+def test_a_cue_removed_in_virtualdj_stays_chosen_in_the_editor(window):
+    from braindj.engine import transition_start
+    ed = window.editor
+    a, b = list(window.ctl.engine.library.values())[:2]
+    e = Entry(a.path)
+    ed.show_entry(e, a, b, 1, window.ctl.all_profiles())
+    e.transition.start.cue_num, e.transition.start.start_at_s = 7, 50.0  # cue 7 is not in the song any more
+    ed.show_entry(e, a, b, 1, window.ctl.all_profiles())
+    assert ed.start_cue.currentData() == 7 and "7" in ed.start_cue.currentText()
+    ed.offset.setValue(1.0)  # a touch to the offset keeps the choice
+    assert e.transition.start.cue_num == 7 and transition_start(a, e.transition) == 50.0

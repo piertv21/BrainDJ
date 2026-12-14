@@ -269,6 +269,7 @@ EN: dict[str, str] = {
     "Fine brano (auto)": "Song end (auto)",
     "Fine brano ({time})": "Song end ({time})",
     "Cue di inizio (auto, {time})": "Start cue (auto, {time})",
+    "Cue {num} (rimossa in VirtualDJ)": "Cue {num} (removed in VirtualDJ)",
     "Inizio brano (auto)": "Song start (auto)",
     "Inizio brano (0:00)": "Song start (0:00)",
     "Nuovo profilo…": "New profile…",

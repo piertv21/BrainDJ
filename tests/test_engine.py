@@ -865,3 +865,13 @@ def test_next_song_starts_when_the_one_on_air_ends_before_it_is_ready():
     sim.run(until=lambda: e.index == 1 and e.state is State.PLAYING, limit=15)
     assert sim.playing[2] and not sim.playing[1]
     assert any("finito prima del mix" in m for m in sim.logs)
+
+
+def test_a_cue_removed_in_virtualdj_keeps_the_saved_start_time():
+    from braindj.engine import transition_start
+    t = track("alpha one", length=200.0, cues=((1, 10.0), (3, 150.0), (2, 180.0)))
+    tr = entry(t, cue_num=3, offset_s=-2.0).transition
+    tr.start.start_at_s = transition_start(t, tr)
+    assert tr.start.start_at_s == 148.0
+    gone = track("alpha one", length=200.0, cues=((1, 10.0), (2, 180.0)))  # cue 3 deleted in VirtualDJ
+    assert transition_start(gone, tr) == 148.0  # not the last cue (178 s)
