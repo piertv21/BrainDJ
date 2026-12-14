@@ -102,7 +102,7 @@ class MainWindow(QMainWindow):
         self.setlist.reordered.connect(ctl.set_setlist)
         self.setlist.play_requested.connect(ctl.play_setlist)
         self.setlist.play_from_requested.connect(lambda row: ctl.play_setlist(row, from_song_start=True))
-        self.setlist.remove_requested.connect(ctl.remove_rows)
+        self.setlist.remove_requested.connect(self._remove_rows)
         self.setlist.selected.connect(self._row_selected)
         self._quiet_selection = False  # a setlist rebuild moves the selection by itself: no question then
         for n, card in self.decks.items():
@@ -217,6 +217,24 @@ class MainWindow(QMainWindow):
                 "Le transizioni impostate andranno perse. Quello che sta suonando in VirtualDJ continua.", n=n),
                 QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes:
             self.ctl.set_setlist([])
+
+    def _remove_rows(self, rows: list[int]) -> None:
+        """The trash button of one row: ask first."""
+        entries = self.ctl.session.setlist
+        if len(rows) != 1 or not 0 <= rows[0] < len(entries):
+            return
+        entry = entries[rows[0]]
+        t = self.ctl.engine.library.get(entry.path)
+        box = QMessageBox(QMessageBox.Question, tr("Rimuovi brano"),
+                          tr("Tolgo «{title}» dalla scaletta? La sua transizione andrà persa.",
+                             title=t.title if t else Path(entry.path).stem), parent=self)
+        remove = box.addButton(tr("Rimuovi"), QMessageBox.DestructiveRole)
+        box.setDefaultButton(box.addButton(tr("Annulla"), QMessageBox.RejectRole))
+        box.exec()
+        # the setlist may have changed while the question was open: remove that entry, wherever it is now
+        row = next((i for i, e in enumerate(self.ctl.session.setlist) if e is entry), -1)
+        if box.clickedButton() is remove and row >= 0:
+            self.ctl.remove_rows([row])
 
     def _import_playlist(self) -> None:
         path, _ = QFileDialog.getOpenFileName(self, tr("Importa playlist"), "", tr("Testo (*.txt);;Tutti i file (*)"))

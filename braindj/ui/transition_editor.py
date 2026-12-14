@@ -256,7 +256,8 @@ class TransitionEditor(QFrame):
         self.save = QPushButton()  # shown only while the blocks differ from the saved version
         self.save.setObjectName("save")
         self.save.clicked.connect(self._save)
-        self.save_song = QPushButton(i18n.tr("Solo per questo brano"))
+        self.save_song = QPushButton(i18n.tr("Salva solo per questo brano"))
+        self.save_song.setObjectName("save_song")
         self.save_song.setToolTip(i18n.tr("Salva queste modifiche come transizione personalizzata di questo brano: "
                                           "il profilo non cambia"))
         self.save_song.clicked.connect(self._save_for_song)
@@ -410,7 +411,7 @@ class TransitionEditor(QFrame):
         tr = self.entry.transition
         dirty = tr.dirty(self._profiles)
         on_profile = tr.profile != CUSTOM
-        self.save.setText(i18n.tr("Salva profilo") if on_profile else i18n.tr("Salva"))
+        self.save.setText(i18n.tr("Salva nel profilo") if on_profile else i18n.tr("Salva"))
         self.save.setToolTip(i18n.tr("Salva le modifiche nel profilo: valgono per tutti i brani che lo usano") if on_profile
                              else i18n.tr("Salva le modifiche nella transizione personalizzata di questo brano"))
         self.save.setVisible(dirty)
@@ -425,10 +426,17 @@ class TransitionEditor(QFrame):
         tr = self.entry.transition if self.entry else None
         if tr is None or not tr.dirty(self._profiles):
             return True
-        return QMessageBox.question(
-            self, i18n.tr("Modifiche non salvate"),
-            i18n.tr("Le modifiche a «{name}» non sono salvate: se continui le perdi.", name=self._pill_label()),
-            QMessageBox.Yes | QMessageBox.No, QMessageBox.No) == QMessageBox.Yes
+        text = (i18n.tr("Hai modificato «{name}» senza salvare. Vuoi annullare le modifiche?\n\n"
+                        "Per tenerle, premi «Continua a modificare» e poi «Salva nel profilo» (vale per tutti i brani "
+                        "che lo usano) o «Salva solo per questo brano».", name=self._pill_label())
+                if tr.profile != CUSTOM else
+                i18n.tr("Hai modificato «{name}» senza salvare. Vuoi annullare le modifiche?\n\n"
+                        "Per tenerle, premi «Continua a modificare» e poi «Salva».", name=self._pill_label()))
+        box = QMessageBox(QMessageBox.Warning, i18n.tr("Modifiche non salvate"), text, parent=self)
+        drop = box.addButton(i18n.tr("Annulla modifiche"), QMessageBox.DestructiveRole)
+        box.setDefaultButton(box.addButton(i18n.tr("Continua a modificare"), QMessageBox.RejectRole))
+        box.exec()
+        return box.clickedButton() is drop
 
     def revert(self) -> None:
         """Back to the saved version of the pill in use."""

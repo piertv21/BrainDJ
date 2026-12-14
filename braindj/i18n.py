@@ -417,18 +417,32 @@ EN: dict[str, str] = {
     "Rinomina transizione": "Rename transition",
     "Nome della transizione:": "Transition name:",
     "Elimino la transizione personalizzata «{name}» di questo brano?": "Delete this song's custom transition “{name}”?",
-    "Salva profilo": "Save profile",
+    "Salva nel profilo": "Save to the profile",
     "Salva": "Save",
     "Salva le modifiche nel profilo: valgono per tutti i brani che lo usano":
         "Saves the changes into the profile: they apply to every song that uses it",
     "Salva le modifiche nella transizione personalizzata di questo brano":
         "Saves the changes into this song's custom transition",
-    "Solo per questo brano": "Only for this song",
+    "Salva solo per questo brano": "Save only for this song",
     "Salva queste modifiche come transizione personalizzata di questo brano: il profilo non cambia":
         "Saves these changes as this song's custom transition: the profile does not change",
     "Questo brano ha già la transizione personalizzata «{name}»: la sostituisco con queste modifiche?":
         "This song already has the custom transition “{name}”: replace it with these changes?",
     "Modifiche non salvate": "Unsaved changes",
-    "Le modifiche a «{name}» non sono salvate: se continui le perdi.":
-        "The changes to “{name}” are not saved: if you go on, they are lost.",
+    "Hai modificato «{name}» senza salvare. Vuoi annullare le modifiche?\n\n"
+    "Per tenerle, premi «Continua a modificare» e poi «Salva nel profilo» (vale per tutti i brani che lo usano) "
+    "o «Salva solo per questo brano».":
+        "You changed “{name}” without saving. Do you want to discard the changes?\n\n"
+        "To keep them, press “Keep editing”, then “Save to the profile” (it applies to every song that uses it) "
+        "or “Save only for this song”.",
+    "Hai modificato «{name}» senza salvare. Vuoi annullare le modifiche?\n\n"
+    "Per tenerle, premi «Continua a modificare» e poi «Salva».":
+        "You changed “{name}” without saving. Do you want to discard the changes?\n\n"
+        "To keep them, press “Keep editing”, then “Save”.",
+    "Annulla modifiche": "Discard changes",
+    "Continua a modificare": "Keep editing",
+    "Rimuovi brano": "Remove song",
+    "Tolgo «{title}» dalla scaletta? La sua transizione andrà persa.":
+        "Remove “{title}” from the setlist? Its transition will be lost.",
+    "Rimuovi": "Remove",
 }
