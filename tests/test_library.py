@@ -62,15 +62,17 @@ def test_search_matches_all_words():
 
 def test_search_text_strips_punctuation():
     t = Track("x.mp3", "Qué Bonito (feat. Ana) - Remix", "Quevedo", 100.0, None, None, (), None)
-    assert t.search_text == "qu bonito feat. ana remix quevedo"  # é cannot be typed
-    assert t.plain_search_text == "qu bonito feat ana remix quevedo"
-    assert Track("x.ogg", "DÉSOLÉE", "ANNA", 1.0, None, None, (), None).search_text == "d sol e anna"
+    assert t.search_text == "que bonito feat. ana remix quevedo"  # é typed as e
+    assert t.plain_search_text == "que bonito feat ana remix quevedo"
+    assert Track("x.ogg", "DÉSOLÉE", "ANNA", 1.0, None, None, (), None).search_text == "desolee anna"
+    assert Track("x.mp3", "30ºC", "ANNA", 1.0, None, None, (), None).search_text == "30 c anna"
+    assert Track("x.mp3", "Straße 中文 Song", "", 1.0, None, None, (), None).search_text == "song"  # never split
 
 
-def test_search_text_puts_the_title_first_and_skips_mangled_or_repeated_artists():
+def test_search_text_puts_the_title_first():
     t = Track("x.mp3", "50 BRIVIDI (MATTEO LELLI MASHUP)", "Guè Pequeno， Lùnapop， Matteo Lelli", 1.0, None, None, (),
               None)
-    assert t.search_text == "50 brividi matteo lelli mashup pequeno"
+    assert t.search_text == "50 brividi matteo lelli mashup gue pequeno lunapop matteo lelli"
 
 
 def test_search_text_keeps_symbols_inside_words():

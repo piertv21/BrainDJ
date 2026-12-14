@@ -53,9 +53,9 @@ class Track:
         """What BrainDJ types in VirtualDJ's search box to find this track (VirtualDJ matches substrings).
 
         It is typed as plain key presses (VirtualDJ ignores WM_CHAR text), so: lowercase ASCII letters, digits and
-        SEARCH_KEEP inside words; other punctuation and accented letters become spaces ("désolée" -> "d sol e", still
-        pieces of the title). The title comes first; artist words follow only when they can be typed whole and are
-        not in the title yet (fragments such as "gu" for "Guè" made VirtualDJ find nothing).
+        SEARCH_KEEP inside words; accented letters lose the accent ("Guè" -> "gue", VirtualDJ matches either), other
+        punctuation becomes a space. The title comes first, then the artists. A word that still holds a letter that
+        cannot be typed is left out instead of being split ("gu" for "Guè" matched nothing).
         """
         return self._search(SEARCH_KEEP)
 
@@ -65,23 +65,29 @@ class Track:
         return self._search("")
 
     def _search(self, keep: str) -> str:
-        words = _search_words(self.title, keep)
-        for w in self.artist.lower().split():
-            w = w.strip(",;&()[]-，")
-            if all(c.isascii() for c in w):
-                words += [x for x in _search_words(w, keep) if x not in words]
-        return " ".join(words)
+        return " ".join(x for w in f"{self.title} {self.artist}".split() for x in _search_words(w, keep))
 
 
-def _search_words(text: str, keep: str) -> list[str]:
-    text = "".join(c if (c.isalnum() and c.isascii()) or c in keep else " " for c in text.lower())
-    return [w for w in text.split() if any(c.isalnum() for c in w)]
+def _fold(text: str) -> str:
+    """Lowercase without accents: "Lùnapop" -> "lunapop"; letters with no plain form (ß, 中) stay as they are.
+
+    NFD, not NFKD: NFKD turns "30ºC" into "30oc", which VirtualDJ does not find."""
+    return "".join(c for c in unicodedata.normalize("NFD", text) if not unicodedata.combining(c)).lower()
+
+
+def _search_words(word: str, keep: str) -> list[str]:
+    """The typeable pieces of one word ("S&M," -> ["s&m"]), none if a letter cannot be typed."""
+    word = _fold(word)
+    if any(c.isalnum() and not c.isascii() and c not in "ºª" for c in word):
+        return []
+    word = "".join(c if (c.isalnum() and c.isascii()) or c in keep else " " for c in word)  # º, ª: punctuation
+    return [w for w in word.split() if any(c.isalnum() for c in w)]
 
 
 def search_results(text: str, library: dict[str, "Track"]) -> int:
     """About how many songs VirtualDJ lists for a typed search: those holding every word (artist, title, file name)."""
     words = text.split()
-    return sum(all(w in f"{t.artist} {t.title} {Path(t.path).name}".lower() for w in words) for t in library.values())
+    return sum(all(w in _fold(f"{t.artist} {t.title} {Path(t.path).name}") for w in words) for t in library.values())
 
 
 def camelot(key: str | None) -> str | None:
