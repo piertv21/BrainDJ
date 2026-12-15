@@ -281,10 +281,10 @@ EN: dict[str, str] = {
     "Salva i blocchi di questa transizione come nuovo profilo": "Saves this transition's blocks as a new profile",
     "Durata {time} ({seconds:.1f} s)": "Length {time} ({seconds:.1f} s)",
     "Punto di questo brano in cui inizia il mix": "Point of this song where the mix starts",
-    "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il brano entrante "
-    "partirà senza sync, anche se un blocco lo chiede.":
-        "The two songs' BPMs ({bpm_out:.0f} → {bpm_in:.0f}) differ by more than {limit:.0f}%: the incoming song "
-        "will start without sync, even if a block asks for it.",
+    "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il sync "
+    "può portare il brano entrante a un multiplo del tempo (es. doppio). Valuta un mix senza sync.":
+        "The two songs' BPMs ({bpm_out:.0f} → {bpm_in:.0f}) differ by more than {limit:.0f}%: sync "
+        "may take the incoming song to a multiple of the tempo (e.g. double). Consider a mix without sync.",
     "Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o il mix finirà su un deck fermo.":
         "No block starts the incoming song: add «Start incoming», or the mix will end on a stopped deck.",
     "Un brano sta suonando: la preview lo interrompe per provare questa transizione. Continuo?":

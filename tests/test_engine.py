@@ -279,13 +279,13 @@ def test_returning_to_auto_finds_the_current_track():
     assert any("Ripresa" in m and "«bravo two»" in m for m in sim.logs)
 
 
-def test_never_syncs_incompatible_bpm():
+def test_syncs_distant_bpm_anyway_with_a_warning():
     a, b = track("alpha one", bpm=130.0), track("bravo two", bpm=90.0)
     sim = Sim([a, b], [entry(a), Entry(b.path)])
     sim.engine.set_auto(True)
     sim.run(until=lambda: sim.engine.index == 1)
-    assert "d2.play" in names(sim) and "d2.play_sync" not in names(sim)
-    assert any("niente sync" in m for m in sim.logs)
+    assert "d2.play_sync" in names(sim)
+    assert any("sync comunque" in m for m in sim.logs)
 
 
 def test_silent_telemetry_is_restarted():
@@ -395,28 +395,6 @@ def test_parallel_blocks_run_at_the_same_time():
     assert len(xf) == 20 and len(filt) == 10
     assert filt[0] < 0.3 and filt[-1] == pytest.approx(2.0, abs=0.1) and xf[-1] == pytest.approx(2.0, abs=0.1)
     assert sim.now - t0 == pytest.approx(2.0, abs=0.1)
-
-
-def test_dropped_sync_hands_its_group_to_the_next_block():
-    from braindj.blocks import Block
-    a, b = track("alpha one", bpm=90), track("bravo two", bpm=130)
-    blocks = [Block("crossfader", {"to": "center"}, seconds=1), Block("sync", {"deck": "incoming"}),
-              Block("play_incoming", {"sync": True}, with_prev=True), Block("pause_outgoing", with_prev=True)]
-    e = Sim([a, b], [Entry(a.path), Entry(b.path)]).engine
-    out = e._with_safe_sync(blocks)
-    assert [(x.type, x.with_prev, x.params.get("sync")) for x in out] == [
-        ("crossfader", False, False), ("play_incoming", False, False), ("pause_outgoing", True, False)]
-
-
-def test_sync_check_uses_the_tempo_the_outgoing_deck_plays_at():
-    # an earlier sync left the 126 BPM song at 99: VirtualDJ's sync toward another 126 BPM song may pick a tempo multiple
-    a, b = track("alpha one", bpm=126.0), track("bravo two", bpm=126.0)
-    e = Sim([a, b], [entry(a, "classic_mix"), Entry(b.path)]).engine
-    blocks = e.transition(0).blocks
-    e.decks[1].bpm = 99.0
-    assert not any(x.type == "sync" or x.params.get("sync") for x in e._with_safe_sync(blocks))
-    e.decks[1].bpm = 120.0
-    assert e._with_safe_sync(blocks) == blocks
 
 
 def _on_deck(e, n, length, bpm, base=None):
@@ -557,7 +535,7 @@ def test_sync_kept_for_a_ten_percent_gap():
     sim.run(until=lambda: sim.engine.index == 1)
     cmds = names(sim)
     assert cmds.index("d2.sync") == cmds.index("d2.play_sync") - 1
-    assert not any("niente sync" in l for l in sim.logs)
+    assert not any("sync comunque" in l for l in sim.logs)
 
 
 def test_filter_left_on_the_incoming_track_is_reset_at_the_end():

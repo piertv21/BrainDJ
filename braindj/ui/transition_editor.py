@@ -494,8 +494,8 @@ class TransitionEditor(QFrame):
         warns = []
         if bool(a and b) and wants_sync(tr.blocks) and not sync_ok(a, b):
             warns.append(i18n.tr(
-                "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il brano entrante "
-                "partirà senza sync, anche se un blocco lo chiede.", bpm_out=a, bpm_in=b, limit=(SYNC_MAX_RATIO - 1) * 100))
+                "I BPM dei due brani ({bpm_out:.0f} → {bpm_in:.0f}) differiscono più del {limit:.0f}%: il sync "
+                "può portare il brano entrante a un multiplo del tempo (es. doppio). Valuta un mix senza sync.", bpm_out=a, bpm_in=b, limit=(SYNC_MAX_RATIO - 1) * 100))
         if not any(x.type == "play_incoming" or (x.type == "effect" and x.params.get("effect") == "brakestart"
                                                  and x.params.get("on", True) and x.params.get("deck") == "incoming")
                    for x in tr.blocks):

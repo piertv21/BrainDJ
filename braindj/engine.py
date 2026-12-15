@@ -7,7 +7,7 @@ In Manual mode nothing is returned, but telemetry keeps updating the state.
 import bisect
 import math
 from collections import deque
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import Enum
 
 from . import config, i18n
@@ -19,7 +19,7 @@ from .profiles import STARTER, Profile, default_profile
 LENGTH_TOLERANCE_S = 0.05  # telemetry song length (ms) vs database.xml's SongLength
 TEMPO_STEP = 0.03  # identify: a 3% gap between the song's own tempo and the library's weighs like a length 50 ms off
 SAME_SONG_MISS = 0.1  # identify: matches this close to the best are copies of one song (another folder)
-SYNC_MAX_RATIO = 1.25  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple (130 vs 90 went to 180): do not sync
+SYNC_MAX_RATIO = 1.25  # beyond this BPM ratio VirtualDJ's sync may pick a tempo multiple (130 vs 90 went to 180): the editor warns
 PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0
@@ -459,7 +459,7 @@ class Engine:
         est = d.est(now, ratio)
         if est < start - 1:
             self._missed = None
-        lead = config.LATENCY_LEAD_S + self._sync_lead(self._with_safe_sync(self.transition(self.index).blocks, quiet=True))
+        lead = config.LATENCY_LEAD_S + self._sync_lead(self.transition(self.index).blocks)
         if (start - est) / ratio > lead:
             return
         if self.state is not State.READY:
@@ -476,9 +476,10 @@ class Engine:
         self._to = to if to is not None else self._next()
         self._to_track = self._track(self._to)
         if blocks is None:
-            blocks = self._with_safe_sync(tr.blocks)
-            # the blocks the editor shows: the same list, minus the sync blocks a BPM mismatch dropped
-            shown = [b for b in tr.blocks if len(blocks) == len(tr.blocks) or b.type != "sync"]
+            blocks = shown = tr.blocks  # the blocks the editor shows
+            a, b = self._bpm_now(), self._to_track and self._to_track.bpm
+            if a and b and wants_sync(blocks) and not sync_ok(a, b):  # the user was warned in the editor: sync anyway
+                self.log("BPM molto distanti: sync comunque")
         else:
             shown = [None] * len(blocks)  # built here (finishing a mix): nothing in the editor to light up
         # The knobs where VirtualDJ says they are: a ramp starts from there.
@@ -590,22 +591,6 @@ class Engine:
         """The tempo the outgoing deck plays at (telemetry): an earlier sync may have moved it far from the library's."""
         track = self._track(self.index)
         return self.decks[self.cur_deck].bpm or (track.bpm if track else None)
-
-    def _with_safe_sync(self, blocks: list[Block], quiet: bool = False) -> list[Block]:
-        a, b = self._bpm_now(), self._track(self._next())  # the incoming deck is at its own tempo (pitch reset on preload)
-        if sync_ok(a, b and b.bpm):
-            return blocks
-        if not quiet and wants_sync(blocks):
-            self.log("BPM non compatibili: niente sync")
-        out, head_dropped = [], False
-        for x in blocks:
-            if x.type == "sync":
-                head_dropped = head_dropped or not x.with_prev
-                continue
-            # the first block that went with a dropped sync now leads its group
-            out.append(replace(x, params={**x.params, "sync": False}, with_prev=x.with_prev and not head_dropped))
-            head_dropped = False
-        return out
 
     def after(self, i: int) -> int | None:
         """The first setlist entry after i that has not been played: the next song."""
