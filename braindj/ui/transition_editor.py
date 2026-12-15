@@ -341,7 +341,10 @@ class TransitionEditor(QFrame):
                    profiles: dict[str, Profile], default_profile_id: str = "classic_mix") -> None:
         self.entry, self._track, self._next, self._out_deck, self._profiles = entry, track, nxt, out_deck, profiles
         self._default_profile = default_profile_id
-        self.setEnabled(bool(entry and track and nxt))
+        head = self.layout().itemAt(0).layout()
+        for w in self.findChildren(QWidget, options=Qt.FindDirectChildrenOnly):
+            if head.indexOf(w) < 0:  # not the header: its fold button works with no transition too
+                w.setEnabled(bool(entry and track and nxt))
         self.sync_warn.hide()
         self.save.hide()
         self.save_song.hide()
