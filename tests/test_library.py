@@ -125,7 +125,7 @@ def test_vdj_option_values(tmp_path):
     s.write_text('<settings><os2l modified="yes">yes</os2l><os2lDirectIp/><o>'
                  '<searchInOnlineCatalogs>no</searchInOnlineCatalogs></o></settings>', encoding="utf-8")
     assert library.vdj_option_values(s) == {"os2l": "yes", "os2lDirectIp": "", "searchInOnlineCatalogs": "no",
-                                            "OnlineCatalogsWhenEmpty": None}
+                                            "OnlineCatalogsWhenEmpty": None, "startVideoOnLoad": None}
     assert set(library.vdj_option_values(tmp_path / "missing.xml").values()) == {None}
 
 

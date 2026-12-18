@@ -127,6 +127,7 @@ Finally, set these in *Settings → Options*:
 | `os2lDirectIp` | `127.0.0.1:7700` | BrainDJ's OS2L server |
 | `searchInOnlineCatalogs` | `no` | the search must find local files, not streams |
 | `OnlineCatalogsWhenEmpty` | `no` | keeps streaming results from taking the top of the search: local songs come first |
+| `startVideoOnLoad` | `no` | a video file (`.mp4`) would open VirtualDJ's full-screen video window when loaded |
 
 **2. BrainDJ.**
 

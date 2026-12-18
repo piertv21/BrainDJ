@@ -240,7 +240,8 @@ def online_search_options(settings: Path) -> list[str]:
 
 
 VDJ_OPTIONS = {"os2l": "yes", "os2lDirectIp": f"127.0.0.1:{config.OS2L_PORT}",  # telemetry to our OS2L server
-               "searchInOnlineCatalogs": "no", "OnlineCatalogsWhenEmpty": "no"}  # the search must find local files
+               "searchInOnlineCatalogs": "no", "OnlineCatalogsWhenEmpty": "no",  # the search must find local files
+               "startVideoOnLoad": "no"}  # a loaded video file would open VirtualDJ's full-screen video window
 
 
 def vdj_option_values(settings: Path) -> dict[str, str | None]:

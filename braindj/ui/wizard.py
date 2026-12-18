@@ -59,7 +59,7 @@ class SetupWizard(QWizard):
                  tr("BrainDJ suona la tua scaletta in VirtualDJ e fa le transizioni da solo, premendo per te le "
                  "scorciatoie da tastiera di VirtualDJ. Ti avvisa e reagisce se intervieni a mano.<br><br>"
                  "Questa guida prepara VirtualDJ in pochi passi: la libreria, la mappatura della tastiera, "
-                 "quattro opzioni e la scaletta. Ogni passo si controlla da solo e diventa verde quando è a posto. "
+                 "cinque opzioni e la scaletta. Ogni passo si controlla da solo e diventa verde quando è a posto. "
                  "Puoi riaprirla quando vuoi da ⚙ Impostazioni.")),
             Step(tr("1 · VirtualDJ e la tua musica"),
                  tr("Installa <a href='https://www.virtualdj.com/download/'>VirtualDJ</a> (va bene la versione "
@@ -77,7 +77,8 @@ class SetupWizard(QWizard):
                  tr("In VirtualDJ → Impostazioni → <b>Opzioni</b>, cerca ognuna di queste opzioni e impostala così:"
                     "{table}"
                     "Le prime due mandano a BrainDJ lo stato dei deck, le altre fanno trovare alla ricerca i tuoi "
-                    "file invece dei brani in streaming. VirtualDJ salva le opzioni quando lo <b>chiudi</b>: "
+                    "file invece dei brani in streaming, l'ultima evita che un file video apra la finestra video a "
+                    "schermo intero. VirtualDJ salva le opzioni quando lo <b>chiudi</b>: "
                     "il controllo qui sotto si aggiorna dopo.", table=f"<table style='margin:8px 0'>{opts}</table>"),
                  self._check_options),
             Step(tr("4 · AutoHotkey"),
@@ -136,7 +137,7 @@ class SetupWizard(QWizard):
                  if (v or "").lower() != library.VDJ_OPTIONS[k].lower()]
         if wrong:
             return False, tr("Da cambiare: {options}", options=", ".join(wrong))
-        return True, tr("Tutte e quattro le opzioni sono a posto.")
+        return True, tr("Tutte e cinque le opzioni sono a posto.")
 
     def _check_ahk(self):
         if config.AHK_EXE.exists():
