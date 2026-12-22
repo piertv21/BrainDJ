@@ -23,6 +23,7 @@ SYNC_MAX_RATIO = 1.25  # beyond this BPM ratio VirtualDJ's sync may pick a tempo
 PRELOAD_HOLD_S = 0.6  # after pausing a deck, wait for telemetry to see it stopped before loading onto it
 SILENT_XF_PCT = 5.0  # crossfader this close to the far end: the deck on the other side is inaudible
 RESTART_TELEMETRY_EVERY_S = 5.0
+SLOW_STALE_S = 5.0  # no song length for this long (its loop runs every 1.5 s): the slow telemetry loop is not running
 RESTART_HOLD_S = 1.0  # after "start": time for the paused decks to stop reporting motion
 PREVIEW_LAND_TOL_S = 1.5  # preview: the seek is done when the position is this close to the target...
 PREVIEW_LAND_TIMEOUT_S = 5.0  # ...or after this long (the seek keys go out one at a time through AutoHotkey)
@@ -146,6 +147,7 @@ class Engine:
         self._pause_t = float("-inf")
         self._t0: float | None = None
         self._last_fast: float | None = None
+        self._last_slow: float | None = None
         self._last_restart = float("-inf")
         self._restart = False  # start() asked to begin the setlist: stop what plays, then load the entry
         self._first_cue = CueRef("start_cue")  # where the first song of start() begins
@@ -251,6 +253,7 @@ class Engine:
             self.xf = value * 100
         elif field == "length_ms":
             d.length, d.length_t = value / 1000, now
+            self._last_slow = now
         elif field == "bpm":
             d.bpm = value
         elif field == "base_bpm":
@@ -303,6 +306,15 @@ class Engine:
                 self.log("Telemetria assente: la riavvio")
             self._last_restart = now
             out += ["telemetry.fast", "telemetry.slow"]
+        elif self.slow_stale(now) and now - self._last_restart > RESTART_TELEMETRY_EVERY_S:
+            self.log("Telemetria lenta assente (durata, BPM, crossfader): la riavvio")
+            self._last_restart = now
+            out.append("telemetry.slow")
+
+    def slow_stale(self, now: float) -> bool:
+        """The slow loop is silent: its shortcut got lost, even if the positions still arrive."""
+        last = self._last_slow if self._last_slow is not None else self._t0
+        return last is not None and now - last > SLOW_STALE_S
 
     def _idle(self, now, out) -> None:
         if not (self.decks[1].seen and self.decks[2].seen):

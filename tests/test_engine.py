@@ -950,3 +950,19 @@ def test_a_pause_by_hand_right_after_the_mix_is_respected():
     s.playing[2] = False
     s.run(5)
     assert not s.playing[2] and "d2.play" not in names(s)
+
+
+def test_a_slow_loop_that_never_started_is_restarted():
+    s, _ = three_songs()
+    s._slow = float("inf")  # its shortcut got lost: only the positions arrive
+    apply = s._apply
+
+    def restart(cmd):
+        apply(cmd)
+        if cmd == "telemetry.slow":
+            s._slow = s.now
+    s._apply = restart
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.playing[1], limit=15)
+    assert [c for c in names(s) if c.startswith("telemetry.")] == ["telemetry.slow"]
+    assert s.engine.alarm is None

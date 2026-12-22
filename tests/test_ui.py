@@ -13,6 +13,7 @@ from braindj import config, storage
 from braindj.app import Controller
 from braindj.library import load_library
 from braindj.model import Entry, Session
+from braindj.recorder import Recorder
 from braindj.ui.main_window import MainWindow
 
 FIXTURE = Path(__file__).parent / "fixtures" / "database_sample.xml"
@@ -903,3 +904,17 @@ def test_preview_asks_before_it_interrupts_a_song_on_air(window, monkeypatch):
     ctl.engine.decks[1].playing = True
     ed.preview.click()
     assert asked and not ctl.engine.preview and not ed.preview.isChecked()
+
+
+def test_manual_restarts_a_silent_slow_loop_but_not_while_recording(window, monkeypatch):
+    ctl, sent = window.ctl, []
+    monkeypatch.setattr(ctl, "_send", sent.append)
+    now = time.monotonic()
+    ctl._last_msg, ctl.engine._last_slow = now, now - 60  # positions arrive, lengths do not
+    ctl.recorder = Recorder(1, now)
+    ctl._on_tick()
+    assert sent == []
+    ctl.recorder = None
+    ctl._on_tick()
+    ctl._on_tick()
+    assert sent == ["telemetry.slow"]

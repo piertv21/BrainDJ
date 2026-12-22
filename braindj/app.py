@@ -210,6 +210,10 @@ class Controller(QObject):
             self._last_telemetry = now
             self._send("telemetry.fast")
             self._send("telemetry.slow")
+        elif (not self.engine.auto and not self.recorder  # a recording pauses the slow loop on purpose
+              and self.engine.slow_stale(now) and now - self._last_telemetry > 5):
+            self._last_telemetry = now
+            self._send("telemetry.slow")
         s = self.session
         if (s.index, s.deck) != (self.engine.index, self.engine.cur_deck):
             s.index, s.deck = self.engine.index, self.engine.cur_deck
