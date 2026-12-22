@@ -169,7 +169,7 @@ class Engine:
             return
         self.auto = auto
         self._sched, self._job, self.state, self._preview_armed = [], None, State.IDLE, False
-        self._revive = []
+        self._revive, self._landing = [], None
         self.foreign = None
         if not auto:
             self._queued = None  # the DJ took over: the song chosen as next is forgotten
@@ -195,6 +195,7 @@ class Engine:
         self._restart = True
         self._sched, self._job, self.alarm, self.state, self.foreign = [], None, None, State.IDLE, None
         self._chosen, self._queued, self._failed, self._revive = True, None, set(), []
+        self._landing = None  # a preview just stopped was still seeking: its target means nothing for this song
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
 

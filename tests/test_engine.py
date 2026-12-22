@@ -1118,3 +1118,23 @@ def test_a_pitch_ramp_after_a_sync_reaches_a_target_that_is_not_zero():
     s.run(until=lambda: s.engine.index == 1)
     ramp = [c for _, c in s.sent if isinstance(c, str) and c.startswith("d2.pitch_down")]
     assert sum(pitch_step(c) for c in ramp) == pytest.approx(-25.0, abs=0.11)  # from the +20% of the sync
+
+
+@pytest.mark.parametrize("restart", ["another preview", "manual and back"])
+def test_a_preview_stopped_while_seeking_leaves_no_alarm_behind(restart):
+    s, _ = three_songs()
+    e = s.engine
+    e.set_preview(0)
+    s.run(until=lambda: e.state is State.TRANSITION)
+    s.run(until=lambda: e.state is State.READY and e._landing is not None)
+    s.run(0.1)
+    e.set_preview(None)
+    if restart == "another preview":
+        e.set_preview(1)
+    else:
+        e.set_auto(False)
+        s.pos[1] = 15.0  # the DJ moves on by hand
+        s.run(6)
+        e.set_auto(True)
+    s.run(10)
+    assert e.alarm is None
