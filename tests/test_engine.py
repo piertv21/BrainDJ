@@ -966,3 +966,15 @@ def test_a_slow_loop_that_never_started_is_restarted():
     s.run(until=lambda: s.playing[1], limit=15)
     assert [c for c in names(s) if c.startswith("telemetry.")] == ["telemetry.slow"]
     assert s.engine.alarm is None
+
+
+def test_start_with_the_song_already_on_the_deck_does_not_search_again():
+    s, (a, b, c) = three_songs()
+    s.loaded[1] = a
+    s.results = {a.search_text: [c, a]}  # a new search would put another song on the deck
+    s.run(2)
+    s.engine.start(0)
+    s.run(1)
+    assert s.playing[1] and s.loaded[1] is a
+    assert not any(isinstance(x, Load) and x.deck == 1 for _, x in s.sent)
+    assert names(s)[:5] == ["d1.reset", "d1.pitch_reset", "d1.goto_cue1", "xf.left", "d1.play"]

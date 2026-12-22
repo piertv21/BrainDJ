@@ -349,10 +349,21 @@ class Engine:
             if track is None:
                 self._raise(i18n.tr("Brano non trovato nella libreria: {path}", path=self.session.setlist[self.index].path))
                 return
+            cue, self._first_cue = self._first_cue, CueRef("start_cue")
+            d = self.decks[1]
+            if now - d.length_t < SLOW_STALE_S and any(t.path == track.path for t in self._matches(1)):
+                # already there: a load could not be checked, the old copy's length would confirm any song
+                self.log(f"Avvio: «{track.title}» è già sul Deck A")
+                out += ["d1.reset", "d1.pitch_reset"]
+                self._play_first(out, 1, track, cue)
+                return
             self.log(f"Avvio: carico «{track.title}» sul Deck A")
             out += ["d1.reset", Load(1, track.search_text)]
-            self._job = _Job(1, track, self._first_cue, "start", now, before=self.decks[1].length)
-            self._first_cue = CueRef("start_cue")
+            self._job = _Job(1, track, cue, "start", now, before=d.length)
+
+    def _play_first(self, out, deck: int, track: Track, cue: CueRef) -> None:
+        out += [self._goto(deck, track, cue), "xf.left" if deck == 1 else "xf.right", f"d{deck}.play"]
+        self.state = State.PLAYING
 
     def _resync(self, now, playing: list[int], out) -> None:
         if any(self.decks[n].length_t < 0 or self.decks[n].bpm is None for n in playing):
@@ -393,12 +404,11 @@ class Engine:
             self._job, self.state = None, (State.PLAYING if j.purpose == "preload" else State.IDLE)
             self.log(f"Deck {'AB'[j.deck - 1]} è in play: caricamento annullato")
         elif d.length_t > j.sent_t and any(t.path == j.track.path for t in self._matches(j.deck)):
-            out.append(self._goto(j.deck, j.track, j.cue))
             self._job = None
             if j.purpose == "start":
-                out += ["xf.left" if j.deck == 1 else "xf.right", f"d{j.deck}.play"]
-                self.state = State.PLAYING
+                self._play_first(out, j.deck, j.track, j.cue)
             else:
+                out.append(self._goto(j.deck, j.track, j.cue))
                 self.state = State.READY
             self.log(f"Caricato «{j.track.title}» sul Deck {'AB'[j.deck - 1]}")
         elif (now - j.sent_t > (config.LOAD_TIMEOUT_S if j.step == 0 else NEXT_RESULT_TIMEOUT_S)
