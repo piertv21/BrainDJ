@@ -593,9 +593,10 @@ class Engine:
         return self.decks[self.cur_deck].bpm or (track.bpm if track else None)
 
     def after(self, i: int) -> int | None:
-        """The first setlist entry after i that has not been played: the next song."""
+        """The first setlist entry after i that has not been played and can be loaded: the next song."""
         return next((k for k in range(i + 1, len(self.session.setlist))
-                     if not self.session.setlist[k].played and id(self.session.setlist[k]) not in self._failed), None)
+                     if not self.session.setlist[k].played and id(self.session.setlist[k]) not in self._failed
+                     and self.session.setlist[k].path in self.library), None)
 
     def following(self, i: int) -> int | None:
         """The entry played after entry i (for the UI)."""
@@ -605,7 +606,7 @@ class Engine:
         """The entry that follows the current one (fixed while a transition runs: the incoming one is played by then)."""
         if self.state is State.TRANSITION:
             return self._to
-        q = next((i for i, x in enumerate(self.session.setlist) if x is self._queued), None)
+        q = next((i for i, x in enumerate(self.session.setlist) if x is self._queued and x.path in self.library), None)
         return q if q is not None and q != self.index else self.after(self.index)  # never the song on air itself
 
     def _mark_played(self) -> None:

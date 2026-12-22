@@ -890,3 +890,31 @@ def test_clearing_the_setlist_during_a_mix_to_a_chosen_song_does_not_crash():
     e.session.setlist, e._to = [], None  # what Controller.set_setlist does for "Svuota scaletta"
     sim.run(until=lambda: e.state is State.PLAYING, limit=10)
     assert e.foreign is not None  # the song coming in plays on
+
+
+def test_a_song_missing_from_the_library_is_skipped():
+    s, (a, b, c) = three_songs(stop_at_end=True)
+    del s.library[b.path]
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.index == 2)
+    assert s.loaded[2] is c and s.playing[2]
+
+
+def test_a_preloaded_song_that_leaves_the_library_is_replaced():
+    s, (a, b, c) = three_songs()
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.state is State.READY)
+    del s.library[b.path]
+    s.engine.on_setlist_changed()  # what the controller does after re-reading the library
+    s.run(until=lambda: s.engine.index == 2)
+    assert s.loaded[2] is c
+
+
+def test_a_chosen_next_song_missing_from_the_library_does_not_stop_the_setlist():
+    s, (a, b, c) = three_songs()
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.state is State.READY)
+    del s.library[c.path]
+    s.engine.play_next(s.engine.session.setlist[2])
+    s.run(until=lambda: s.engine.index == 1)
+    assert s.playing[2]

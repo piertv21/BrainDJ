@@ -142,6 +142,7 @@ class Controller(QObject):
                 e.path = moved[e.path]
         if moved:
             self.save_soon()
+        self.engine.on_setlist_changed()  # the preloaded song may have left the library
         self._report(moved, missing)
         self.library_loaded.emit()
 
