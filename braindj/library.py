@@ -165,6 +165,7 @@ def _words(text: str) -> list[str]:
 
 _SIDES = re.compile(r"\s+[-–—]\s+")  # "Artist - Title"
 _BRACKETS = re.compile(r"\([^)]*\)|\[[^\]]*\]")  # "(Official Video)", "[Remix]": not needed to recognise a title
+_FEAT = re.compile(r"\b(feat|ft|featuring)\b.*", re.IGNORECASE)  # "feat. X": often missing from the library's title
 _LINE_NOISE = re.compile(r"^\s*(\d+\s*[.)\-]\s+|[-*•]\s*)")  # "12. ", "3) ", "- " before a song
 
 
@@ -179,8 +180,10 @@ def best_match(tracks: dict[str, Track], query: str) -> Track | None:
     if not q:
         return None
     qs, text = set(q), " ".join(q)
-    sides = [] if "\\" in query else _SIDES.split(query, maxsplit=1)  # a file path is no "Artist - Title"
-    artist, title = (set(_words(sides[0])), set(_words(_BRACKETS.sub(" ", sides[1])))) if len(sides) == 2 else (set(), set())
+    sides = [] if "\\" in query else _SIDES.split(query)  # a file path is no "Artist - Title"
+    artist = title = set()
+    if len(sides) > 1:  # what follows a second dash ("Radio Edit", "Remastered 2011") does not tell the song
+        artist, title = set(_words(sides[0])), set(_words(_FEAT.sub("", _BRACKETS.sub(" ", sides[1]))))
     best, best_score = None, 0.0
     for t in tracks.values():
         hay = set(_words(f"{t.title} {t.artist} {Path(t.path).stem}"))

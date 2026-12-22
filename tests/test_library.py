@@ -211,3 +211,9 @@ def test_search_ignores_accents():
     t = Track("C:\\x.mp3", "Perché", "Guè", 100.0, None, None, (), None)
     lib = {t.path: t}
     assert search(lib, "perche gue") == search(lib, "PERCHÉ") == [t]
+
+
+def test_import_ignores_the_extras_after_a_title():
+    t = Track("C:\\x.mp3", "Houdini", "Dua Lipa", 186.0, None, None, (), None)
+    for extra in ("feat. DaBaby", "(feat. DaBaby)", "- Radio Edit", "- Remastered 2011"):
+        assert library.best_match({t.path: t}, f"Dua Lipa - Houdini {extra}") is t, extra
