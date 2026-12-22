@@ -993,3 +993,13 @@ def test_pitch_ramp_starts_from_the_tempo_the_sync_left():
     s.run(until=lambda: s.engine.index == 1)
     ramp = [c for _, c in s.sent[before:] if isinstance(c, str) and c.startswith("d2.pitch")]
     assert ramp == ["d2.pitch_down"] * 9 + ["d2.pitch_reset"]
+
+
+def test_start_loads_the_song_when_the_deck_may_hold_its_twin():
+    a, twin = track("alpha", length=41.0), track("twin", length=41.0)  # telemetry cannot tell them apart
+    s = Sim([a, twin], [Entry(a.path)])
+    s.loaded[1] = twin
+    s.run(2)
+    s.engine.start(0)
+    s.run(8)
+    assert s.loaded[1] is a and s.playing[1]

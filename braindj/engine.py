@@ -352,7 +352,8 @@ class Engine:
             cue, self._first_cue = self._first_cue, CueRef("start_cue")
             d = self.decks[1]
             out += ["d1.reset", "d1.pitch_reset"]
-            if now - d.length_t < SLOW_STALE_S and any(t.path == track.path for t in self._matches(1)):
+            fits = {(t.artist, t.title) for t in self._matches(1)}  # another song with the same length and tempo: load
+            if now - d.length_t < SLOW_STALE_S and fits == {(track.artist, track.title)}:
                 # already there: a load could not be checked, the old copy's length would confirm any song
                 self.log(f"Avvio: «{track.title}» è già sul Deck A")
                 self._play_first(out, 1, track, cue)
