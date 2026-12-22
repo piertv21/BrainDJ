@@ -134,8 +134,8 @@ def test_pitch_ramps_back_to_the_original_tempo():
     for params in ({"deck": "incoming", "reset": True}, {"deck": "incoming", "reset": False, "pct": 0.0}):
         levels = {"d2.pitch": 1.0}
         out = expand(Block("pitch", params, "over", 2), 1, levels)
-        assert [c for _, c in out] == ["d2.pitch_down"] * 4 + ["d2.pitch_reset"]
-        assert [round(t, 1) for t, _ in out] == [0.4, 0.8, 1.2, 1.6, 2.0]
+        assert [c for _, c in out] == ["d2.pitch_down"] * 5 + ["d2.pitch_reset"]
+        assert [round(t, 2) for t, _ in out] == [0.33, 0.67, 1.0, 1.33, 1.67, 2.0]
         assert levels["d2.pitch"] == 0
 
 

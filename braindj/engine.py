@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from . import config, i18n
-from .blocks import Block, deck_of, expand, timeline
+from .blocks import Block, deck_of, expand, pitch_step, timeline
 from .library import Cue, Track, search_results
 from .model import CueRef, Entry, Session, Transition
 from .profiles import STARTER, Profile, default_profile
@@ -564,6 +564,7 @@ class Engine:
                     # shortcut: tempo sampled every 1.5 s, a ramp right after a sync may start from a stale one; read
                     # the tempo in the fast loop if that is heard
                     self._levels[f"d{n}.pitch"] = (d.bpm / d.base_bpm - 1) * 100
+            self._cut_pitch_ramp(at, item)
             for off, cmd in expand(item, self.cur_deck, self._levels):
                 bisect.insort_right(self._sched, (at + off, cmd), key=lambda x: x[0])
         if self._sched or now < self._end:
@@ -591,6 +592,18 @@ class Engine:
         self._revive = [] if self.decks[self.cur_deck].playing else [now + s for s in REVIVE_S]
         self.state = State.PLAYING
         self.log(f"Transizione finita: ora in onda il brano n. {self.index + 1} sul Deck {'AB'[self.cur_deck - 1]}")
+
+    def _cut_pitch_ramp(self, at: float, b: Block) -> None:
+        """A steep pitch ramp may outlast its block: its late steps must not spoil what a new block sets."""
+        if b.type not in ("pitch", "sync") and not self._is_sync_start(b):
+            return
+        n = 3 - self.cur_deck if b.type == "play_incoming" else deck_of(b.params["deck"], self.cur_deck)
+        key = f"d{n}.pitch"
+        t = at + (0.0 if b.timing == "over" else b.seconds)  # when the new block takes over
+        late = [x for x in self._sched if isinstance(x[1], str) and x[1].startswith(key) and x[0] >= t]
+        self._sched = [x for x in self._sched if x not in late]
+        if key in self._levels:
+            self._levels[key] -= sum(pitch_step(cmd) for _, cmd in late)
 
     def _preview_rewind(self, now) -> list:
         """Preview: incoming deck back to its start cue (paused), outgoing PREVIEW_PREROLL_S before the transition."""

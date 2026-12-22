@@ -138,9 +138,15 @@ def _pitch_ramp(n: int, target: float, b: Block, levels) -> list[tuple[float, st
     fine = round((size - coarse * PITCH_COARSE) / STEP["pitch"])
     cmds = [f"d{n}.pitch_{way}1"] * coarse + [f"d{n}.pitch_{way}"] * fine
     if not target:
-        cmds = cmds[:-1] + [f"d{n}.pitch_reset"]
+        cmds.append(f"d{n}.pitch_reset")
     seconds = max(b.seconds, len(cmds) / PITCH_MAX_RATE)
     return [(seconds * (i + 1) / len(cmds), c) for i, c in enumerate(cmds)]
+
+
+def pitch_step(cmd: str) -> float:
+    """How much a "dN.pitch_..." command moves the pitch, in % (0 for the reset)."""
+    size = PITCH_COARSE if cmd.endswith("1") else STEP["pitch"]
+    return size if "_up" in cmd else -size if "_down" in cmd else 0.0
 
 
 def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:

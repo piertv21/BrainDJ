@@ -4,7 +4,7 @@ import math
 
 import pytest
 
-from braindj.blocks import Block
+from braindj.blocks import Block, pitch_step
 from braindj.engine import Engine, Load, State, seek_commands
 from braindj.library import Cue, Track
 from braindj.model import CueRef, Entry, Session, Transition
@@ -992,7 +992,7 @@ def test_pitch_ramp_starts_from_the_tempo_the_sync_left():
     before = len(s.sent)
     s.run(until=lambda: s.engine.index == 1)
     ramp = [c for _, c in s.sent[before:] if isinstance(c, str) and c.startswith("d2.pitch")]
-    assert ramp == ["d2.pitch_down"] * 9 + ["d2.pitch_reset"]
+    assert ramp == ["d2.pitch_down"] * 10 + ["d2.pitch_reset"]
 
 
 def test_start_loads_the_song_when_the_deck_may_hold_its_twin():
@@ -1062,3 +1062,31 @@ def test_start_with_no_song_in_the_library_only_raises_the_alarm():
     s.engine.start(0)
     s.run(5)
     assert s.engine.alarm and not any(isinstance(x, Load) for _, x in s.sent)
+
+
+@pytest.mark.parametrize("last, want", [
+    (Block("pitch", {"deck": "incoming", "reset": True}), 0.0),
+    (Block("pitch", {"deck": "incoming", "reset": True}, seconds=1), 0.0),
+    (Block("sync", {"deck": "incoming"}), 44.0),
+    (Block("pitch", {"deck": "incoming", "reset": True}, "over", 1), 0.0),
+    (Block("pitch", {"deck": "incoming", "pct": -5.0}, "over", 1), -5.0),
+])
+@pytest.mark.parametrize("target", [0.0, 3.0])
+def test_a_new_pitch_or_sync_block_stops_a_ramp_still_running(last, want, target):
+    a, b = track("aa", bpm=144.0), track("bb", bpm=100.0)
+    s = Sim([a, b], [entry(a), Entry(b.path)])
+    s.engine.session.setlist[0].transition.blocks = [
+        Block("pitch", {"deck": "incoming", "pct": target}, "over", 1), last]  # 44% in 1 s: it needs over 4 s
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.state is State.READY)
+    s._slow = float("inf")  # keep the tempo below as the last one VirtualDJ reported
+    s.engine.decks[2].bpm = 144.0
+    before = len(s.sent)
+    s.run(until=lambda: s.engine.index == 1)
+    pitch = 44.0
+    for _, cmd in s.sent[before:]:
+        if cmd in ("d2.sync", "d2.pitch_reset"):
+            pitch = 44.0 if cmd == "d2.sync" else 0.0
+        elif isinstance(cmd, str) and cmd.startswith("d2.pitch"):
+            pitch += pitch_step(cmd)
+    assert pitch == pytest.approx(want, abs=0.11)
