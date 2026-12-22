@@ -197,3 +197,11 @@ def test_relink_finds_the_same_file_in_this_pcs_library():
            r"C:\Users\me\Music\Gone.mp3",  # not in this library
            r"C:\Music\Here.mp3"]  # already known
     assert relink(old, lib) == {old[0]: r"D:\Musica\Party\Song A.mp3", old[1]: r"D:\Musica\Party\Song B.mp3"}
+
+
+def test_a_missing_song_is_not_replaced_by_another_of_the_same_artist():
+    houdini = Track("C:\\x.mp3", "Houdini", "Dua Lipa", 186.0, None, None, (), None)
+    lib = {houdini.path: houdini}
+    assert library.best_match(lib, "Dua Lipa - Levitating") is None
+    assert library.best_match(lib, "3. Dua Lipa – Houdini (Official Video)") is houdini
+    assert library.best_match(lib, "Houdini - Dua Lipa") is houdini

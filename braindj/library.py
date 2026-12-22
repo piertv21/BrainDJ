@@ -163,23 +163,29 @@ def _words(text: str) -> list[str]:
     return re.findall(r"[a-z0-9]+", text)
 
 
+_SIDES = re.compile(r"\s+[-–—]\s+")  # "Artist - Title"
+_BRACKETS = re.compile(r"\([^)]*\)|\[[^\]]*\]")  # "(Official Video)", "[Remix]": not needed to recognise a title
 _LINE_NOISE = re.compile(r"^\s*(\d+\s*[.)\-]\s+|[-*•]\s*)")  # "12. ", "3) ", "- " before a song
 
 
 def best_match(tracks: dict[str, Track], query: str) -> Track | None:
     """The most plausible track for a line like "Artist - Title": most of its words must be in the track's
-    title, artist or file name; ties go to the closest "artist title" text. None if nothing is plausible."""
+    title, artist or file name, and most of those after the dash too (else "Artist - Missing song" would match another
+    song of that artist); ties go to the closest "artist title" text. None if nothing is plausible."""
     if query.strip() in tracks:
         return tracks[query.strip()]
-    q = _words(_LINE_NOISE.sub("", query))
+    query = _LINE_NOISE.sub("", query)
+    q = _words(query)
     if not q:
         return None
     qs, text = set(q), " ".join(q)
+    sides = [] if "\\" in query else _SIDES.split(query, maxsplit=1)  # a file path is no "Artist - Title"
+    artist, title = (set(_words(sides[0])), set(_words(_BRACKETS.sub(" ", sides[1])))) if len(sides) == 2 else (set(), set())
     best, best_score = None, 0.0
     for t in tracks.values():
         hay = set(_words(f"{t.title} {t.artist} {Path(t.path).stem}"))
         hit = len(qs & hay) / len(qs)
-        if hit < 0.6:
+        if hit < 0.6 or (artist and not artist & hay) or (title and len(title & hay) / len(title) < 0.6):
             continue
         score = hit + 0.5 * SequenceMatcher(None, text, " ".join(_words(f"{t.artist} {t.title}"))).ratio()
         if score > best_score:
