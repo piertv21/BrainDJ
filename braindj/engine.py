@@ -346,6 +346,11 @@ class Engine:
             self._chosen = False
             self.cur_deck = 1
             track = self._track(self.index)
+            if track is None and not self.preview and (k := self.after(self.index)) is not None:
+                # at a party a missing song must not mean silence: the next one takes its place
+                self._raise(i18n.tr("Brano non trovato nella libreria: {path}. Passo al brano successivo.",
+                                    path=self.session.setlist[self.index].path))
+                self.index, track = k, self._track(k)
             if track is None:
                 self._raise(i18n.tr("Brano non trovato nella libreria: {path}", path=self.session.setlist[self.index].path))
                 return

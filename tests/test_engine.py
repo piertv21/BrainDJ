@@ -1045,3 +1045,20 @@ def test_a_preview_round_starts_even_if_its_play_is_lost(key_lag):
     s.run(until=lambda: lost, limit=10)
     s.engine.set_preview(None)
     s.run(until=lambda: s.playing[1], limit=5)
+
+
+def test_start_from_a_song_missing_from_the_library_plays_the_next_one():
+    s, (a, b, c) = three_songs()
+    del s.library[a.path]
+    s.engine.start(0)
+    s.run(until=lambda: s.playing[1], limit=8)
+    assert s.loaded[1] is b and s.engine.index == 1
+    assert a.path in s.engine.alarm  # the user still learns about it
+
+
+def test_start_with_no_song_in_the_library_only_raises_the_alarm():
+    s, _ = three_songs()
+    s.library.clear()
+    s.engine.start(0)
+    s.run(5)
+    assert s.engine.alarm and not any(isinstance(x, Load) for _, x in s.sent)

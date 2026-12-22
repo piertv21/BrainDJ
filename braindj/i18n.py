@@ -38,6 +38,8 @@ EN: dict[str, str] = {
     "aggiornata (Impostazioni → Configurazione guidata).":
         "Preview: the playhead did not reach the chosen point. Check that VirtualDJ uses the up-to-date BrainDJ "
         "mapping (Settings → Setup guide).",
+    "Brano non trovato nella libreria: {path}. Passo al brano successivo.":
+        "Song not found in the library: {path}. Moving on to the next song.",
     "Brano non trovato nella libreria: {path}": "Song not found in the library: {path}",
     "Brano fuori libreria": "Song not in the library",
     "Caricamento fallito: «{title}» sul Deck {deck}": "Loading failed: “{title}” on Deck {deck}",
