@@ -83,8 +83,8 @@ BPM and crossfader every 1.5 s.
   song starts from the cue you pick.
 - **Decks are relative** in blocks (`outgoing`/`incoming`), so a profile works in both directions; the UI shows
   the resolved letters (A = left, B = right).
-- **Sync only between compatible tempos** (up to 25% apart): VirtualDJ's sync may otherwise jump to a tempo
-  multiple.
+- **Sync works best between close tempos**: BrainDJ always syncs when a block asks for it, but the editor warns when
+  the two songs are more than 25% apart, because VirtualDJ may jump to a tempo multiple.
 - **Kick and hi-hat are never touched**: bass and treble go through the filter.
 
 ## Getting Started
@@ -94,7 +94,7 @@ BPM and crossfader every 1.5 s.
 Download `BrainDJ.exe` from the [latest release](https://github.com/piertv21/BrainDJ/releases/latest) and
 double-click it. AutoHotkey is bundled. Settings live in `%LOCALAPPDATA%\BrainDJ\`, so the exe can sit in any
 folder. On first run, a **setup wizard** walks through VirtualDJ: library, keyboard mapper (installed with one
-click), the four options below, and importing a `.txt` playlist (one `Artist - Title` per line). You can reopen it
+click), the five options below, and importing a `.txt` playlist (one `Artist - Title` per line). You can reopen it
 from ⚙ *Settings*, which also holds:
 
 - **Setlist**: import a `.txt` playlist or clear the setlist.
@@ -155,7 +155,7 @@ telemetry (with BrainDJ closed). After changing `braindj/vdj/shortcuts.py`, run
 .venv\Scripts\python -m pytest
 ```
 
-246 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
+259 tests: library parsing and cue rules, block expansion, engine simulations with a fake clock and fake
 telemetry (every profile, seeks, Manual mid-ramp, failed loads, resuming), the OS2L stream parser, atomic
 storage and backups, the updater, the translations (every text has its English version), the shortcut catalog (no conflicts, generated files up to date) and
 offscreen UI smoke tests (setup wizard included). The
