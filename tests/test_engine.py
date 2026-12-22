@@ -1003,3 +1003,45 @@ def test_start_loads_the_song_when_the_deck_may_hold_its_twin():
     s.engine.start(0)
     s.run(8)
     assert s.loaded[1] is a and s.playing[1]
+
+
+def _lose_next(s, lost_cmd):
+    """The next `lost_cmd` never reaches VirtualDJ."""
+    apply, lost = s._apply, []
+
+    def lossy(cmd):
+        if cmd == lost_cmd and not lost:
+            lost.append(cmd)
+        else:
+            apply(cmd)
+    s._apply = lossy
+    return lost
+
+
+def test_the_first_song_starts_even_if_its_play_is_lost():
+    s, _ = three_songs()
+    lost = _lose_next(s, "d1.play")
+    s.engine.start(0)
+    s.run(until=lambda: s.playing[1], limit=8)
+    assert lost
+
+
+def test_a_first_song_paused_by_hand_stays_paused():
+    s, _ = three_songs()
+    s.engine.start(0)
+    s.run(until=lambda: s.engine.decks[1].playing, limit=8)
+    s.playing[1] = False
+    s.run(6)
+    assert not s.playing[1]
+
+
+@pytest.mark.parametrize("key_lag", [0.0, 0.06])
+def test_a_preview_round_starts_even_if_its_play_is_lost(key_lag):
+    s, _ = three_songs(key_lag=key_lag)
+    s.engine.start(0)
+    s.run(until=lambda: s.engine.state is State.READY and s.engine.decks[1].playing)
+    lost = _lose_next(s, "d1.play")
+    s.engine.set_preview(0)
+    s.run(until=lambda: lost, limit=10)
+    s.engine.set_preview(None)
+    s.run(until=lambda: s.playing[1], limit=5)

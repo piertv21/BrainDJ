@@ -33,7 +33,7 @@ SYNC_LEAD_BEATS = 0.5  # play_sync waits for the next beat: send it this early, 
 NEXT_RESULT_TIMEOUT_S = 3.5  # after load_next (no typing): two slow telemetry samples to see the song
 MAX_RESULTS = 10  # search results tried before typing the search again
 SAMPLE_WINDOW = 8  # positions kept for the estimate (~1.6 s): a sample stuck in VirtualDJ's OS2L queue arrives late
-REVIVE_S = (1.0, 2.0, 3.0)  # after a mix: if the incoming deck never started (a lost key), press play at these times
+REVIVE_S = (1.0, 2.0, 3.0)  # if a deck that should be on air never started (a lost key), press play at these times
 SONG_END_S = 1.0  # a deck stopped this close to its song's end has finished (VirtualDJ stops it there)
 
 
@@ -141,8 +141,8 @@ class Engine:
         self._seeded: dict[str, float] = {}  # the levels VirtualDJ reported when the transition began
         self._end = 0.0
         self._spans: list[tuple[Block, float, float]] = []  # running transition: (editor's block, start time, seconds)
-        self._began = 0.0  # when the last transition started
-        self._revive: list[float] = []  # when to press play on the incoming deck, if it is still
+        self._began = 0.0  # when the last transition, first song or preview round started
+        self._revive: list[float] = []  # when to press play on the current deck, if it is still
         self._missed: int | None = None
         self._pause_t = float("-inf")
         self._t0: float | None = None
@@ -356,15 +356,15 @@ class Engine:
             if now - d.length_t < SLOW_STALE_S and fits == {(track.artist, track.title)}:
                 # already there: a load could not be checked, the old copy's length would confirm any song
                 self.log(f"Avvio: «{track.title}» è già sul Deck A")
-                self._play_first(out, 1, track, cue)
+                self._play_first(now, out, 1, track, cue)
                 return
             self.log(f"Avvio: carico «{track.title}» sul Deck A")
             out.append(Load(1, track.search_text))
             self._job = _Job(1, track, cue, "start", now, before=d.length)
 
-    def _play_first(self, out, deck: int, track: Track, cue: CueRef) -> None:
+    def _play_first(self, now, out, deck: int, track: Track, cue: CueRef) -> None:
         out += [self._goto(deck, track, cue), "xf.left" if deck == 1 else "xf.right", f"d{deck}.play"]
-        self.state = State.PLAYING
+        self.state, self._began, self._revive = State.PLAYING, now, [now + s for s in REVIVE_S]
 
     def _resync(self, now, playing: list[int], out) -> None:
         if any(self.decks[n].length_t < 0 or self.decks[n].bpm is None for n in playing):
@@ -407,7 +407,7 @@ class Engine:
         elif d.length_t > j.sent_t and any(t.path == j.track.path for t in self._matches(j.deck)):
             self._job = None
             if j.purpose == "start":
-                self._play_first(out, j.deck, j.track, j.cue)
+                self._play_first(now, out, j.deck, j.track, j.cue)
             else:
                 out.append(self._goto(j.deck, j.track, j.cue))
                 self.state = State.READY
@@ -471,11 +471,11 @@ class Engine:
         d = self.decks[self.cur_deck]
         if self._revive and now >= self._revive[0]:
             self._revive.pop(0)
-            if d.playing or d.since > self._began:  # it started (and maybe the DJ paused it since): leave it alone
+            if d.since > self._began:  # it started (and maybe the DJ paused it since): leave it alone
                 self._revive = []
-            else:
+            elif not d.playing:  # playing since before: a preview round whose pause has not arrived yet, look again later
                 out.append(f"d{self.cur_deck}.play")
-                self.log(f"Deck {'AB'[self.cur_deck - 1]} è fermo dopo il mix: lo faccio partire")
+                self.log(f"Deck {'AB'[self.cur_deck - 1]} è fermo: lo faccio partire")
         if nxt and self.preview and self.state is State.READY and not self._preview_armed:
             out += self._preview_rewind(now)
             return
@@ -599,6 +599,7 @@ class Engine:
         self._preview_armed, self._missed, self.state = True, None, State.READY
         self._hold_until = now + RESTART_HOLD_S  # telemetry still shows the old position for a moment
         self._landing = (o, target, now + PREVIEW_LAND_TIMEOUT_S)
+        self._began, self._revive = now, [now + s for s in REVIVE_S]
         self.xf = 0.0 if o == 1 else 100.0
         self.log(f"Preview: riparto {preroll:.0f}s prima della transizione")
         return [f"d{i}.pause", f"d{i}.reset", f"d{i}.pitch_reset", self._goto(i, nxt, tr.incoming_cue),
