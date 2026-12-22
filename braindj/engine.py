@@ -351,14 +351,14 @@ class Engine:
                 return
             cue, self._first_cue = self._first_cue, CueRef("start_cue")
             d = self.decks[1]
+            out += ["d1.reset", "d1.pitch_reset"]
             if now - d.length_t < SLOW_STALE_S and any(t.path == track.path for t in self._matches(1)):
                 # already there: a load could not be checked, the old copy's length would confirm any song
                 self.log(f"Avvio: «{track.title}» è già sul Deck A")
-                out += ["d1.reset", "d1.pitch_reset"]
                 self._play_first(out, 1, track, cue)
                 return
             self.log(f"Avvio: carico «{track.title}» sul Deck A")
-            out += ["d1.reset", Load(1, track.search_text)]
+            out.append(Load(1, track.search_text))
             self._job = _Job(1, track, cue, "start", now, before=d.length)
 
     def _play_first(self, out, deck: int, track: Track, cue: CueRef) -> None:

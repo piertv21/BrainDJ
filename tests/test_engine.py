@@ -157,7 +157,8 @@ def test_auto_plays_the_whole_setlist():
     sim.engine.set_auto(True)
     sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)
     cmds = names(sim)
-    assert cmds[:7] == ["d1.reset", "d1.goto_cue1", "xf.left", "d1.play", "d2.reset", "d2.pitch_reset", "d2.goto_cue1"]
+    assert cmds[:8] == ["d1.reset", "d1.pitch_reset", "d1.goto_cue1", "xf.left", "d1.play",
+                        "d2.reset", "d2.pitch_reset", "d2.goto_cue1"]
     assert "d2.play_sync" in cmds and "d1.pause" in cmds and "d2.pause" not in cmds[:cmds.index("d1.pause")]
     assert sim.engine.cur_deck == 1 and sim.xf == 0  # two swaps: back on deck 1, crossfader on its side
     loads = [c for _, c in sim.sent if isinstance(c, Load)]
@@ -586,7 +587,7 @@ def test_start_from_here_begins_at_the_song_start():
     sim.engine.start(1, from_song_start=True)
     sim.run(until=lambda: sim.engine.state is State.READY)
     cmds = names(sim)
-    assert cmds[:4] == ["d1.reset", "d1.goto_start", "xf.left", "d1.play"]
+    assert cmds[:5] == ["d1.reset", "d1.pitch_reset", "d1.goto_start", "xf.left", "d1.play"]
     assert "d2.goto_cue1" in cmds  # the next song still starts from its own start cue
 
 
