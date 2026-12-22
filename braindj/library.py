@@ -171,7 +171,7 @@ _LINE_NOISE = re.compile(r"^\s*(\d+\s*[.)\-]\s+|[-*•]\s*)")  # "12. ", "3) ", 
 
 def best_match(tracks: dict[str, Track], query: str) -> Track | None:
     """The most plausible track for a line like "Artist - Title": most of its words must be in the track's
-    title, artist or file name, and most of those after the dash too (else "Artist - Missing song" would match another
+    title, artist or file name, and most of those of one part after the dash too (else "Artist - Missing song" would match another
     song of that artist); ties go to the closest "artist title" text. None if nothing is plausible."""
     if query.strip() in tracks:
         return tracks[query.strip()]
@@ -181,14 +181,14 @@ def best_match(tracks: dict[str, Track], query: str) -> Track | None:
         return None
     qs, text = set(q), " ".join(q)
     sides = [] if "\\" in query else _SIDES.split(query)  # a file path is no "Artist - Title"
-    artist = title = set()
-    if len(sides) > 1:  # what follows a second dash ("Radio Edit", "Remastered 2011") does not tell the song
-        artist, title = set(_words(sides[0])), set(_words(_FEAT.sub("", _BRACKETS.sub(" ", sides[1]))))
+    artist = set(_words(sides[0])) if len(sides) > 1 else set()
+    # the title may be any part after the first: "Artist - Title - Radio Edit", "Artist - Album - Title"
+    titles = [w for x in sides[1:] if (w := set(_words(_FEAT.sub("", _BRACKETS.sub(" ", x)))))]
     best, best_score = None, 0.0
     for t in tracks.values():
         hay = set(_words(f"{t.title} {t.artist} {Path(t.path).stem}"))
         hit = len(qs & hay) / len(qs)
-        if hit < 0.6 or (artist and not artist & hay) or (title and len(title & hay) / len(title) < 0.6):
+        if hit < 0.6 or (artist and not artist & hay) or (titles and all(len(w & hay) / len(w) < 0.6 for w in titles)):
             continue
         score = hit + 0.5 * SequenceMatcher(None, text, " ".join(_words(f"{t.artist} {t.title}"))).ratio()
         if score > best_score:
