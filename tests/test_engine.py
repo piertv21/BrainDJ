@@ -4,6 +4,7 @@ import math
 
 import pytest
 
+from braindj.blocks import Block
 from braindj.engine import Engine, Load, State, seek_commands
 from braindj.library import Cue, Track
 from braindj.model import CueRef, Entry, Session, Transition
@@ -918,3 +919,34 @@ def test_a_chosen_next_song_missing_from_the_library_does_not_stop_the_setlist()
     s.engine.play_next(s.engine.session.setlist[2])
     s.run(until=lambda: s.engine.index == 1)
     assert s.playing[2]
+
+
+@pytest.mark.parametrize("cause", ["lost key", "no start block"])
+def test_an_incoming_deck_that_never_started_is_played_after_the_mix(cause):
+    s, _ = three_songs(stop_at_end=True)
+    if cause == "lost key":
+        apply, lost = s._apply, []
+
+        def drop_first_play(cmd):
+            if cmd == "d2.play_sync" and not lost:
+                lost.append(cmd)
+            else:
+                apply(cmd)
+        s._apply = drop_first_play
+    else:
+        s.engine.session.setlist[0].transition.blocks = [Block("crossfader", {"to": "incoming"}, "over", 2)]
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.index == 1)
+    assert not s.playing[2]
+    s.run(3)
+    assert s.playing[2]
+    assert names(s).count("d2.play") == 1
+
+
+def test_a_pause_by_hand_right_after_the_mix_is_respected():
+    s, _ = three_songs()
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.index == 1)
+    s.playing[2] = False
+    s.run(5)
+    assert not s.playing[2] and "d2.play" not in names(s)

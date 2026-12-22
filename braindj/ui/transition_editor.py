@@ -499,8 +499,8 @@ class TransitionEditor(QFrame):
         if not any(x.type == "play_incoming" or (x.type == "effect" and x.params.get("effect") == "brakestart"
                                                  and x.params.get("on", True) and x.params.get("deck") == "incoming")
                    for x in tr.blocks):
-            warns.append(i18n.tr("Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o il mix finirà "
-                                 "su un deck fermo."))
+            warns.append(i18n.tr("Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o partirà "
+                                 "solo a mix finito."))
         self.sync_warn.setText("\n\n".join(warns))
         self.sync_warn.setVisible(bool(warns))
 

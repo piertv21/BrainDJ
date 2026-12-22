@@ -32,6 +32,7 @@ SYNC_LEAD_BEATS = 0.5  # play_sync waits for the next beat: send it this early, 
 NEXT_RESULT_TIMEOUT_S = 3.5  # after load_next (no typing): two slow telemetry samples to see the song
 MAX_RESULTS = 10  # search results tried before typing the search again
 SAMPLE_WINDOW = 8  # positions kept for the estimate (~1.6 s): a sample stuck in VirtualDJ's OS2L queue arrives late
+REVIVE_S = (1.0, 2.0, 3.0)  # after a mix: if the incoming deck never started (a lost key), press play at these times
 SONG_END_S = 1.0  # a deck stopped this close to its song's end has finished (VirtualDJ stops it there)
 
 
@@ -139,6 +140,8 @@ class Engine:
         self._seeded: dict[str, float] = {}  # the levels VirtualDJ reported when the transition began
         self._end = 0.0
         self._spans: list[tuple[Block, float, float]] = []  # running transition: (editor's block, start time, seconds)
+        self._began = 0.0  # when the last transition started
+        self._revive: list[float] = []  # when to press play on the incoming deck, if it is still
         self._missed: int | None = None
         self._pause_t = float("-inf")
         self._t0: float | None = None
@@ -161,6 +164,7 @@ class Engine:
             return
         self.auto = auto
         self._sched, self._job, self.state, self._preview_armed = [], None, State.IDLE, False
+        self._revive = []
         self.foreign = None
         if not auto:
             self._queued = None  # the DJ took over: the song chosen as next is forgotten
@@ -185,7 +189,7 @@ class Engine:
         self.auto = True
         self._restart = True
         self._sched, self._job, self.alarm, self.state, self.foreign = [], None, None, State.IDLE, None
-        self._chosen, self._queued, self._failed = True, None, set()
+        self._chosen, self._queued, self._failed, self._revive = True, None, set(), []
         self.index = min(max(index, 0), max(len(self.session.setlist) - 1, 0))
         self.log(f"Avvio della scaletta dal brano n. {self.index + 1}")
 
@@ -442,6 +446,13 @@ class Engine:
                 self._pause_t = now
                 self.log(f"Deck {'AB'[other - 1]} è fuori dal mix: lo fermo per caricare il brano successivo")
         d = self.decks[self.cur_deck]
+        if self._revive and now >= self._revive[0]:
+            self._revive.pop(0)
+            if d.playing or d.since > self._began:  # it started (and maybe the DJ paused it since): leave it alone
+                self._revive = []
+            else:
+                out.append(f"d{self.cur_deck}.play")
+                self.log(f"Deck {'AB'[self.cur_deck - 1]} è fermo dopo il mix: lo faccio partire")
         if nxt and self.preview and self.state is State.READY and not self._preview_armed:
             out += self._preview_rewind(now)
             return
@@ -494,7 +505,7 @@ class Engine:
         self._end = t = now + lead + total
         self._spans = [(b, now + s + (0 if self._is_sync_start(u) else lead), u.seconds)
                        for b, u, s in zip(shown, blocks, starts) if b is not None]
-        self.state = State.TRANSITION
+        self.state, self._began, self._revive = State.TRANSITION, now, []
         self.log(f"Transizione da Deck {'AB'[o - 1]} ({tr.profile}, {t - now:.1f}s)")
         self._run_transition(now, out)
 
@@ -541,6 +552,8 @@ class Engine:
         if any(x is self._queued for x in self.session.setlist[self.index:self.index + 1]):  # the setlist may be empty now
             self._queued = None
         self.cur_deck = 3 - o
+        # not at once: play_sync may still be waiting for its beat
+        self._revive = [] if self.decks[self.cur_deck].playing else [now + s for s in REVIVE_S]
         self.state = State.PLAYING
         self.log(f"Transizione finita: ora in onda il brano n. {self.index + 1} sul Deck {'AB'[self.cur_deck - 1]}")
 

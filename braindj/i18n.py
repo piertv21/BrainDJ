@@ -285,8 +285,8 @@ EN: dict[str, str] = {
     "può portare il brano entrante a un multiplo del tempo (es. doppio). Valuta un mix senza sync.":
         "The two songs' BPMs ({bpm_out:.0f} → {bpm_in:.0f}) differ by more than {limit:.0f}%: sync "
         "may take the incoming song to a multiple of the tempo (e.g. double). Consider a mix without sync.",
-    "Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o il mix finirà su un deck fermo.":
-        "No block starts the incoming song: add «Start incoming», or the mix will end on a stopped deck.",
+    "Nessun blocco avvia il brano entrante: aggiungi «Avvia entrante», o partirà solo a mix finito.":
+        "No block starts the incoming song: add «Start incoming», or it will start only when the mix is over.",
     "Un brano sta suonando: la preview lo interrompe per provare questa transizione. Continuo?":
         "A song is playing: the preview interrupts it to try this transition. Go on?",
     "Avvia preview": "Start preview",
