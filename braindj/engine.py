@@ -551,6 +551,13 @@ class Engine:
                     # a Stem block turned the knob: start where VirtualDJ says it is now
                     # shortcut: read within ~0.2 s of the change; a Mel/Vox ramp right after a Stem block may start from a stale value
                     self._levels[f"d{n}.eq_mid"] = self.decks[n].eq_mid
+            if item.type == "pitch":
+                n = deck_of(item.params["deck"], self.cur_deck)
+                d = self.decks[n]
+                if f"d{n}.pitch" not in self._levels and d.bpm and d.base_bpm:
+                    # shortcut: tempo sampled every 1.5 s, a ramp right after a sync may start from a stale one; read
+                    # the tempo in the fast loop if that is heard
+                    self._levels[f"d{n}.pitch"] = (d.bpm / d.base_bpm - 1) * 100
             for off, cmd in expand(item, self.cur_deck, self._levels):
                 bisect.insort_right(self._sched, (at + off, cmd), key=lambda x: x[0])
         if self._sched or now < self._end:

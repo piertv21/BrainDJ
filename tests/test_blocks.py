@@ -128,3 +128,23 @@ def test_cassa_and_hihat_are_never_touched():
     for p in STARTER.values():
         for b in p.blocks:
             assert all("eq_low" not in c and "eq_high" not in c for _, c in expand(b, 1, {}))
+
+
+def test_pitch_ramps_back_to_the_original_tempo():
+    for params in ({"deck": "incoming", "reset": True}, {"deck": "incoming", "reset": False, "pct": 0.0}):
+        levels = {"d2.pitch": 1.0}
+        out = expand(Block("pitch", params, "over", 2), 1, levels)
+        assert [c for _, c in out] == ["d2.pitch_down"] * 4 + ["d2.pitch_reset"]
+        assert [round(t, 1) for t, _ in out] == [0.4, 0.8, 1.2, 1.6, 2.0]
+        assert levels["d2.pitch"] == 0
+
+
+def test_a_steep_pitch_ramp_does_not_flood_virtualdj():
+    out = expand(Block("pitch", {"deck": "incoming", "pct": 2.4}, "over", 1), 1, {"d2.pitch": -10.0})
+    assert [c for _, c in out] == ["d2.pitch_up1"] * 12 + ["d2.pitch_up"] * 2
+
+
+def test_a_sync_forgets_the_known_pitch():
+    levels = {"d2.pitch": 0.0}
+    expand(Block("play_incoming", {"sync": True}), 1, levels)
+    assert "d2.pitch" not in levels

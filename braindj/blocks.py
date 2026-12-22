@@ -13,7 +13,8 @@ from .i18n import tr
 
 STEP = {"xf": 5.0, "melvox": 5.0, "filter": 5.0, "pitch": 0.2}
 PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
-DEFAULT_LEVEL = {"xf": 50.0, "melvox": 50.0, "filter": 50.0, "pitch": 0.0}
+PITCH_MAX_RATE = 8.0  # presses per second of a pitch ramp (a press takes ~60 ms): a steeper one uses the 1% steps
+DEFAULT_LEVEL = 50.0
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "reset": "stems_reset"}
 # With the mixer EQ in Stems mode, low = Kick and high = HiHat: BrainDJ never touches them.
 # Bass and treble go through the filter instead: below 50% = more bass (low-pass), above 50% = more treble.
@@ -112,8 +113,8 @@ def _letter(spec: str, out_deck: int) -> str:
 def _level(kind, key, anchors, up, down, target, b: Block, levels) -> list[tuple[float, str]]:
     """Commands to move `key` to `target`: steps from the current level when ramping, else anchor + steps."""
     step = STEP[kind]
-    target = min(max(float(target), 0.0), 100.0) if kind != "pitch" else float(target)
-    start = levels.get(key, DEFAULT_LEVEL[kind])
+    target = min(max(float(target), 0.0), 100.0)
+    start = levels.get(key, DEFAULT_LEVEL)
     levels[key] = target
     if b.timing == "over":
         ref, anchor = start, []
@@ -125,6 +126,19 @@ def _level(kind, key, anchors, up, down, target, b: Block, levels) -> list[tuple
     if b.timing == "over":
         return [(b.seconds * (i + 1) / n, c) for i, c in enumerate(cmds)]
     return [(b.seconds, c) for c in cmds]
+
+
+def _pitch_ramp(n: int, target: float, b: Block, levels) -> list[tuple[float, str]]:
+    """Pitch of deck n to `target` % from where it is; the original tempo ends with the exact command."""
+    delta = target - levels.get(f"d{n}.pitch", 0.0)
+    levels[f"d{n}.pitch"] = target
+    way, size = "up" if delta > 0 else "down", abs(delta)
+    coarse = int(size // PITCH_COARSE) if size / STEP["pitch"] > PITCH_MAX_RATE * b.seconds else 0
+    fine = round((size - coarse * PITCH_COARSE) / STEP["pitch"])
+    cmds = [f"d{n}.pitch_{way}1"] * coarse + [f"d{n}.pitch_{way}"] * fine
+    if not target:
+        cmds = cmds[:-1] + [f"d{n}.pitch_reset"]
+    return [(b.seconds * (i + 1) / len(cmds), c) for i, c in enumerate(cmds)]
 
 
 def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
@@ -140,12 +154,16 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
                       pct, b, levels)
     if b.type == "play_incoming":
         i = 3 - out_deck
+        if p.get("sync"):
+            levels.pop(f"d{i}.pitch", None)  # sync moves the pitch: where to is read back
         # play_sync only starts on the beat; the tempo is matched by sync
         return [(t, f"d{i}.sync"), (t, f"d{i}.play_sync")] if p.get("sync") else [(t, f"d{i}.play")]
     if b.type == "pause_outgoing":
         return [(t, f"d{out_deck}.pause")]
     if b.type == "sync":
-        return [(t, f"d{deck_of(p['deck'], out_deck)}.sync")]
+        n = deck_of(p["deck"], out_deck)
+        levels.pop(f"d{n}.pitch", None)
+        return [(t, f"d{n}.sync")]
     if b.type in ("melvox", "filter", "pitch"):
         n = deck_of(p["deck"], out_deck)
         if b.type == "melvox":
@@ -154,13 +172,13 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         if b.type == "filter":
             return _level("filter", f"d{n}.filter", {v: f"d{n}.filter_{v}" for v in (25, 50, 75)}, f"d{n}.filter_up",
                           f"d{n}.filter_down", p["pct"], b, levels)
+        target = 0.0 if p.get("reset") else float(p.get("pct") or 0.0)
+        if b.timing == "over":
+            return _pitch_ramp(n, target, b, levels)
         if p.get("reset") or p.get("pct") is None:
             levels[f"d{n}.pitch"] = 0.0
             return [(t, f"d{n}.pitch_reset")]
-        if b.timing == "over":
-            return _level("pitch", f"d{n}.pitch", {0: f"d{n}.pitch_reset"}, f"d{n}.pitch_up",
-                          f"d{n}.pitch_down", p["pct"], b, levels)
-        target = levels[f"d{n}.pitch"] = float(p["pct"])
+        levels[f"d{n}.pitch"] = target
         sign = "up" if target > 0 else "down"
         coarse = int(abs(target) // PITCH_COARSE + 1e-9)
         fine = round((abs(target) - coarse * PITCH_COARSE) / STEP["pitch"])

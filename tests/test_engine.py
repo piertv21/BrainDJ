@@ -978,3 +978,17 @@ def test_start_with_the_song_already_on_the_deck_does_not_search_again():
     assert s.playing[1] and s.loaded[1] is a
     assert not any(isinstance(x, Load) and x.deck == 1 for _, x in s.sent)
     assert names(s)[:5] == ["d1.reset", "d1.pitch_reset", "d1.goto_cue1", "xf.left", "d1.play"]
+
+
+def test_pitch_ramp_starts_from_the_tempo_the_sync_left():
+    s, _ = three_songs()
+    s.engine.session.setlist[0].transition.blocks = [
+        Block("play_incoming", {"sync": True}), Block("pitch", {"deck": "incoming", "reset": True}, "over", 4)]
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.state is State.READY)
+    s._slow = float("inf")  # keep the tempo below as the last one VirtualDJ reported
+    s.engine.decks[2].bpm = s.engine.decks[2].base_bpm * 1.02
+    before = len(s.sent)
+    s.run(until=lambda: s.engine.index == 1)
+    ramp = [c for _, c in s.sent[before:] if isinstance(c, str) and c.startswith("d2.pitch")]
+    assert ramp == ["d2.pitch_down"] * 9 + ["d2.pitch_reset"]
