@@ -34,6 +34,7 @@ NEXT_RESULT_TIMEOUT_S = 3.5  # after load_next (no typing): two slow telemetry s
 MAX_RESULTS = 10  # search results tried before typing the search again
 SAMPLE_WINDOW = 8  # positions kept for the estimate (~1.6 s): a sample stuck in VirtualDJ's OS2L queue arrives late
 REVIVE_S = (1.0, 2.0, 3.0)  # if a deck that should be on air never started (a lost key), press play at these times
+SYNC_SEEN_S = 0.5  # a tempo sampled this long after a sync shows it (the key takes a moment to reach VirtualDJ)
 SONG_END_S = 1.0  # a deck stopped this close to its song's end has finished (VirtualDJ stops it there)
 
 
@@ -60,6 +61,7 @@ class _Deck:
     length: float = 0.0
     length_t: float = -1.0
     bpm: float | None = None  # tempo it plays at (pitch and sync included)
+    bpm_t: float = float("-inf")  # when that sample arrived
     base_bpm: float | None = None  # the song's own tempo (pitch does not move it)
     eq_mid: float | None = None  # MEL/VOX knob %, sent by VirtualDJ when it changes
     seen: bool = False
@@ -139,6 +141,7 @@ class Engine:
         self._sched: list[tuple[float, str | Block]] = []  # (when, command), or (block start, block to expand then)
         self._levels: dict[str, float] = {}  # knob levels the running transition left (blocks.expand)
         self._seeded: dict[str, float] = {}  # the levels VirtualDJ reported when the transition began
+        self._synced: dict[int, float] = {}  # deck -> when the running transition syncs it
         self._end = 0.0
         self._spans: list[tuple[Block, float, float]] = []  # running transition: (editor's block, start time, seconds)
         self._began = 0.0  # when the last transition, first song or preview round started
@@ -255,7 +258,7 @@ class Engine:
             d.length, d.length_t = value / 1000, now
             self._last_slow = now
         elif field == "bpm":
-            d.bpm = value
+            d.bpm, d.bpm_t = value, now
         elif field == "base_bpm":
             d.base_bpm = value
         elif field == "eq_mid":
@@ -524,7 +527,7 @@ class Engine:
         # The knobs where VirtualDJ says they are: a ramp starts from there.
         self._levels = {} if self.xf is None else {"xf": self.xf}
         self._levels |= {f"d{n}.eq_mid": d.eq_mid for n, d in self.decks.items() if d.eq_mid is not None}
-        self._seeded = dict(self._levels)
+        self._seeded, self._synced = dict(self._levels), {}
         starts, total = timeline(blocks)
         lead = self._sync_lead(blocks)  # started this early: only play_sync goes now, the rest keeps the chosen point
         # Each block is expanded when it starts, with the levels left by the blocks before it.
@@ -559,11 +562,8 @@ class Engine:
                     self._levels[f"d{n}.eq_mid"] = self.decks[n].eq_mid
             if item.type == "pitch":
                 n = deck_of(item.params["deck"], self.cur_deck)
-                d = self.decks[n]
-                if f"d{n}.pitch" not in self._levels and d.bpm and d.base_bpm:
-                    # shortcut: tempo sampled every 1.5 s, a ramp right after a sync may start from a stale one; read
-                    # the tempo in the fast loop if that is heard
-                    self._levels[f"d{n}.pitch"] = (d.bpm / d.base_bpm - 1) * 100
+                if f"d{n}.pitch" not in self._levels and (pct := self._pitch_now(n, at)) is not None:
+                    self._levels[f"d{n}.pitch"] = pct
             self._cut_pitch_ramp(at, item)
             for off, cmd in expand(item, self.cur_deck, self._levels):
                 bisect.insort_right(self._sched, (at + off, cmd), key=lambda x: x[0])
@@ -594,7 +594,7 @@ class Engine:
         self.log(f"Transizione finita: ora in onda il brano n. {self.index + 1} sul Deck {'AB'[self.cur_deck - 1]}")
 
     def _cut_pitch_ramp(self, at: float, b: Block) -> None:
-        """A steep pitch ramp may outlast its block: its late steps must not spoil what a new block sets."""
+        """Before a pitch or sync block. A steep pitch ramp may outlast its block: its late steps must not spoil what a new block sets."""
         if b.type not in ("pitch", "sync") and not self._is_sync_start(b):
             return
         n = 3 - self.cur_deck if b.type == "play_incoming" else deck_of(b.params["deck"], self.cur_deck)
@@ -604,6 +604,22 @@ class Engine:
         self._sched = [x for x in self._sched if x not in late]
         if key in self._levels:
             self._levels[key] -= sum(pitch_step(cmd) for _, cmd in late)
+        if b.type != "pitch":
+            self._synced[n] = t
+
+    def _pitch_now(self, n: int, at: float) -> float | None:
+        """Pitch of deck n (%) at time `at`, when no pitch block of this transition has set it."""
+        d, o = self.decks[n], self.decks[3 - n]
+        if not d.base_bpm:
+            return None
+        bpm = d.bpm
+        if (t := self._synced.get(n)) is not None and t <= at and d.bpm_t < t + SYNC_SEEN_S:
+            # the last sample is older than the sync, which took the tempo of the other deck
+            # shortcut: VirtualDJ may pick a multiple of it for songs over 25% apart; read the tempo in the fast loop
+            # if a ramp right after such a sync is needed
+            pct = self._levels.get(f"d{3 - n}.pitch")
+            bpm = o.base_bpm * (1 + pct / 100) if pct is not None and o.base_bpm else o.bpm
+        return (bpm / d.base_bpm - 1) * 100 if bpm else None
 
     def _preview_rewind(self, now) -> list:
         """Preview: incoming deck back to its start cue (paused), outgoing PREVIEW_PREROLL_S before the transition."""

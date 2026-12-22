@@ -988,7 +988,7 @@ def test_pitch_ramp_starts_from_the_tempo_the_sync_left():
     s.engine.set_auto(True)
     s.run(until=lambda: s.engine.state is State.READY)
     s._slow = float("inf")  # keep the tempo below as the last one VirtualDJ reported
-    s.engine.decks[2].bpm = s.engine.decks[2].base_bpm * 1.02
+    s.engine.decks[1].bpm = s.engine.decks[1].base_bpm * 1.02  # the sync takes this tempo, not seen on deck 2 yet
     before = len(s.sent)
     s.run(until=lambda: s.engine.index == 1)
     ramp = [c for _, c in s.sent[before:] if isinstance(c, str) and c.startswith("d2.pitch")]
@@ -1090,3 +1090,31 @@ def test_a_new_pitch_or_sync_block_stops_a_ramp_still_running(last, want, target
         elif isinstance(cmd, str) and cmd.startswith("d2.pitch"):
             pitch += pitch_step(cmd)
     assert pitch == pytest.approx(want, abs=0.11)
+
+
+def test_a_pitch_ramp_after_a_sync_trusts_a_newer_tempo_sample():
+    s, _ = three_songs()
+    s.engine.session.setlist[0].transition.blocks = [
+        Block("sync", {"deck": "incoming"}), Block("wait", seconds=2),
+        Block("pitch", {"deck": "incoming", "pct": 3.0}, "over", 2), Block("play_incoming", {})]
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.state is State.READY)
+    s._slow = float("inf")
+    s.run(until=lambda: s.engine.state is State.TRANSITION)
+    s.run(1)
+    s.engine.on_sample(s.now, 2, "bpm", s.engine.decks[2].base_bpm * 1.05)  # VirtualDJ says where the sync left it
+    before = len(s.sent)
+    s.run(until=lambda: s.engine.index == 1)
+    ramp = [c for _, c in s.sent[before:] if isinstance(c, str) and c.startswith("d2.pitch")]
+    assert ramp == ["d2.pitch_down"] * 10
+
+
+def test_a_pitch_ramp_after_a_sync_reaches_a_target_that_is_not_zero():
+    a, b = track("aa", bpm=120.0), track("bb", bpm=100.0)
+    s = Sim([a, b], [entry(a), Entry(b.path)])
+    s.engine.session.setlist[0].transition.blocks = [
+        Block("play_incoming", {"sync": True}), Block("pitch", {"deck": "incoming", "pct": -5.0}, "over", 3)]
+    s.engine.set_auto(True)
+    s.run(until=lambda: s.engine.index == 1)
+    ramp = [c for _, c in s.sent if isinstance(c, str) and c.startswith("d2.pitch_down")]
+    assert sum(pitch_step(c) for c in ramp) == pytest.approx(-25.0, abs=0.11)  # from the +20% of the sync
