@@ -200,10 +200,10 @@ class SetlistView(QFrame):
         self._played = set(rows)
 
     def _apply_filter(self) -> None:
-        words = self.filter.text().lower().split()
+        words = library._fold(self.filter.text()).split()
         for i, e in enumerate(self._entries):
             t = self._lib.get(e.path)
-            ok = library.matches(t, words) if t else all(w in e.path.lower() for w in words)
+            ok = library.matches(t, words) if t else all(w in library._fold(e.path) for w in words)
             self.table.setRowHidden(i, not ok)
 
     def _cover_ready(self, path: str) -> None:

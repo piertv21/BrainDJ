@@ -205,3 +205,9 @@ def test_a_missing_song_is_not_replaced_by_another_of_the_same_artist():
     assert library.best_match(lib, "Dua Lipa - Levitating") is None
     assert library.best_match(lib, "3. Dua Lipa – Houdini (Official Video)") is houdini
     assert library.best_match(lib, "Houdini - Dua Lipa") is houdini
+
+
+def test_search_ignores_accents():
+    t = Track("C:\\x.mp3", "Perché", "Guè", 100.0, None, None, (), None)
+    lib = {t.path: t}
+    assert search(lib, "perche gue") == search(lib, "PERCHÉ") == [t]

@@ -87,7 +87,7 @@ def _search_words(word: str, keep: str) -> list[str]:
 def search_results(text: str, library: dict[str, "Track"]) -> int:
     """About how many songs VirtualDJ lists for a typed search: those holding every word (artist, title, file name)."""
     words = text.split()
-    return sum(all(w in _fold(f"{t.artist} {t.title} {Path(t.path).name}") for w in words) for t in library.values())
+    return sum(matches(t, words) for t in library.values())
 
 
 def camelot(key: str | None) -> str | None:
@@ -145,14 +145,14 @@ def load_library(database: Path) -> dict[str, Track]:
 
 
 def matches(track: Track, words: list[str]) -> bool:
-    """Every (lowercase) word appears in the title, artist or file name."""
-    hay = f"{track.title} {track.artist} {Path(track.path).name}".lower()
+    """Every word (folded: see _fold) appears in the title, artist or file name, accents ignored."""
+    hay = _fold(f"{track.title} {track.artist} {Path(track.path).name}")
     return all(w in hay for w in words)
 
 
 def search(tracks: dict[str, Track], query: str, limit: int = 50) -> list[Track]:
-    """Every word of the query must appear in title, artist or file name (case-insensitive)."""
-    words = query.lower().split()
+    """Every word of the query must appear in title, artist or file name (case and accents ignored)."""
+    words = _fold(query).split()
     hits = [t for t in tracks.values() if matches(t, words)]
     return sorted(hits, key=lambda t: (t.artist.lower(), t.title.lower()))[:limit]
 
