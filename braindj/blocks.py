@@ -13,7 +13,8 @@ from .i18n import tr
 
 STEP = {"xf": 5.0, "melvox": 5.0, "filter": 5.0, "pitch": 0.2}
 PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
-PITCH_MAX_RATE = 8.0  # presses per second of a pitch ramp (a press takes ~60 ms): a steeper one uses the 1% steps
+PITCH_MAX_RATE = 10.0  # presses per second of a pitch ramp (a press takes ~60 ms, and the other blocks need room):
+# a steeper ramp uses the 1% steps, and lasts longer than asked if even those are too many
 DEFAULT_LEVEL = 50.0
 STEMS_MODES = {"vocal_only": "stems_vocal", "instrumental": "stems_instru", "reset": "stems_reset"}
 # With the mixer EQ in Stems mode, low = Kick and high = HiHat: BrainDJ never touches them.
@@ -138,7 +139,8 @@ def _pitch_ramp(n: int, target: float, b: Block, levels) -> list[tuple[float, st
     cmds = [f"d{n}.pitch_{way}1"] * coarse + [f"d{n}.pitch_{way}"] * fine
     if not target:
         cmds = cmds[:-1] + [f"d{n}.pitch_reset"]
-    return [(b.seconds * (i + 1) / len(cmds), c) for i, c in enumerate(cmds)]
+    seconds = max(b.seconds, len(cmds) / PITCH_MAX_RATE)
+    return [(seconds * (i + 1) / len(cmds), c) for i, c in enumerate(cmds)]
 
 
 def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:

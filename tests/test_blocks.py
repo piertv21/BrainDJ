@@ -142,6 +142,9 @@ def test_pitch_ramps_back_to_the_original_tempo():
 def test_a_steep_pitch_ramp_does_not_flood_virtualdj():
     out = expand(Block("pitch", {"deck": "incoming", "pct": 2.4}, "over", 1), 1, {"d2.pitch": -10.0})
     assert [c for _, c in out] == ["d2.pitch_up1"] * 12 + ["d2.pitch_up"] * 2
+    out = expand(Block("pitch", {"deck": "incoming", "reset": True}, "over", 2), 1, {"d2.pitch": 44.0})
+    times = [t for t, _ in out]
+    assert out[-1][1] == "d2.pitch_reset" and min(b - a for a, b in zip(times, times[1:])) > 0.099  # longer, not faster
 
 
 def test_a_sync_forgets_the_known_pitch():
