@@ -358,6 +358,28 @@ def test_setlist_columns_resize_from_the_header(window):
         assert sizes() == before
 
 
+def test_hover_and_selection_cover_the_whole_setlist_row(window):
+    from braindj.ui import setlist as S, theme
+    window.show()
+    QApplication.processEvents()
+    t, model = window.setlist.table, window.setlist.model
+    t.clearSelection()
+
+    def edges(row):  # the color near both sides of every cell
+        img = t.viewport().grab().toImage()
+        k = img.devicePixelRatio()
+        rects = [t.visualRect(model.index(row, c)) for c in range(model.columnCount())]
+        return {img.pixelColor(int(x * k), int((r.top() + 4) * k)).name() for r in rects for x in (r.left() + 3, r.right() - 3)}
+
+    plain = edges(1)
+    QTest.mouseMove(t.viewport(), t.visualRect(model.index(1, S.LENGTH)).center())
+    assert edges(1) == {theme.tok("hover")} != plain and edges(2) == plain
+    QApplication.sendEvent(t.viewport(), QEvent(QEvent.Leave))
+    assert edges(1) == plain
+    t.selectRow(1)
+    assert len(edges(1)) == 1 and edges(1) != plain
+
+
 def test_start_from_a_row_shows_its_transition_at_once(window):
     window.setlist.table.selectRow(0)
     window.refresh()

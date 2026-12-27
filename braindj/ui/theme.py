@@ -109,8 +109,6 @@ QTableView, QListWidget, QPlainTextEdit {{ background: {t['panel']}; border: 1px
 QFrame#card QTableView, QFrame#card QListWidget#library {{ background: transparent; border: none; }}
 QTableView::item {{ border: none; padding: 0 6px; }}
 QTableView {{ qproperty-alternatingRowColors: false; }}
-QTableView::item:hover {{ background: {t['hover']}; }}
-QTableView::item:selected {{ background: {t['soft']}; }}
 QHeaderView::section {{ background: transparent; color: {t['muted']}; border: none; border-bottom: 1px solid {t['border']};
     padding: 6px 6px; font-size: 8pt; font-weight: 700; }}
 QListWidget#library::item {{ padding: 4px 6px; border-radius: 8px; }}

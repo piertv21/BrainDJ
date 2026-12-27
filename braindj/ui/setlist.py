@@ -1,8 +1,8 @@
 """Setlist table: drag the grip to reorder, trash to remove, header dividers to resize the columns."""
-from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QEvent, QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QPushButton,
-                               QStyle, QStyledItemDelegate, QTableView, QVBoxLayout)
+                               QStyle, QStyledItemDelegate, QStyleOptionViewItem, QTableView, QVBoxLayout)
 
 from braindj import library
 from braindj.model import Entry
@@ -23,20 +23,26 @@ def fmt_time(s: float) -> str:
 
 
 class _RowDelegate(QStyledItemDelegate):
-    """Highlights the current row (a style sheet with `::item` rules ignores the items' own background) and draws
-    the trash button: one painted icon instead of a widget per row, which made every rebuild slow."""
+    """Highlights whole rows (under the mouse, current, selected) and draws the trash button: one painted icon instead
+    of a widget per row, which made every rebuild slow."""
 
     def paint(self, painter, option, index):
-        if index.data(CURRENT_ROLE):
-            c = QColor(theme.tok("accent"))
-            c.setAlpha(60)
-            painter.fillRect(option.rect, c)
-        super().paint(painter, option, index)
+        hover = self.parent().hover
+        # always filled: it covers the bar Windows 11's style has just drawn in every cell of the selected row
+        painter.fillRect(option.rect, QColor(theme.tok("hover" if index.row() == hover[0] else "card")))
+        for on, alpha in ((index.data(CURRENT_ROLE), 60), (option.state & QStyle.State_Selected, 80)):
+            if on:
+                c = QColor(theme.tok("accent"))
+                c.setAlpha(alpha)
+                painter.fillRect(option.rect, c)
+        cell = QStyleOptionViewItem(option)  # the style would mark each cell by itself
+        cell.state &= ~(QStyle.State_Selected | QStyle.State_MouseOver)
+        super().paint(painter, cell, index)
         if index.data(PLAYED_ROLE):
             painter.fillRect(option.rect, QColor(0, 0, 0, 120))
         if index.column() == TRASH:
             locked = bool(index.data(LOCKED_ROLE))
-            hot = bool(option.state & QStyle.State_MouseOver) and not locked
+            hot = (index.row(), TRASH) == hover and not locked
             box = QRect(0, 0, 32, 32)
             box.moveCenter(option.rect.center())
             painter.save()
@@ -87,6 +93,26 @@ class _Table(QTableView):
     """Drops are not applied by Qt: it moves cells inside the model, and a drop on any column but the first
     scrambles the rows. Instead the drop only reports where, and the setlist rebuilds the table."""
     moved = Signal(int, int)  # row dragged, row it was dropped before (index in the list before the move)
+    hover = (-1, -1)  # row and column under the mouse
+    _mouse = None  # its position, None = outside
+
+    def __init__(self):
+        super().__init__()
+        self.viewport().setMouseTracking(True)
+        self.verticalScrollBar().valueChanged.connect(self._track)  # the rows move under a still mouse
+
+    def viewportEvent(self, ev):
+        if ev.type() in (QEvent.MouseMove, QEvent.Leave):
+            self._mouse = ev.position().toPoint() if ev.type() == QEvent.MouseMove else None
+            self._track()
+        return super().viewportEvent(ev)
+
+    def _track(self) -> None:
+        cell = self.indexAt(self._mouse) if self._mouse is not None else None
+        hover = (cell.row(), cell.column()) if cell else (-1, -1)
+        if hover != self.hover:
+            self.hover = hover
+            self.viewport().update()
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
