@@ -1,5 +1,5 @@
 """Setlist table: drag the grip to reorder, trash to remove, current row highlighted."""
-from PySide6.QtCore import QRectF, QSize, Qt, Signal
+from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
 from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QStyle,
                                QStyledItemDelegate, QTableView, QVBoxLayout)
@@ -35,16 +35,17 @@ class _RowDelegate(QStyledItemDelegate):
             painter.fillRect(option.rect, QColor(0, 0, 0, 120))
         if index.column() == TRASH:
             locked = bool(index.data(LOCKED_ROLE))
-            box = QRectF(0, 0, 30, 30)
-            box.moveCenter(QRectF(option.rect).center())
-            if option.state & QStyle.State_MouseOver and not locked:
-                painter.save()
-                painter.setRenderHint(painter.RenderHint.Antialiasing)
-                painter.setPen(Qt.NoPen)
-                painter.setBrush(QColor(theme.tok("bad")))
-                painter.drawRoundedRect(box, 8, 8)
-                painter.restore()
-            icons.icon("trash", theme.tok("border" if locked else "muted"), 20).paint(painter, box.toRect())
+            hot = bool(option.state & QStyle.State_MouseOver) and not locked
+            box = QRect(0, 0, 32, 32)
+            box.moveCenter(option.rect.center())
+            painter.save()
+            painter.setRenderHint(painter.RenderHint.Antialiasing)
+            painter.setOpacity(0.35 if locked else 1)
+            painter.setPen(QColor(theme.tok("bad" if hot else "border")))  # same look as the theme's QPushButton
+            painter.setBrush(QColor(theme.tok("bad" if hot else "panel")))
+            painter.drawRoundedRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5), 8, 8)
+            icons.icon("trash", "#ffffff" if hot else theme.tok("text"), 20).paint(painter, box.adjusted(6, 6, -6, -6))
+            painter.restore()
 
 
 class _Table(QTableView):
