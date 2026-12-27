@@ -84,6 +84,7 @@ class MainWindow(QMainWindow):
         self.folds = Folds(split, {"setlist": (self.setlist, 1), "editor": (self.editor, 1)},
                            slack=self._slack, parent=self)
         self.folds.changed.connect(self._layout_moved)
+        self.setlist.header.dragged.connect(self._layout_moved)
         root = QWidget()
         root.setObjectName("root")
         lay = QVBoxLayout(root)
@@ -151,11 +152,13 @@ class MainWindow(QMainWindow):
             if name in saved:
                 s.restoreState(QByteArray.fromBase64(saved[name].encode()))
             s.splitterMoved.connect(self._layout_moved)
+        self.setlist.restore_columns(saved.get("columns", ""))
         self.folds.set_folded(saved.get("folded", "").split(","))
 
     def _layout_moved(self) -> None:
         layout = {n: bytes(s.saveState().toBase64()).decode() for n, s in self.splitters.items()}
-        self.ctl.session.layout = {**layout, "folded": ",".join(self.folds.folded_names())}
+        self.ctl.session.layout = {**layout, "folded": ",".join(self.folds.folded_names()),
+                                   "columns": self.setlist.column_widths()}
         self.ctl.save_soon()
 
     def _slack(self) -> int:
@@ -168,8 +171,9 @@ class MainWindow(QMainWindow):
         return max(self.decks[n].layout().sizeHint().height() for n in (1, 2))
 
     def reset_layout(self, save: bool = True) -> None:
-        """Default card sizes, every card open (Impostazioni -> Ripristina disposizione)."""
+        """Default card and column sizes, every card open (Impostazioni -> Ripristina disposizione)."""
         self.folds.set_folded([])
+        self.setlist.reset_columns()
         for name, s in self.splitters.items():
             total = sum(s.sizes())
             if name == "rows":  # the decks keep their natural height, the setlist and the transition take the rest
@@ -310,7 +314,7 @@ class MainWindow(QMainWindow):
                            "(fino al riavvio di BrainDJ) · spento: nessun brano viene segnato"))
         mark.toggled.connect(self.ctl.set_mark_played)
         reset = QPushButton(tr("Ripristina disposizione"))
-        reset.setToolTip(tr("Riporta le card alle dimensioni iniziali"))
+        reset.setToolTip(tr("Riporta le card e le colonne della scaletta alle dimensioni iniziali"))
         reset.clicked.connect(lambda: self.reset_layout())
         language = QComboBox()
         for value, label in (("system", tr("Lingua del sistema")), ("it", "Italiano"), ("en", "English")):

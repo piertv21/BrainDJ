@@ -90,7 +90,7 @@ class Session:
     starter_profiles: bool = False  # the starter profiles were added to the user's (once: deleted ones stay deleted)
     mark_played: bool = True  # songs that went on air are marked played (darkened, skipped) until BrainDJ restarts
     language: str = "system"  # i18n.LANGUAGES: system = Italian on an Italian Windows, English otherwise
-    layout: dict[str, str] = field(default_factory=dict)  # card sizes: splitter name -> QSplitter state (base64)
+    layout: dict[str, str] = field(default_factory=dict)  # splitter name -> QSplitter state (base64), folded cards, setlist column widths
     index: int = 0  # current entry
     deck: int = 1  # deck the current entry plays on
     setlist: list[Entry] = field(default_factory=list)

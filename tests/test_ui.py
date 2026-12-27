@@ -6,7 +6,8 @@ from pathlib import Path
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
-from PySide6.QtCore import QEvent, QObject, Qt
+from PySide6.QtCore import QEvent, QObject, QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QMenu, QPushButton
 
 from braindj import config, storage
@@ -309,7 +310,7 @@ def test_card_sizes_are_saved_restored_and_reset(window):
     s.setSizes([total - 300, 300])
     s.splitterMoved.emit(0, 1)
     saved = dict(window.ctl.session.layout)
-    assert set(saved) == set(window.splitters) | {"folded"}
+    assert set(saved) == set(window.splitters) | {"folded", "columns"}
     w2 = MainWindow(window.ctl)  # next start: same sizes
     w2.resize(window.size())
     w2.show()
@@ -320,6 +321,41 @@ def test_card_sizes_are_saved_restored_and_reset(window):
     w2.deleteLater()
     window.reset_layout()
     assert window.ctl.session.layout == {} and s.sizes()[1] != 300
+
+
+def test_setlist_columns_resize_from_the_header(window):
+    from braindj.ui import setlist as S
+    window.show()
+    QApplication.processEvents()
+    window._restore_layout()
+    view, h = window.setlist, window.setlist.header
+    sizes = lambda: [h.sectionSize(c) for c in range(h.count())]
+    default = sizes()
+
+    def drag(dx):  # the border between title and artist
+        x, y = h.sectionViewportPosition(S.ARTIST) - 1, h.height() // 2
+        QTest.mousePress(h.viewport(), Qt.LeftButton, pos=QPoint(x, y))
+        QTest.mouseMove(h.viewport(), QPoint(x + dx, y))
+        QTest.mouseRelease(h.viewport(), Qt.LeftButton, pos=QPoint(x + dx, y))
+
+    drag(40)
+    assert h.sectionSize(S.TITLE) == default[S.TITLE] + 40 and h.sectionSize(S.ARTIST) == default[S.ARTIST] - 40
+    assert h.length() == view.table.viewport().width()  # the trash stays in sight
+    saved = sizes()
+    view.reset_columns()
+    assert sizes() == default
+    window._restore_layout()  # as at the next start
+    assert sizes() == saved
+    window.resize(window.width() + 100, window.height())  # a wider card widens the title only
+    QApplication.processEvents()
+    assert h.length() == view.table.viewport().width() and h.sectionSize(S.ARTIST) == saved[S.ARTIST]
+    view.reset_columns()
+    drag(5000)  # the next column stops at its minimum
+    assert h.sectionSize(S.ARTIST) == S.MIN_COL_W and h.length() == view.table.viewport().width()
+    before = sizes()
+    for bad in ("", "1,2", "a,b,c,d,e,f"):
+        view.restore_columns(bad)
+        assert sizes() == before
 
 
 def test_start_from_a_row_shows_its_transition_at_once(window):

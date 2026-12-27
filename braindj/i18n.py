@@ -121,7 +121,8 @@ EN: dict[str, str] = {
     "Preview: riparti prima della transizione di": "Preview: restart before the transition by",
     "Velocità dei comandi": "Command speed",
     "Ripristina disposizione": "Reset layout",
-    "Riporta le card alle dimensioni iniziali": "Puts the cards back to their initial sizes",
+    "Riporta le card e le colonne della scaletta alle dimensioni iniziali":
+        "Puts the cards and the setlist columns back to their initial sizes",
     "Espandi": "Expand",
     "Riduci": "Collapse",
     "Disposizione delle card": "Card layout",

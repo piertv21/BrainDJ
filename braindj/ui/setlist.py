@@ -1,8 +1,8 @@
-"""Setlist table: drag the grip to reorder, trash to remove, current row highlighted."""
+"""Setlist table: drag the grip to reorder, trash to remove, header dividers to resize the columns."""
 from PySide6.QtCore import QRect, QRectF, QSize, Qt, Signal
 from PySide6.QtGui import QBrush, QColor, QStandardItem, QStandardItemModel
-from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QStyle,
-                               QStyledItemDelegate, QTableView, QVBoxLayout)
+from PySide6.QtWidgets import (QAbstractItemView, QFrame, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QPushButton,
+                               QStyle, QStyledItemDelegate, QTableView, QVBoxLayout)
 
 from braindj import library
 from braindj.model import Entry
@@ -15,6 +15,7 @@ PLAYED_ROLE = Qt.UserRole + 4  # True on the cells of a song already played: dar
 HEADERS = ["", "#", "Titolo", "Artista", "Durata", "BPM", "Mix", ""]
 GRIP, NUM, TITLE, ARTIST, LENGTH, BPM, MIX, TRASH = range(8)
 ROW_H, COVER = 56, 40
+MIN_COL_W = 36
 
 
 def fmt_time(s: float) -> str:
@@ -48,10 +49,48 @@ class _RowDelegate(QStyledItemDelegate):
             painter.restore()
 
 
+class _Header(QHeaderView):
+    """Dragging a divider moves the border between two columns: what one gains the next one gives, so the table always
+    fills the card and the trash stays in sight. When the card itself changes width, the title takes the difference."""
+    dragged = Signal()
+
+    def __init__(self, parent):
+        super().__init__(Qt.Horizontal, parent)
+        self._own = False  # True while the widths are set by the code, not by a drag
+        self.sectionResized.connect(self._trade)
+
+    def paintSection(self, painter, rect, col):
+        super().paintSection(painter, rect, col)
+        if self.sectionResizeMode(col) == self.ResizeMode.Interactive:  # a visible handle
+            painter.fillRect(rect.right() - 1, rect.top() + 7, 2, rect.height() - 14, QColor(theme.tok("border")))
+
+    def set_widths(self, widths: dict[int, int]) -> None:
+        self._own = True
+        for col, w in widths.items():
+            self.resizeSection(col, max(w, MIN_COL_W))
+        self._own = False
+
+    def fit(self) -> None:
+        others = self.length() - self.sectionSize(TITLE)
+        self.set_widths({TITLE: self.parent().viewport().width() - others})
+
+    def _trade(self, col: int, old: int, new: int) -> None:
+        if self._own:
+            return
+        after = self.sectionSize(col + 1)
+        grow = min(new - old, after - MIN_COL_W)
+        self.set_widths({col: old + grow, col + 1: after - grow})
+        self.dragged.emit()
+
+
 class _Table(QTableView):
     """Drops are not applied by Qt: it moves cells inside the model, and a drop on any column but the first
     scrambles the rows. Instead the drop only reports where, and the setlist rebuilds the table."""
     moved = Signal(int, int)  # row dragged, row it was dropped before (index in the list before the move)
+
+    def resizeEvent(self, ev):
+        super().resizeEvent(ev)
+        self.horizontalHeader().fit()
 
     def dropEvent(self, ev):
         rows = self.selectionModel().selectedRows()
@@ -83,6 +122,8 @@ class SetlistView(QFrame):
         self.model = QStandardItemModel(0, len(HEADERS))
         self.model.setHorizontalHeaderLabels([tr(h) for h in HEADERS])
         self.table = _Table()
+        self.header = _Header(self.table)
+        self.table.setHorizontalHeader(self.header)
         self.table.setModel(self.model)
         self.table.setSelectionBehavior(QAbstractItemView.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SingleSelection)
@@ -93,17 +134,18 @@ class SetlistView(QFrame):
         self.table.setDropIndicatorShown(True)
         self.table.setShowGrid(False)
         self.table.setItemDelegate(_RowDelegate(self.table))
-        self.table.horizontalHeader().setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.header.setDefaultAlignment(Qt.AlignLeft | Qt.AlignVCenter)
+        self.header.setTextElideMode(Qt.ElideRight)
+        self.header.setMinimumSectionSize(MIN_COL_W)
         self.table.setIconSize(QSize(COVER, COVER))
         self.table.verticalHeader().hide()
         self.table.setContextMenuPolicy(Qt.CustomContextMenu)
         self.table.customContextMenuRequested.connect(self._context_menu)
         self.table.clicked.connect(self._clicked)
         self.table.verticalHeader().setDefaultSectionSize(ROW_H)
-        self.table.horizontalHeader().setSectionResizeMode(TITLE, self.table.horizontalHeader().ResizeMode.Stretch)
-        num_w = self.table.fontMetrics().horizontalAdvance("000") + 28  # three digits + the cell padding
-        for col, w in ((GRIP, 44), (NUM, num_w), (ARTIST, 170), (LENGTH, 64), (BPM, 52), (MIX, 130), (TRASH, 48)):
-            self.table.setColumnWidth(col, w)
+        for col in (GRIP, MIX, TRASH):  # no divider on their right: the buttons keep their size
+            self.header.setSectionResizeMode(col, self.header.ResizeMode.Fixed)
+        self.reset_columns()
         play = self.play = QPushButton(tr("▶  Avvia playlist"))
         play.setObjectName("play")
         play.setCursor(Qt.PointingHandCursor)
@@ -135,6 +177,20 @@ class SetlistView(QFrame):
         self.table.moved.connect(self._move)
         self.table.selectionModel().currentRowChanged.connect(lambda cur, _: self.selected.emit(cur.row()))
         icons.covers().ready.connect(self._cover_ready)
+
+    def reset_columns(self) -> None:
+        num_w = self.table.fontMetrics().horizontalAdvance("000") + 28  # three digits + the cell padding
+        self.header.set_widths({GRIP: 44, NUM: num_w, ARTIST: 170, LENGTH: 64, BPM: 52, MIX: 130, TRASH: 48})
+        self.header.fit()
+
+    def column_widths(self) -> str:
+        return ",".join(str(self.header.sectionSize(c)) for c in range(NUM, TRASH))
+
+    def restore_columns(self, saved: str) -> None:
+        widths = saved.split(",")
+        if len(widths) == TRASH - NUM and all(w.isdecimal() for w in widths):  # else a damaged or other version's file
+            self.header.set_widths({NUM + i: int(w) for i, w in enumerate(widths)})
+            self.header.fit()
 
     def selected_row(self) -> int | None:
         r = self.table.currentIndex().row()
