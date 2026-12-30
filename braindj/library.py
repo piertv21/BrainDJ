@@ -29,6 +29,7 @@ class Track:
     key: str | None  # musical notation as stored by VirtualDJ, e.g. "Ebm"
     cues: tuple[Cue, ...]  # sorted by position
     real_end: float | None  # automix "realEnd" POI
+    tempos: tuple[float, ...] = ()  # BPMs of a variable beat grid: VirtualDJ reports the one under the playhead
 
     @property
     def start_cue(self) -> Cue | None:
@@ -134,6 +135,9 @@ def parse_song(song: ET.Element) -> Track | None:
         key=scan.get("Key") if scan is not None else None,
         cues=tuple(sorted(cues, key=lambda c: c.pos)),
         real_end=real_end,
+        # BeatGrid="9644[0.1:8,0.48806][4:4]...": [position:beats,seconds per beat], the last one only where it changes
+        tempos=tuple(sorted({round(60 / s, 2) for x in re.findall(r"\[[^\]]*,([\d.]+)\]", scan.get("BeatGrid", ""))
+                             if (s := _float(x))})) if scan is not None else (),
     )
 
 

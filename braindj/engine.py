@@ -753,8 +753,11 @@ class Engine:
 
         def miss(t: Track) -> float:
             # never the tempo it plays at: pitch would move it toward another song of the same length
-            tempo = abs(math.log(d.base_bpm / t.bpm)) if d.base_bpm and t.bpm else 0.0
-            return tempo / TEMPO_STEP + abs(t.length - d.length) / LENGTH_TOLERANCE_S
+            if d.base_bpm and t.bpm:
+                tempo = min(abs(math.log(d.base_bpm / b)) for b in (t.bpm, *t.tempos)) / TEMPO_STEP
+            else:  # not analysed by VirtualDJ: still a match, but after a copy whose tempo fits
+                tempo = SAME_SONG_MISS / 2
+            return tempo + abs(t.length - d.length) / LENGTH_TOLERANCE_S
 
         scored = sorted((miss(t), t.path, t) for t in self.library.values()
                         if abs(t.length - d.length) <= LENGTH_TOLERANCE_S)

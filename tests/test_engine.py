@@ -1,6 +1,7 @@
 """Engine simulation: a fake VirtualDJ (virtual clock, positions, loads) drives the engine through tick()."""
 import itertools
 import math
+from dataclasses import replace
 
 import pytest
 
@@ -426,6 +427,19 @@ def test_pitch_does_not_turn_a_song_into_another_of_the_same_length():
     _on_deck(e, 1, 193.2, 98.7, base=94.0)  # pitched up 5%: it now plays faster than the other song
     assert e.identify(1) == (0, calma)
     assert e._ratio(1) == pytest.approx(1.05)
+
+
+def test_a_variable_beat_grid_does_not_turn_a_song_into_another():
+    live = replace(track("live", length=222.54, bpm=123.0), tempos=(120.97, 123.08))
+    other, copy = track("other", length=222.54, bpm=120.5), replace(live, path="C:\\old\\live.mp3", bpm=None, tempos=(), cues=())
+    e = Engine(Session(setlist=[Entry(other.path), Entry(live.path)]), {t.path: t for t in (copy, other, live)})
+    for bpm in (123.0, 120.97):  # VirtualDJ reports the tempo of the grid under the playhead
+        _on_deck(e, 1, 222.54, bpm)
+        assert e.identify(1) == (1, live)
+        e.session.setlist, kept = [], e.session.setlist
+        assert e.identify(1) == (None, live)  # not the copy VirtualDJ never analysed: it has no cues
+        e.session.setlist = kept
+        assert copy in e._matches(1)  # but still accepted: a setlist song may not be analysed yet
 
 
 def test_the_speed_comes_from_the_deck_even_if_it_holds_another_song():

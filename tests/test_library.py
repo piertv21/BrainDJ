@@ -1,3 +1,4 @@
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 import pytest
@@ -45,6 +46,13 @@ def test_metadata():
     assert (t.title, t.artist, t.bpm, t.key, t.camelot) == ("Unordered Cues", "Anna", 130.0, "Cm", "5A")
     assert track("Single End").title == "Single End Cue"  # no Title tag: file name
     assert track("No Cues").bpm is None
+
+
+def test_tempos_of_a_variable_beat_grid():
+    def tempos(scan):
+        return library.parse_song(ET.fromstring(f'<Song FilePath="a.mp3"><Infos SongLength="100"/>{scan}</Song>')).tempos
+    assert tempos('<Scan Bpm="0.5" BeatGrid="9644[0.1:8,0.5][4:4][5.96:4,0.48][7.9:0,0]"/>') == (120.0, 125.0)
+    assert tempos('<Scan Bpm="0.5"/>') == tempos("") == ()
 
 
 @pytest.mark.parametrize("key,expected", [
