@@ -192,7 +192,8 @@ class MainWindow(QMainWindow):
 
     def _preview(self, on: bool) -> None:
         ctl, ed = self.ctl, self.editor
-        if on and any(d.playing for d in ctl.engine.decks.values()) and not theme.confirm(
+        ask = on and ctl.session.preview_confirm and any(d.playing for d in ctl.engine.decks.values())
+        if ask and not theme.confirm(
                 self, "Preview", tr("Un brano sta suonando: la preview lo interrompe per provare questa transizione. "
                                     "Continuo?"), tr("Avvia preview"), tr("Annulla"), QMessageBox.Warning):
             ed.set_previewing(False)
@@ -284,6 +285,11 @@ class MainWindow(QMainWindow):
         preroll = QDoubleSpinBox(minimum=2, maximum=60, singleStep=1, decimals=0, suffix=" s", value=s.preview_preroll_s)
         preroll.setToolTip(tr("Con Preview acceso, il brano uscente riparte questo tempo prima dell'inizio della transizione"))
         preroll.valueChanged.connect(lambda v: (setattr(s, "preview_preroll_s", v), self.ctl.save_soon()))
+        confirm = Switch()
+        confirm.setChecked(s.preview_confirm)
+        confirm.setToolTip(tr("Acceso: se un brano sta suonando, BrainDJ chiede conferma prima di avviare la preview · "
+                              "spento: la preview parte subito e lo interrompe"))
+        confirm.toggled.connect(lambda on: (setattr(s, "preview_confirm", on), self.ctl.save_soon()))
         speed = QLabel()
         speed.setProperty("muted", True)
         show_speed = lambda: speed.setText(tr("ritardi tasti {delay} / {press} ms", delay=s.key_delays[0], press=s.key_delays[1]))
@@ -353,7 +359,8 @@ class MainWindow(QMainWindow):
                 (tr("Scaletta"), ((tr("Segna i brani riprodotti"), mark), (tr("Importa da file"), import_list),
                                   (tr("Svuota scaletta"), clear))),
                 (tr("Transizioni"), ((tr("Transizione predefinita"), profile),
-                                     (tr("Preview: riparti prima della transizione di"), preroll))),
+                                     (tr("Preview: riparti prima della transizione di"), preroll),
+                                     (tr("Preview: chiedi conferma se un brano suona"), confirm))),
                 ("VirtualDJ", ((tr("Configurazione di VirtualDJ"), guide), (tr("Velocità dei comandi"), row))),
                 (tr("Backup e versione"), (("Backup", backup), (tr("Versione"), version_row)))):
             head = QLabel(section)

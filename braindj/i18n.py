@@ -119,6 +119,11 @@ EN: dict[str, str] = {
     "Sempre in primo piano": "Always on top",
     "Transizione predefinita": "Default transition",
     "Preview: riparti prima della transizione di": "Preview: restart before the transition by",
+    "Preview: chiedi conferma se un brano suona": "Preview: ask first if a song is playing",
+    "Acceso: se un brano sta suonando, BrainDJ chiede conferma prima di avviare la preview · spento: la preview parte "
+    "subito e lo interrompe":
+        "On: if a song is playing, BrainDJ asks before it starts the preview · off: the preview starts at once and "
+        "interrupts it",
     "Velocità dei comandi": "Command speed",
     "Ripristina disposizione": "Reset layout",
     "Riporta le card e le colonne della scaletta alle dimensioni iniziali":

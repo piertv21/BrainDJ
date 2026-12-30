@@ -9,7 +9,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QMenu, QPushButton
+from PySide6.QtWidgets import QApplication, QDialog, QFormLayout, QMainWindow, QMenu, QPushButton
 
 from braindj import config, storage
 from braindj.app import Controller
@@ -965,6 +965,15 @@ def test_preview_asks_before_it_interrupts_a_song_on_air(window, monkeypatch):
     ctl.engine.decks[1].playing = True
     ed.preview.click()
     assert asked and not ctl.engine.preview and not ed.preview.isChecked()
+    asked.clear()
+    form = window._settings_dialog().layout()
+    switch = next(form.itemAt(r, QFormLayout.FieldRole).widget() for r in range(form.rowCount())
+                  if (label := form.itemAt(r, QFormLayout.LabelRole)) and "conferma" in label.widget().text())
+    assert switch.isChecked()  # on by default
+    switch.setChecked(False)
+    ed.preview.click()
+    assert not asked and ctl.engine.preview  # turned off in the settings: no question
+    assert Session.from_dict(ctl.session.to_dict()).preview_confirm is False
 
 
 def test_stopping_a_preview_mid_transition_drops_its_pending_actions(window, monkeypatch):

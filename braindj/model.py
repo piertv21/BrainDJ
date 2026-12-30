@@ -85,6 +85,7 @@ class Session:
     theme: str = "dark"
     default_profile: str = "classic_mix"
     preview_preroll_s: float = 8.0  # preview: the outgoing track restarts this long before the transition
+    preview_confirm: bool = True  # ask before a preview interrupts a song on air
     key_delays: tuple[int, int] = (config.AHK_KEY_DELAY_MS, config.AHK_PRESS_MS)  # AutoHotkey (delay, press) ms, per PC
     on_top: bool = True  # the window stays over VirtualDJ while the user works there
     starter_profiles: bool = False  # the starter profiles were added to the user's (once: deleted ones stay deleted)
@@ -99,6 +100,7 @@ class Session:
         return {"version": VERSION,
                 "settings": {"auto_mode": self.auto_mode, "theme": self.theme,
                              "default_profile": self.default_profile, "preview_preroll_s": self.preview_preroll_s,
+                             "preview_confirm": self.preview_confirm,
                              "key_delays": list(self.key_delays), "on_top": self.on_top, "mark_played": self.mark_played,
                              "starter_profiles": self.starter_profiles,
                              "language": self.language,
