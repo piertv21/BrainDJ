@@ -243,7 +243,10 @@ class Controller(QObject):
     def set_preview(self, entry: Entry | None) -> None:
         """Preview button of a transition card: loop that transition (Automatic mode), None = stop."""
         if entry is None:
-            self.engine.set_preview(None)
+            if self.engine._sched:  # mid-transition: drop what is still to come; Automatic would finish the mix or redo it
+                self.set_auto(False)
+            else:
+                self.engine.set_preview(None)
             return
         row = next((i for i, x in enumerate(self.session.setlist) if x is entry), None)
         if row is not None:

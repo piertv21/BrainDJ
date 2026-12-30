@@ -243,7 +243,8 @@ class TransitionEditor(QFrame):
         self.preview.setCursor(Qt.PointingHandCursor)
         self.preview.setToolTip(i18n.tr("Prova questa transizione: il brano riparte qualche secondo prima (vedi Impostazioni), "
                                         "la transizione suona e dopo 3 s ricomincia (il brano entrante torna al suo punto di "
-                                        "partenza). Spegni per proseguire."))
+                                        "partenza). Spegni per proseguire; a transizione in corso la interrompe subito e "
+                                        "passa in manuale (Automix OFF)."))
         self.preview.toggled.connect(self._preview_text)
         self.preview.toggled.connect(self.preview_toggled)
         self.record = QPushButton(checkable=True)

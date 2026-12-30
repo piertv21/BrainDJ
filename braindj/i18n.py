@@ -264,9 +264,11 @@ EN: dict[str, str] = {
     "Anticipa (−) o ritarda (+) la partenza rispetto al cue": "Starts earlier (−) or later (+) than the cue",
     "Aggiungi": "Add",
     "Prova questa transizione: il brano riparte qualche secondo prima (vedi Impostazioni), la transizione suona e "
-    "dopo 3 s ricomincia (il brano entrante torna al suo punto di partenza). Spegni per proseguire.":
+    "dopo 3 s ricomincia (il brano entrante torna al suo punto di partenza). Spegni per proseguire; a transizione in "
+    "corso la interrompe subito e passa in manuale (Automix OFF).":
         "Try this transition: the song restarts a few seconds earlier (see Settings), the transition plays and "
-        "after 3 s it starts over (the incoming song goes back to its start point). Turn it off to move on.",
+        "after 3 s it starts over (the incoming song goes back to its start point). Turn it off to move on; during the "
+        "transition this stops it at once and switches to Manual (Automix OFF).",
     "■  Ferma preview": "■  Stop preview",
     "La transizione inizia a:": "The transition starts at:",
     "Il prossimo brano parte a:": "The next song starts at:",

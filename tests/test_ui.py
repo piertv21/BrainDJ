@@ -2,6 +2,7 @@
 import os
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -12,6 +13,8 @@ from PySide6.QtWidgets import QApplication, QDialog, QMainWindow, QMenu, QPushBu
 
 from braindj import config, storage
 from braindj.app import Controller
+from braindj.blocks import Block
+from braindj.engine import State
 from braindj.library import load_library
 from braindj.model import Entry, Session
 from braindj.recorder import Recorder
@@ -962,6 +965,33 @@ def test_preview_asks_before_it_interrupts_a_song_on_air(window, monkeypatch):
     ctl.engine.decks[1].playing = True
     ed.preview.click()
     assert asked and not ctl.engine.preview and not ed.preview.isChecked()
+
+
+def test_stopping_a_preview_mid_transition_drops_its_pending_actions(window, monkeypatch):
+    ctl, e, sent, cleared = window.ctl, window.ctl.engine, [], []
+    ctl._tick.stop()  # ticked by hand
+    monkeypatch.setattr(ctl, "_send", sent.append)
+    ctl.bridge = SimpleNamespace(clear=lambda: cleared.append(True))
+    ctl.set_preview(ctl.session.setlist[0])
+    now = time.monotonic()
+    e._last_fast = e._last_slow = ctl._last_msg = now
+    e._begin_transition(now, [], [Block("crossfader", {"to": "incoming"}, "over", 60.0)], 1)
+    assert e.state is State.TRANSITION and e._sched
+    ctl.set_preview(None)
+    monkeypatch.setattr(time, "monotonic", lambda: now + 1.0)
+    e.tick(now + 120)
+    ctl._on_tick()
+    assert sent == [] and cleared and not e._sched
+    assert not e.preview and not e.auto and e.index == 0
+    window.refresh()
+    assert not window.auto.isChecked() and not window.editor.preview.isChecked()
+
+
+def test_stopping_a_preview_between_transitions_keeps_automatic(window):
+    ctl = window.ctl
+    ctl.set_preview(ctl.session.setlist[0])
+    ctl.set_preview(None)
+    assert ctl.engine.auto and not ctl.engine.preview
 
 
 def test_manual_restarts_a_silent_slow_loop_but_not_while_recording(window, monkeypatch):
