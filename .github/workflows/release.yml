@@ -38,9 +38,13 @@ jobs:
       - name: AutoHotkey v2 (bundled in the exe)
         # Latest official v2 release on GitHub (autohotkey.com may block runners; bash here has no unzip).
         shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}  # anonymous calls share the runner's IP: its 60 an hour may be used up
         run: |
-          import io, json, pathlib, urllib.request, zipfile
-          rel = json.load(urllib.request.urlopen("https://api.github.com/repos/AutoHotkey/AutoHotkey/releases/latest"))
+          import io, json, os, pathlib, urllib.request, zipfile
+          api = "https://api.github.com/repos/AutoHotkey/AutoHotkey/releases/latest"
+          auth = {"Authorization": f"Bearer {os.environ['GH_TOKEN']}"}
+          rel = json.load(urllib.request.urlopen(urllib.request.Request(api, headers=auth)))
           url = next(a["browser_download_url"] for a in rel["assets"] if a["name"].endswith(".zip"))
           z = zipfile.ZipFile(io.BytesIO(urllib.request.urlopen(url).read()))
           out = pathlib.Path("build/ahk")
