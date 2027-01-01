@@ -473,6 +473,8 @@ EN: dict[str, str] = {
         "You changed “{name}” without saving. Do you want to discard the changes?\n\n"
         "To keep them, press “Keep editing”, then “Save”.",
     "Annulla modifiche": "Discard changes",
+    "Scarta le modifiche non salvate e torna alla versione salvata":
+        "Drops the unsaved changes and goes back to the saved version",
     "Continua a modificare": "Keep editing",
     "Rimuovi brano": "Remove song",
     "Tolgo «{title}» dalla scaletta? La sua transizione andrà persa.":

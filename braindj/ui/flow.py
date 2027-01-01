@@ -28,12 +28,14 @@ class ElidedLabel(QLabel):
 
 
 class FlowLayout(QLayout):
-    def __init__(self, parent=None, spacing: int = 6, last_right: bool = False):
-        """`last_right`: the last item sits at the right edge of its row."""
+    def __init__(self, parent=None, spacing: int = 6, last_right: bool = False, right: bool = False):
+        """`last_right`: the last item sits at the right edge of its row. `right`: every row ends at the right edge,
+        its items centered on one line (buttons of different heights)."""
         super().__init__(parent)
         self._items = []
         self._gap = spacing
         self._last_right = last_right
+        self._right = right
         self.setContentsMargins(0, 0, 0, 0)
 
     def addItem(self, item) -> None:
@@ -74,15 +76,28 @@ class FlowLayout(QLayout):
     def _place(self, rect: QRect, apply: bool) -> int:
         m = self.contentsMargins()
         area = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
-        x, y, row_h = area.x(), area.y(), 0
-        for k, item in enumerate(self._items):
-            w, h = item.sizeHint().width(), item.sizeHint().height()
-            if x + w > area.right() + 1 and row_h:
-                x, y, row_h = area.x(), y + row_h + self._gap, 0
-            if self._last_right and k == len(self._items) - 1:
-                x = max(x, area.right() + 1 - w)
-            if apply:
-                item.setGeometry(QRect(QPoint(x, y), item.sizeHint()))
-            x += w + self._gap
-            row_h = max(row_h, h)
-        return y + row_h - rect.y() + m.bottom()
+        rows, used = [], 0
+        for item in self._items:
+            if item.isEmpty():  # a hidden widget leaves no gap
+                continue
+            w = item.sizeHint().width()
+            if not rows or used + w > area.width():
+                rows.append([])
+                used = 0
+            rows[-1].append(item)
+            used += w + self._gap
+        y = area.y()
+        for row in rows:
+            row_h = max(item.sizeHint().height() for item in row)
+            x = area.x()
+            if self._right:
+                x = max(x, area.right() + 1 - sum(item.sizeHint().width() + self._gap for item in row) + self._gap)
+            for item in row:
+                size = item.sizeHint()
+                if self._last_right and item is self._items[-1]:
+                    x = max(x, area.right() + 1 - size.width())
+                if apply:
+                    item.setGeometry(QRect(QPoint(x, y + ((row_h - size.height()) // 2 if self._right else 0)), size))
+                x += size.width() + self._gap
+            y += row_h + self._gap
+        return y - (self._gap if rows else 0) - rect.y() + m.bottom()

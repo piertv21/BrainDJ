@@ -211,8 +211,9 @@ class TransitionEditor(QFrame):
         self._out_deck = 1
         self._default_profile = ""
         self.title = ElidedLabel()
+        self.title.setAlignment(Qt.AlignCenter)
         self.title.setStyleSheet("font-weight: 700;")
-        self.total = QLabel()
+        self.total = QLabel(alignment=Qt.AlignCenter)
         self.total.setStyleSheet("font-weight: 700;")
         self.chips = QWidget()
         self.chips.setLayout(FlowLayout(spacing=6))
@@ -262,7 +263,11 @@ class TransitionEditor(QFrame):
         self.save_song.setToolTip(i18n.tr("Salva queste modifiche come transizione personalizzata di questo brano: "
                                           "il profilo non cambia"))
         self.save_song.clicked.connect(self._save_for_song)
-        for b in (self.save, self.save_song):
+        self.discard = QPushButton(i18n.tr("Annulla modifiche"))
+        self.discard.setObjectName("discard")
+        self.discard.setToolTip(i18n.tr("Scarta le modifiche non salvate e torna alla versione salvata"))
+        self.discard.clicked.connect(self.revert)
+        for b in (self.save, self.save_song, self.discard):
             b.setCursor(Qt.PointingHandCursor)
             b.hide()
         head = QHBoxLayout()  # the header row: the card folds to it
@@ -270,13 +275,10 @@ class TransitionEditor(QFrame):
         section.setObjectName("section")
         head.addWidget(section)
         head.addStretch()
-        top = QHBoxLayout()
-        top.addWidget(self.title, 1)
-        top.addWidget(self.total)
-        top.addWidget(self.save)
-        top.addWidget(self.save_song)
-        top.addWidget(self.record)
-        top.addWidget(self.preview)
+        actions = QWidget()  # wraps when the card is narrow: the save buttons do not widen it
+        buttons = FlowLayout(actions, spacing=8, right=True)
+        for b in (self.save, self.save_song, self.discard, self.record, self.preview):
+            buttons.addWidget(b)
         cues = QWidget()  # wraps to two rows when the card is narrow
         flow = FlowLayout(cues, spacing=8, last_right=True)  # the next song's start on the right
         self.start_cue.setToolTip(i18n.tr("Punto di questo brano in cui inizia il mix"))
@@ -304,7 +306,9 @@ class TransitionEditor(QFrame):
         lay.setContentsMargins(*[theme.CARD_MARGIN] * 4)
         lay.setSpacing(8)
         lay.addLayout(head)
-        lay.addLayout(top)
+        lay.addWidget(actions)
+        lay.addWidget(self.title)
+        lay.addWidget(self.total)
         lay.addWidget(self.chips)
         lay.addWidget(cues)
         lay.addWidget(self.sync_warn)
@@ -347,8 +351,8 @@ class TransitionEditor(QFrame):
             if head.indexOf(w) < 0:  # not the header: its fold button works with no transition too
                 w.setEnabled(bool(entry and track and nxt))
         self.sync_warn.hide()
-        self.save.hide()
-        self.save_song.hide()
+        for b in (self.save, self.save_song, self.discard):
+            b.hide()
         if not (entry and track):
             self.title.setText(i18n.tr("Nessun brano"))
             self.total.setText("")
@@ -420,6 +424,7 @@ class TransitionEditor(QFrame):
                              else i18n.tr("Salva le modifiche nella transizione personalizzata di questo brano"))
         self.save.setVisible(dirty)
         self.save_song.setVisible(dirty and on_profile)
+        self.discard.setVisible(dirty)
 
     def _pill_label(self) -> str:
         tr = self.entry.transition

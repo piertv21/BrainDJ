@@ -753,6 +753,11 @@ def test_editing_a_profile_or_custom_transition_needs_save(window, monkeypatch):
     assert pid in ctl.user_profiles and tr.custom is None and ed.save.isHidden()
     ed._add("wait")  # an edit keeps the profile and shows the Save buttons
     assert tr.profile == pid and not ed.save.isHidden() and not ed.save_song.isHidden()
+    ed.discard.click()  # back to the saved profile, the buttons go away
+    assert tr.blocks == list(ctl.user_profiles[pid].blocks) and ed.list.count() == len(tr.blocks)
+    assert ed.save.isHidden() and ed.save_song.isHidden() and ed.discard.isHidden()
+    ed._add("wait")
+    assert not ed.discard.isHidden()
     answers = []
     monkeypatch.setattr(QMessageBox, "question", lambda *a, **k: answers.pop(0))
     monkeypatch.setattr(theme, "confirm", lambda *a, **k: answers.pop(0) == QMessageBox.Yes)
@@ -877,6 +882,25 @@ def test_next_song_start_sits_on_the_right_of_the_transition_card(window):
         cues = box.parentWidget()
         right = box.mapTo(cues, ed.in_cue.geometry().topRight()).x()
         assert abs(right - cues.width() + 1) <= 2, width
+
+
+def test_transition_buttons_sit_top_right_above_the_song_names(window):
+    window.show()
+    window.refresh()
+    ed = window.editor
+    clean = ed.minimumSizeHint().width()
+    ed._add("wait")  # every button shown
+    QApplication.processEvents()
+    assert ed.minimumSizeHint().width() == clean  # the save buttons do not widen the card
+    buttons = (ed.save, ed.save_song, ed.discard, ed.record, ed.preview)
+    box = ed.preview.parentWidget()
+    for width, one_row in ((1400, True), (420, False)):
+        ed.setFixedWidth(width)
+        QApplication.processEvents()
+        assert ed.preview.geometry().right() == box.width() - 1, width
+        assert all(box.rect().contains(b.geometry()) for b in buttons), width
+        assert (len({b.geometry().center().y() for b in (ed.save, ed.save_song, ed.discard)}) == 1) == one_row
+        assert box.geometry().bottom() < ed.title.y() < ed.total.y() and ed.title.width() == box.width()
 
 
 def test_a_cue_removed_in_virtualdj_stays_chosen_in_the_editor(window):

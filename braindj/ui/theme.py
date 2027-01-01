@@ -127,6 +127,8 @@ QPushButton[chip="custom"] {{ color: {t['accent2']}; border-color: {t['accent2']
 QPushButton[chip="custom"]:checked {{ background: {t['accent2']}; color: white; }}
 QPushButton#save {{ background: {t['accent2']}; color: white; font-weight: 600; border-color: {t['accent2']}; }}
 QPushButton#save_song {{ background: {t['ok']}; color: white; font-weight: 600; border-color: {t['ok']}; }}
+QPushButton#discard {{ background: transparent; font-weight: 600; border-color: {t['muted']}; }}
+QPushButton#discard:hover {{ background: {t['hover']}; border-color: {t['accent']}; }}
 QPushButton[chip="add"] {{ background: transparent; border: 1px dashed {t['border']}; padding: 1px 9px; }}
 QPushButton[chip="add"]:hover {{ background: {t['hover']}; }}
 QPushButton[chip="ghost"] {{ background: transparent; color: {t['muted']}; border: 1px dashed {t['border']}; }}
