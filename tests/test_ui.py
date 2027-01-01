@@ -912,17 +912,36 @@ def test_transition_buttons_sit_top_right_above_the_song_names(window):
         assert box.geometry().bottom() < ed.title.y() < ed.total.y() and ed.title.width() == box.width()
 
 
-def test_a_cue_removed_in_virtualdj_stays_chosen_in_the_editor(window):
+def test_a_cue_removed_in_virtualdj_is_forgotten(window, monkeypatch):
+    from dataclasses import replace
+    from PySide6.QtWidgets import QMessageBox
     from braindj.engine import transition_start
-    ed = window.editor
-    a, b = list(window.ctl.engine.library.values())[:2]
-    e = Entry(a.path)
-    ed.show_entry(e, a, b, 1, window.ctl.all_profiles())
-    e.transition.start.cue_num, e.transition.start.start_at_s = 7, 50.0  # cue 7 is not in the song any more
-    ed.show_entry(e, a, b, 1, window.ctl.all_profiles())
-    assert ed.start_cue.currentData() == 7 and "7" in ed.start_cue.currentText()
-    ed.offset.setValue(1.0)  # a touch to the offset keeps the choice
-    assert e.transition.start.cue_num == 7 and transition_start(a, e.transition) == 50.0
+    from braindj.library import Cue
+    ctl, ed, shown = window.ctl, window.editor, []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *a: shown.append(a[2]))
+    first, second, third = (e.path for e in ctl.session.setlist)
+    lib = {p: replace(t, cues=(Cue(1, 5.0), Cue(3, 60.0), Cue(2, 90.0))) for p, t in ctl.engine.library.items()}
+
+    def without(num, *paths):
+        return {p: replace(t, cues=tuple(c for c in t.cues if c.num != num)) if p in paths else t for p, t in lib.items()}
+
+    ctl._set_library(lib)
+    tr = ctl.session.setlist[0].transition
+    tr.start.cue_num, tr.start.offset_s, tr.incoming_cue.cue_num = 3, 4.0, 3
+    ctl._set_library(dict(lib))
+    assert (tr.start.cue_num, tr.incoming_cue.cue_num) == (3, 3) and not shown  # still there: kept
+    ctl._set_library(without(3, first, second))
+    assert (tr.start.cue_num, tr.start.offset_s, tr.incoming_cue.cue_num) == (None, 0.0, None)
+    assert ed.start_cue.currentIndex() == 0 and ed.in_cue.currentIndex() == 0 and ed.offset.value() == 0
+    assert not any("3" in ed.start_cue.itemText(i).split("(")[0] for i in range(ed.start_cue.count()))
+    assert transition_start(ctl.engine.library[first], tr) == 90.0  # the last cue
+    assert len(shown) == 1 and "cue di uscita 3" in shown[0] and "cue d'ingresso 3" in shown[0]
+    ctl._set_library(lib)  # a new cue 3 later: the old choice does not come back
+    assert tr.start.cue_num is None and tr.incoming_cue.cue_num is None and len(shown) == 1
+    ctl.session.setlist[1].played = True  # row 2 is skipped: the choice is for row 3, which has the cue
+    tr.incoming_cue.cue_num = 3
+    ctl._set_library(without(3, second))
+    assert tr.incoming_cue.cue_num == 3 and len(shown) == 1
 
 
 def test_a_second_braindj_does_not_start(tmp_path, monkeypatch):
@@ -970,6 +989,7 @@ def test_a_backup_from_another_pc_follows_the_songs_and_reports_what_to_fix(wind
     ctl._set_library(*app.scan_library([e.path for e in ctl.session.setlist], exists=lambda p: True))
     assert ctl.session.setlist[0].path == here
     assert "Nowhere" in shown[0] and "cue di uscita 7" in shown[0]
+    assert ctl.session.setlist[0].transition.start.cue_num is None
     ctl._set_library(*app.scan_library([e.path for e in ctl.session.setlist], exists=lambda p: True))
     assert len(shown) == 1  # the same problems are not shown again
 

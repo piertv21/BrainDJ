@@ -16,7 +16,7 @@ from PySide6.QtWidgets import QApplication, QMessageBox
 from braindj import config, i18n, storage
 from braindj.engine import Engine, Load
 from braindj.library import Track, load_library, relink
-from braindj.model import Entry, Session, Transition
+from braindj.model import CueRef, Entry, Session, Transition
 from dataclasses import replace
 
 from braindj.blocks import Block
@@ -142,28 +142,45 @@ class Controller(QObject):
                 e.path = moved[e.path]
         if moved:
             self.save_soon()
-        self.engine.on_setlist_changed()  # the preloaded song may have left the library
-        self._report(moved, missing)
+        cues = self._drop_missing_cues()
+        self.engine.on_setlist_changed()  # the preloaded song may have left the library, or lost its start cue
+        self._report(moved, missing, cues)
         self.library_loaded.emit()
 
-    def _report(self, moved: dict[str, str], missing: set[str]) -> None:
+    def _drop_missing_cues(self) -> list[str]:
+        """Transitions on a cue that VirtualDJ no longer has go back to the automatic point. Returns what changed."""
+        lib, entries, dropped = self.engine.library, self.session.setlist, []
+
+        def lacks(track: Track, num: int) -> bool:
+            return all(c.num != num for c in track.cues)
+
+        for i, e in enumerate(entries):
+            t, out = e.transition, lib.get(e.path)
+            if not t:
+                continue
+            if out and (num := t.start.cue_num) and lacks(out, num):
+                dropped.append(i18n.tr("«{title}»: cue di uscita {num}", title=out.title, num=num))
+                t.start = CueRef("end_cue")  # the offset goes too: it was measured from that cue
+            nxt = lib.get(entries[i + 1].path) if i + 1 < len(entries) else None
+            k = self.engine.following(i)  # not the row below when that one was played: the choice may be for this one
+            after = lib.get(entries[k].path) if k is not None else None
+            if nxt and (num := t.incoming_cue.cue_num) and lacks(nxt, num) and lacks(after or nxt, num):
+                dropped.append(i18n.tr("«{title}»: cue d'ingresso {num}", title=nxt.title, num=num))
+                t.incoming_cue = CueRef("start_cue")
+        if dropped:
+            self.save_soon()
+        return dropped
+
+    def _report(self, moved: dict[str, str], missing: set[str], cues: list[str]) -> None:
         """What to fix in VirtualDJ before playing this setlist here (another PC, music moved): once per change."""
         lib, entries = self.engine.library, self.session.setlist
         lost = [Path(e.path).stem for e in entries if e.path not in lib]
         gone = [lib[e.path].title for e in entries if e.path in missing and e.path in lib]
-        cues = []
-        for i, e in enumerate(entries):
-            t, out = e.transition, lib.get(e.path)
-            nxt = lib.get(entries[i + 1].path) if i + 1 < len(entries) else None
-            if t and out and t.start.cue_num and all(c.num != t.start.cue_num for c in out.cues):
-                cues.append(i18n.tr("«{title}»: cue di uscita {num}", title=out.title, num=t.start.cue_num))
-            if t and nxt and t.incoming_cue.cue_num and all(c.num != t.incoming_cue.cue_num for c in nxt.cues):
-                cues.append(i18n.tr("«{title}»: cue d'ingresso {num}", title=nxt.title, num=t.incoming_cue.cue_num))
-        problems = (tuple(lost), tuple(gone), tuple(cues))
-        if not moved and problems == self._reported:
+        problems = (tuple(lost), tuple(gone))
+        if not (moved or cues) and problems == self._reported:
             return
         self._reported = problems
-        if not (moved or any(problems)):
+        if not (moved or cues or any(problems)):
             return
 
         def bullets(items, limit=12):
@@ -174,9 +191,9 @@ class Controller(QObject):
             (i18n.tr("Ricollegati ai file di questo PC ({n}):", n=len(moved)), [Path(p).stem for p in moved.values()]),
             (i18n.tr("Non trovati nella libreria di VirtualDJ ({n}):", n=len(lost)), lost),
             (i18n.tr("File che non esistono su questo PC ({n}):", n=len(gone)), gone),
-            (i18n.tr("Cue usate dalle transizioni che in VirtualDJ non esistono ({n}): l'uscita parte all'orario "
-                     "salvato, l'ingresso dal punto automatico.", n=len(cues)), cues)) if items]
-        self.setlist_report.emit("\n\n".join(parts), any(problems))
+            (i18n.tr("Cue usate dalle transizioni che in VirtualDJ non esistono ({n}): ora vale il punto "
+                     "automatico.", n=len(cues)), cues)) if items]
+        self.setlist_report.emit("\n\n".join(parts), bool(cues) or any(problems))
 
     # ---- OS2L in, commands out ----
     def _on_connection(self, ok: bool) -> None:

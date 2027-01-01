@@ -284,7 +284,6 @@ EN: dict[str, str] = {
     "Fine brano (auto)": "Song end (auto)",
     "Fine brano ({time})": "Song end ({time})",
     "Cue di inizio (auto, {time})": "Start cue (auto, {time})",
-    "Cue {num} (rimossa in VirtualDJ)": "Cue {num} (removed in VirtualDJ)",
     "Inizio brano (auto)": "Song start (auto)",
     "Inizio brano (0:00)": "Song start (0:00)",
     "Nuovo profilo…": "New profile…",
@@ -487,10 +486,8 @@ EN: dict[str, str] = {
     "Ricollegati ai file di questo PC ({n}):": "Linked to this PC's files ({n}):",
     "Non trovati nella libreria di VirtualDJ ({n}):": "Not found in VirtualDJ's library ({n}):",
     "File che non esistono su questo PC ({n}):": "Files that do not exist on this PC ({n}):",
-    "Cue usate dalle transizioni che in VirtualDJ non esistono ({n}): l'uscita parte all'orario salvato, "
-    "l'ingresso dal punto automatico.":
-        "Cues used by transitions that do not exist in VirtualDJ ({n}): the exit starts at the saved time, "
-        "the incoming song from its automatic point.",
+    "Cue usate dalle transizioni che in VirtualDJ non esistono ({n}): ora vale il punto automatico.":
+        "Cues used by transitions that do not exist in VirtualDJ ({n}): the automatic point is used now.",
     "Controllo della scaletta": "Setlist check",
     # startup
     "BrainDJ è già aperto: usa la finestra che c'è già.": "BrainDJ is already open: use the window that is there.",

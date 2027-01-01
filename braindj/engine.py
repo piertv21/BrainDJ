@@ -100,12 +100,9 @@ def wants_sync(blocks: list[Block]) -> bool:
 
 def transition_start(track: Track, tr: Transition) -> float:
     """Seconds into `track` where its outgoing transition `tr` starts."""
-    ref = tr.start
-    if ref.cue_num and ref.start_at_s is not None and all(c.num != ref.cue_num for c in track.cues):
-        return max(ref.start_at_s, 0.0)  # the chosen cue was removed in VirtualDJ: keep the saved time
-    cue = Engine._cue(track, ref)
+    cue = Engine._cue(track, tr.start)
     if cue:
-        pos = cue.pos + ref.offset_s
+        pos = cue.pos + tr.start.offset_s
     else:
         pos = (track.real_end or track.length) - tr.duration_s + tr.start.offset_s  # also "Fine brano" (cue_num 0)
     return max(pos, 0.0)
