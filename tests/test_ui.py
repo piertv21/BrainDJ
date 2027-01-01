@@ -8,6 +8,7 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 import pytest
 from PySide6.QtCore import QEvent, QObject, QPoint, Qt
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QDialog, QFormLayout, QMainWindow, QMenu, QPushButton
 
@@ -35,6 +36,15 @@ class _ShowSpy(QObject):
                 and obj.windowType() not in (Qt.Popup, Qt.ToolTip)):  # combo lists, tooltips
             self.stray.append(type(obj).__name__)
         return False
+
+
+@pytest.fixture(scope="session", autouse=True)
+def app_font():
+    """The app's own font: a fallback one has other widths, and the layouts wrap elsewhere."""
+    app = QApplication.instance() or QApplication([])
+    for f in config.FONTS_DIR.glob("*.otf"):
+        QFontDatabase.addApplicationFont(str(f))
+    yield app
 
 
 @pytest.fixture(autouse=True)
@@ -662,7 +672,6 @@ def test_folded_cards_are_all_the_same_height(window):
 
 
 def test_bundled_font_loads():
-    from PySide6.QtGui import QFontDatabase
     QApplication.instance() or QApplication([])
     fonts = sorted(config.FONTS_DIR.glob("*.otf"))
     assert len(fonts) == 4  # the weights the style sheet uses: 400, 600, 700, 800
