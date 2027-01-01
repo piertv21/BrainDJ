@@ -14,7 +14,7 @@ from .i18n import tr
 from .library import Track
 from .model import CueRef, Transition
 from .profiles import CUSTOM
-from .vdj.shortcuts import REC_FX, TELEMETRY_REC_MS
+from .vdj.shortcuts import LOOPS, REC_FX, TELEMETRY_REC_MS
 
 GAP_S = 0.6  # changes of one knob closer than this are one move
 RAMP_MIN_S = 0.4  # a move at least this long becomes a ramp ("in X s")
@@ -24,7 +24,6 @@ SYNC_TOL = 0.002  # tempo ratio this close to 1: synced
 CUE_NEAR_S = 1.0  # the incoming track started this close to a cue: it started from that cue
 STEM_PRESETS = {"reset": (50, 50, 50), "vocal_only": (50, 0, 0), "instrumental": (0, 50, 50)}
 STEM_NEAR = 15  # sum of the stem gaps (%) still taken as that preset
-LOOPS = (4, 8, 16)
 
 
 @dataclass
@@ -194,8 +193,8 @@ class Recorder:
             if v < 0.01:
                 events.append(_Event(t, 0.0, Block("loop", {"deck": spec, "size": "exit"})))
             else:
-                size = min(LOOPS, key=lambda s: abs(math.log(v / s)))
-                if abs(v - size) > 0.01:
+                size = min(LOOPS, key=lambda s: abs(math.log(v / LOOPS[s])))
+                if abs(v - LOOPS[size]) > 0.01:
                     notes.append(tr("Loop di {beats:g} battiti sul deck {deck}: diventa {size}.", beats=v, deck="AB"[n - 1], size=size))
                 events.append(_Event(t, 0.0, Block("loop", {"deck": spec, "size": size})))
         prev, trace = self._trace(n, "key")
@@ -214,6 +213,13 @@ class Recorder:
                 if on != (prev is not None and prev >= 0.5):
                     events.append(_Event(t, 0.0, Block("effect", {"deck": spec, "effect": suffix, "on": on})))
                 prev = v
+
+    def _short_loop(self, t: float) -> bool:
+        """The outgoing deck only looks stopped at t: in a loop of a fraction of a beat the position hardly moves, while
+        a paused deck stays on the very same spot."""
+        base, trace = self._trace(self.out, "loop")
+        after = [p for tt, p in self.out_pos if t <= tt <= t + 1.0]
+        return bool(_at(trace, base, t)) and max(after, default=0.0) - min(after, default=0.0) > 0.001
 
     def _baseline(self, t: float) -> list[_Event]:
         """Knobs not at their neutral level when the mix began: set first, since the engine starts from neutral."""
@@ -253,7 +259,7 @@ class Recorder:
             if n != self.out and playing and not started:
                 started = True
                 ev.append(_Event(t, 0.0, Block("play_incoming", {"sync": self._synced(t)})))
-            elif n == self.out and not playing:
+            elif n == self.out and not playing and not self._short_loop(t):
                 ev.append(_Event(t, 0.0, Block("pause_outgoing")))
         return ev
 

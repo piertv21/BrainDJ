@@ -69,7 +69,7 @@ def test_profiles_expand_to_known_commands(profile, out_deck):
 
 def test_descriptions_show_labels_not_internal_values():
     assert describe(Block("stems", {"deck": "incoming", "mode": "vocal_only"}), 1) == "Stem deck B: solo voce"
-    assert describe(Block("loop", {"deck": "outgoing", "size": "exit"}), 1) == "Loop deck A: esci"
+    assert describe(Block("loop", {"deck": "outgoing", "size": "exit"}), 1) == "Loop deck A: disattiva"
     assert describe(Block("key", {"deck": "outgoing", "action": "reset"}), 2) == "Key deck B: originale"
     assert describe(Block("key", {"deck": "outgoing", "action": "up"}), 2) == "Key deck B: +1"
 
@@ -109,6 +109,17 @@ def test_pitch_absolute_uses_coarse_and_fine_steps():
 def test_fx_fade_effects_have_shortcuts():
     for fx in ("hp8", "lp8", "loop_out"):
         assert all(c in SHORTCUTS for _, c in expand(Block("effect", {"deck": "outgoing", "effect": fx}), 2, {}))
+
+
+def test_every_loop_size_has_a_shortcut_that_only_sets_it():
+    from braindj.vdj.shortcuts import LOOPS
+    assert list(LOOPS)[:8] == ["1/32", "1/16", "1/8", "1/4", "1/2", 1, 2, 4]  # VirtualDJ's LOOP pads
+    for size, beats in LOOPS.items():
+        [(at, cmd)] = expand(Block("loop", {"deck": "outgoing", "size": size}, seconds=1.5), 2, {})
+        assert at == 1.5 and SHORTCUTS[cmd].action == f"deck 2 loop {beats} ? nothing : deck 2 loop {beats}"
+    assert SHORTCUTS["d1.loop1/32"].action.endswith("deck 1 loop 0.03125")
+    assert expand(Block("loop", {"deck": "incoming", "size": "exit"}), 1, {}) == [(0, "d2.loop_exit")]
+    assert describe(Block("loop", {"deck": "incoming", "size": "1/8"}), 1) == "Loop deck B: 1/8"
 
 
 def test_parallel_blocks_share_a_start_and_the_longest_sets_the_pace():

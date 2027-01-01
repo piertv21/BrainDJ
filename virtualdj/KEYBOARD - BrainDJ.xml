@@ -33,10 +33,17 @@
 	<map value="CTRL+SHIFT+B" action="deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 0% &amp; deck 1 stem &apos;Bass&apos; 0%" name="BDJ d1.stems_vocal" />
 	<map value="CTRL+SHIFT+N" action="deck 1 stem &apos;Vocal&apos; 0% &amp; deck 1 stem &apos;Instru&apos; 50% &amp; deck 1 stem &apos;Bass&apos; 50%" name="BDJ d1.stems_instru" />
 	<map value="CTRL+SHIFT+K" action="deck 1 stem &apos;Vocal&apos; 50% &amp; deck 1 stem &apos;Instru&apos; 50% &amp; deck 1 stem &apos;Bass&apos; 50%" name="BDJ d1.stems_reset" />
-	<map value="CTRL+SHIFT+F1" action="deck 1 loop 4" name="BDJ d1.loop4" />
-	<map value="CTRL+SHIFT+F2" action="deck 1 loop 8" name="BDJ d1.loop8" />
-	<map value="CTRL+SHIFT+F3" action="deck 1 loop 16" name="BDJ d1.loop16" />
 	<map value="CTRL+SHIFT+F4" action="deck 1 loop_exit" name="BDJ d1.loop_exit" />
+	<map value="CTRL+SHIFT+Z" action="deck 1 loop 0.03125 ? nothing : deck 1 loop 0.03125" name="BDJ d1.loop1/32" />
+	<map value="CTRL+SHIFT+X" action="deck 1 loop 0.0625 ? nothing : deck 1 loop 0.0625" name="BDJ d1.loop1/16" />
+	<map value="CTRL+SHIFT+C" action="deck 1 loop 0.125 ? nothing : deck 1 loop 0.125" name="BDJ d1.loop1/8" />
+	<map value="CTRL+SHIFT+V" action="deck 1 loop 0.25 ? nothing : deck 1 loop 0.25" name="BDJ d1.loop1/4" />
+	<map value="CTRL+SHIFT+D" action="deck 1 loop 0.5 ? nothing : deck 1 loop 0.5" name="BDJ d1.loop1/2" />
+	<map value="CTRL+SHIFT+F" action="deck 1 loop 1 ? nothing : deck 1 loop 1" name="BDJ d1.loop1" />
+	<map value="CTRL+SHIFT+M" action="deck 1 loop 2 ? nothing : deck 1 loop 2" name="BDJ d1.loop2" />
+	<map value="CTRL+SHIFT+F1" action="deck 1 loop 4 ? nothing : deck 1 loop 4" name="BDJ d1.loop4" />
+	<map value="CTRL+SHIFT+F2" action="deck 1 loop 8 ? nothing : deck 1 loop 8" name="BDJ d1.loop8" />
+	<map value="CTRL+SHIFT+F3" action="deck 1 loop 16 ? nothing : deck 1 loop 16" name="BDJ d1.loop16" />
 	<map value="CTRL+SHIFT+F5" action="deck 1 effect_active 1 &apos;Echo Out&apos; on" name="BDJ d1.fx_echo_out" />
 	<map value="CTRL+SHIFT+F6" action="deck 1 effect_active 1 &apos;Echo&apos; on" name="BDJ d1.fx_echo" />
 	<map value="CTRL+SHIFT+F7" action="deck 1 effect_active 1 &apos;Reverb&apos; on" name="BDJ d1.fx_reverb" />
@@ -91,10 +98,17 @@
 	<map value="CTRL+ALT+SHIFT+B" action="deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 0% &amp; deck 2 stem &apos;Bass&apos; 0%" name="BDJ d2.stems_vocal" />
 	<map value="CTRL+ALT+SHIFT+N" action="deck 2 stem &apos;Vocal&apos; 0% &amp; deck 2 stem &apos;Instru&apos; 50% &amp; deck 2 stem &apos;Bass&apos; 50%" name="BDJ d2.stems_instru" />
 	<map value="CTRL+ALT+SHIFT+K" action="deck 2 stem &apos;Vocal&apos; 50% &amp; deck 2 stem &apos;Instru&apos; 50% &amp; deck 2 stem &apos;Bass&apos; 50%" name="BDJ d2.stems_reset" />
-	<map value="CTRL+ALT+SHIFT+F1" action="deck 2 loop 4" name="BDJ d2.loop4" />
-	<map value="CTRL+ALT+SHIFT+F2" action="deck 2 loop 8" name="BDJ d2.loop8" />
-	<map value="CTRL+ALT+SHIFT+F3" action="deck 2 loop 16" name="BDJ d2.loop16" />
 	<map value="CTRL+ALT+SHIFT+F4" action="deck 2 loop_exit" name="BDJ d2.loop_exit" />
+	<map value="CTRL+ALT+SHIFT+Z" action="deck 2 loop 0.03125 ? nothing : deck 2 loop 0.03125" name="BDJ d2.loop1/32" />
+	<map value="CTRL+ALT+SHIFT+X" action="deck 2 loop 0.0625 ? nothing : deck 2 loop 0.0625" name="BDJ d2.loop1/16" />
+	<map value="CTRL+ALT+SHIFT+C" action="deck 2 loop 0.125 ? nothing : deck 2 loop 0.125" name="BDJ d2.loop1/8" />
+	<map value="CTRL+ALT+SHIFT+V" action="deck 2 loop 0.25 ? nothing : deck 2 loop 0.25" name="BDJ d2.loop1/4" />
+	<map value="CTRL+ALT+SHIFT+D" action="deck 2 loop 0.5 ? nothing : deck 2 loop 0.5" name="BDJ d2.loop1/2" />
+	<map value="CTRL+ALT+SHIFT+F" action="deck 2 loop 1 ? nothing : deck 2 loop 1" name="BDJ d2.loop1" />
+	<map value="CTRL+ALT+SHIFT+M" action="deck 2 loop 2 ? nothing : deck 2 loop 2" name="BDJ d2.loop2" />
+	<map value="CTRL+ALT+SHIFT+F1" action="deck 2 loop 4 ? nothing : deck 2 loop 4" name="BDJ d2.loop4" />
+	<map value="CTRL+ALT+SHIFT+F2" action="deck 2 loop 8 ? nothing : deck 2 loop 8" name="BDJ d2.loop8" />
+	<map value="CTRL+ALT+SHIFT+F3" action="deck 2 loop 16 ? nothing : deck 2 loop 16" name="BDJ d2.loop16" />
 	<map value="CTRL+ALT+SHIFT+F5" action="deck 2 effect_active 1 &apos;Echo Out&apos; on" name="BDJ d2.fx_echo_out" />
 	<map value="CTRL+ALT+SHIFT+F6" action="deck 2 effect_active 1 &apos;Echo&apos; on" name="BDJ d2.fx_echo" />
 	<map value="CTRL+ALT+SHIFT+F7" action="deck 2 effect_active 1 &apos;Reverb&apos; on" name="BDJ d2.fx_reverb" />

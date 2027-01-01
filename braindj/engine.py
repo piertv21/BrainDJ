@@ -139,6 +139,7 @@ class Engine:
         self._levels: dict[str, float] = {}  # knob levels the running transition left (blocks.expand)
         self._seeded: dict[str, float] = {}  # the levels VirtualDJ reported when the transition began
         self._synced: dict[int, float] = {}  # deck -> when the running transition syncs it
+        self._loops: set[str] = set()  # decks ("d1") the running transition left in a loop
         self._end = 0.0
         self._spans: list[tuple[Block, float, float]] = []  # running transition: (editor's block, start time, seconds)
         self._began = 0.0  # when the last transition, first song or preview round started
@@ -526,6 +527,7 @@ class Engine:
         self._levels = {} if self.xf is None else {"xf": self.xf}
         self._levels |= {f"d{n}.eq_mid": d.eq_mid for n, d in self.decks.items() if d.eq_mid is not None}
         self._seeded, self._synced = dict(self._levels), {}
+        self._loops = set()
         starts, total = timeline(blocks)
         lead = self._sync_lead(blocks)  # started this early: only play_sync goes now, the rest keeps the chosen point
         # Each block is expanded when it starts, with the levels left by the blocks before it.
@@ -551,6 +553,8 @@ class Engine:
             at, item = self._sched.pop(0)
             if not isinstance(item, Block):
                 out.append(item)
+                if ".loop" in item:
+                    (self._loops.discard if item.endswith("_exit") else self._loops.add)(item[:2])
                 continue
             if item.type == "melvox":
                 n = deck_of(item.params["deck"], self.cur_deck)
@@ -578,6 +582,9 @@ class Engine:
         out += [f"{k}_50" for k in left]
         if left:
             self.log(f"Fine transizione: filtro/EQ del Deck {'AB'[2 - o]} tornano neutri")
+        # A loop left on would hold the incoming song there for good. On the outgoing deck a very short one hardly moves
+        # the position: the deck would look stopped, free for the next song.
+        out += [f"{d}.loop_exit" for d in sorted(self._loops)]
         self._pause_t = now
         if self._to is None:  # the incoming entry was removed from the setlist during the mix: it plays on anyway
             self.foreign = self._to_track

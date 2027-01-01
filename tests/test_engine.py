@@ -10,6 +10,7 @@ from braindj.engine import Engine, Load, State, seek_commands
 from braindj.library import Cue, Track
 from braindj.model import CueRef, Entry, Session, Transition
 from braindj.profiles import STARTER
+from braindj.vdj.shortcuts import LOOPS
 
 TICK = 0.025
 
@@ -48,6 +49,7 @@ class Sim:
         self.quantize, self.sync_at, self.started_at = quantize, {}, {}  # play_sync: deck -> other deck's beat to start on
         self.late, self._samples = late, 0  # every other position sample arrives `late` s old (OS2L queue)
         self.mid, self._mid_sent = {1: 50.0, 2: 50.0}, {}  # MEL/VOX knob %, sent when it changes
+        self.loop = {}  # deck -> (start, length) in seconds
 
     def apply(self, cmd):
         if self.key_lag and isinstance(cmd, str):
@@ -84,6 +86,12 @@ class Sim:
             self.mid[deck] = 100.0
         elif verb == "reset":
             self.mid[deck] = 50.0
+            self.loop.pop(deck, None)
+        elif verb == "loop_exit":
+            self.loop.pop(deck, None)
+        elif verb.startswith("loop"):
+            size = verb[4:]
+            self.loop[deck] = self.pos[deck], LOOPS[int(size) if size.isdigit() else size] * 60 / self.loaded[deck].bpm
         if verb == "play_sync" and self.quantize:  # VirtualDJ starts on the other deck's next beat
             beat = 60 / self.loaded[3 - deck].bpm
             self.sync_at[deck] = math.ceil(self.pos[3 - deck] / beat - 1e-9) * beat
@@ -103,6 +111,9 @@ class Sim:
         for n in (1, 2):
             if self.playing[n]:
                 self.pos[n] += TICK
+                if n in self.loop:
+                    start, length = self.loop[n]
+                    self.pos[n] = start + (self.pos[n] - start) % length
                 if self.stop_at_end and self.loaded[n] and self.pos[n] >= self.loaded[n].length:
                     self.playing[n], self.pos[n] = False, self.loaded[n].length
         while self.keys and self.keys[0][0] <= self.now:
@@ -487,6 +498,34 @@ def test_incoming_can_start_at_the_song_start():
     sim.engine.set_auto(True)
     sim.run(until=lambda: sim.engine.state is State.READY)
     assert "d2.goto_start" in names(sim) and "d2.goto_cue1" not in names(sim)
+
+
+def loop_mix(*blocks):
+    """a mixes into b with these blocks, then b into c."""
+    a, b, c = (track(n, length=k, bpm=128.0) for n, k in (("alpha one", 40.0), ("bravo two", 40.3), ("charlie three", 40.6)))
+    first = Entry(a.path, Transition(CueRef("end_cue"), CueRef("start_cue"), "custom", list(blocks)))
+    sim = Sim([a, b, c], [first, entry(b), Entry(c.path)])
+    sim.engine.set_auto(True)
+    return sim
+
+
+def test_a_loop_left_on_ends_with_the_transition():
+    # 1/32 of a beat on the outgoing deck looks like a stopped one: Sim fails if the next song is loaded onto it
+    sim = loop_mix(Block("loop", {"deck": "outgoing", "size": "1/32"}), Block("play_incoming", {"sync": False}, seconds=2.0),
+                   Block("loop", {"deck": "incoming", "size": 2}), Block("crossfader", {"to": "incoming"}, "over", 2.0))
+    sim.run(until=lambda: sim.engine.state is State.TRANSITION and 2 in sim.loop)
+    assert 1 in sim.loop and not {"d1.loop_exit", "d2.loop_exit"} & set(names(sim))  # both hold during the mix
+    sim.run(until=lambda: sim.engine.index == 2 and sim.engine.state is State.PLAYING)  # b is free to reach its own mix
+    assert names(sim).count("d1.loop_exit") == names(sim).count("d2.loop_exit") == 1 and not sim.loop
+
+
+def test_a_loop_block_turns_off_the_loop_by_itself():
+    sim = loop_mix(Block("loop", {"deck": "outgoing", "size": "1/4"}), Block("loop", {"deck": "outgoing", "size": "exit"}, seconds=2.0),
+                   Block("play_incoming", {"sync": False}), Block("crossfader", {"to": "incoming"}, "over", 2.0))
+    sim.run(until=lambda: sim.engine.index == 1 and sim.engine.state is State.PLAYING)
+    assert [c for c in names(sim) if ".loop" in c] == ["d1.loop1/4", "d1.loop_exit"]  # nothing left to turn off
+    t = {c: at for at, c in sim.sent if isinstance(c, str) and ".loop" in c}
+    assert t["d1.loop_exit"] - t["d1.loop1/4"] == pytest.approx(2.0, abs=0.06)
 
 
 def test_preview_loops_the_transition():

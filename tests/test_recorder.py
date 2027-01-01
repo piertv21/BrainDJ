@@ -173,6 +173,22 @@ def test_key_loop_and_effect_off():
     assert len(notes) == 2  # the 6-beat loop, and the incoming track never started
 
 
+def test_short_loops_are_recorded_without_a_false_pause():
+    m = Mix()
+    m.at(2.0, 1, "loop", 0.03125)
+    m.at(4.0, 1, "loop", 0.25)
+    m.run_to(2.0)
+    d = m.decks[1]
+    for k in range(10):  # the position wobbles inside the loop: now and then the deck looks stopped
+        d.t, d.pos, d.playing = round(d.t + 0.2, 3), 102.0 + 0.004 * (k % 3), k % 4 == 3
+        m.rec.tick(m.decks)
+    d.playing = True
+    m.run_to(8.0, stop_out_at=6.0)  # a real pause, still in the loop: the position does not change at all
+    tr, _ = m.result()
+    assert [(x.type, x.params) for x in tr.blocks] == [
+        ("loop", {"deck": "outgoing", "size": "1/32"}), ("loop", {"deck": "outgoing", "size": "1/4"}), ("pause_outgoing", {})]
+
+
 def test_start_far_from_a_cue_uses_the_nearest_with_an_offset():
     m = Mix()
     m.run_to(40.0)  # the outgoing deck is at 140 s: 20 s after cue 2

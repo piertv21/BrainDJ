@@ -14,6 +14,7 @@ from braindj.profiles import CUSTOM, Profile, default_profile
 from braindj.ui import icons, theme
 from braindj.ui.flow import ElidedLabel, FlowLayout
 from braindj.ui.setlist import fmt_time
+from braindj.vdj.shortcuts import LOOPS
 
 DEFAULTS = {
     "crossfader": {"to": "center"}, "play_incoming": {"sync": True}, "pause_outgoing": {}, "sync": {"deck": "incoming"},
@@ -45,7 +46,8 @@ FIELDS = {
         ("backspin", "Backspin"), ("flanger", "Flanger"), ("cut", "Cut"), ("hp8", "HP 8 (FX Fade)"),
         ("lp8", "LP 8 (FX Fade)"), ("loop_out", "Loop Out (FX Fade)")]),
         ("on", "choice", lambda o, i: [(True, "on"), (False, "off")])],
-    "loop": [("deck", "choice", _deck), ("size", "choice", lambda o, i: [(4, "4"), (8, "8"), (16, "16"), ("exit", i18n.tr("esci"))])],
+    "loop": [("deck", "choice", _deck), ("size", "choice", lambda o, i: [
+        *((size, str(size)) for size in LOOPS), ("exit", i18n.tr("disattiva"))])],
     "key": [("deck", "choice", _deck), ("action", "choice", lambda o, i: [("up", "+1"), ("down", "-1"), ("reset", i18n.tr("originale"))])],
     "pitch": [("deck", "choice", _deck), ("reset", "choice", lambda o, i: [(False, i18n.tr("al valore")), (True, i18n.tr("originale"))]),
               ("pct", "spin", (-15, 15, 0.2, "%"))],

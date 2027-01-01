@@ -39,6 +39,9 @@ EFFECTS = (  # (command suffix, VirtualDJ effect name)
     ("cut", "Cut"),
 )
 
+# Loop block's size -> beats: VirtualDJ's LOOP pads (1/32 to 4), then 8 and 16.
+LOOPS = {"1/32": 1 / 32, "1/16": 1 / 16, "1/8": 1 / 8, "1/4": 1 / 4, "1/2": 1 / 2, 1: 1, 2: 2, 4: 4, 8: 8, 16: 16}
+
 # os2l_cmd id -> (deck or 0 for global, field, VDJScript query). VirtualDJ sends param = value x 100 with about
 # 6 significant digits, and drains only ~20 messages/s (the excess queues up and lags), so the fast loop carries
 # just the positions; play state is derived from the position moving.
@@ -141,11 +144,12 @@ def _deck_commands(n: int) -> list[tuple[str, str, str, str]]:
         ("stems_vocal", "B", _stems(n, {s: 0 for s in STEMS if s != "Vocal"}), "Stem: solo voce"),
         ("stems_instru", "N", _stems(n, {"Vocal": 0}), "Stem: strumentale (senza voce)"),
         ("stems_reset", "K", _stems(n, {}), "Stem: tutti ripristinati"),
-        ("loop4", "F1", f"{d} loop 4", "Loop 4 battiti"),
-        ("loop8", "F2", f"{d} loop 8", "Loop 8 battiti"),
-        ("loop16", "F3", f"{d} loop 16", "Loop 16 battiti"),
         ("loop_exit", "F4", f"{d} loop_exit", "Esci dal loop"),
     ]
+    # VirtualDJ's "loop N" sets or removes a loop: asked first whether that loop is on, it only ever sets one.
+    cmds += [(f"loop{size}", key, f"{d} loop {beats} ? nothing : {d} loop {beats}",
+              f"Loop {size} {'battiti' if beats > 1 else 'battito'}")
+             for (size, beats), key in zip(LOOPS.items(), ("Z", "X", "C", "V", "D", "F", "M", "F1", "F2", "F3"))]
     cmds += [(f"fx_{suffix}", f"F{5 + i}", f"{d} effect_active 1 '{fx}' on", f"Effetto {fx} on (slot 1)")
              for i, (suffix, fx) in enumerate(EFFECTS)]
     cmds.append(("fx_off", "F12", _fx_off(d, n), "Spegne tutti gli effetti"))

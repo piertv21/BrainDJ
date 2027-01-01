@@ -243,7 +243,7 @@ def describe(b: Block, out_deck: int) -> str:
         return tr("Effetto {effect} deck {deck} {state}", effect=p["effect"], deck=d,
                   state="on" if p.get("on", True) else "off")
     if b.type == "loop":
-        return f"Loop deck {d}: {tr('esci') if p['size'] == 'exit' else p['size']}"
+        return f"Loop deck {d}: {tr('disattiva') if p['size'] == 'exit' else p['size']}"
     if b.type == "key":
         return f"Key deck {d}: {({'up': '+1', 'down': '-1'}).get(p['action']) or tr('originale')}"
     return f"{tr(BLOCKS[b.type].label)} deck {d}"

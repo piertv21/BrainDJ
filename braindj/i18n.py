@@ -252,7 +252,7 @@ EN: dict[str, str] = {
     "strumentale": "instrumental",
     "ripristina": "reset",
     "BrakeStart (fa partire il deck)": "BrakeStart (starts the deck)",
-    "esci": "exit",
+    "disattiva": "turn off",
     "originale": "original",
     "al valore": "to value",
     "∥ insieme": "∥ together",

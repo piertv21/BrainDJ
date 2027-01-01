@@ -1,4 +1,5 @@
 """Smoke tests for the Qt UI (offscreen): the window builds, follows telemetry and edits the session."""
+import json
 import os
 import time
 from pathlib import Path
@@ -891,6 +892,21 @@ def test_next_song_start_sits_on_the_right_of_the_transition_card(window):
         cues = box.parentWidget()
         right = box.mapTo(cues, ed.in_cue.geometry().topRight()).x()
         assert abs(right - cues.width() + 1) <= 2, width
+
+
+def test_loop_block_offers_every_size_and_off(window):
+    from PySide6.QtWidgets import QComboBox
+    window.refresh()
+    ed = window.editor
+    ed._add("loop")
+    block = ed.entry.transition.blocks[-1]
+    size = ed.list.itemWidget(ed.list.item(ed.list.count() - 1)).findChildren(QComboBox)[1]
+    labels = [size.itemText(i) for i in range(size.count())]
+    assert labels == ["1/32", "1/16", "1/8", "1/4", "1/2", "1", "2", "4", "8", "16", "disattiva"]
+    for label, value in (("1/16", "1/16"), ("2", 2), ("disattiva", "exit")):
+        size.setCurrentText(label)
+        assert block.params == {"deck": "outgoing", "size": value}
+        assert Block(**json.loads(json.dumps({"type": "loop", "params": block.params}))) == block  # as saved
 
 
 def test_transition_buttons_sit_top_right_above_the_song_names(window):
