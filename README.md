@@ -94,7 +94,7 @@ BPM and crossfader every 1.5 s.
 Download `BrainDJ.exe` from the [latest release](https://github.com/piertv21/BrainDJ/releases/latest) and
 double-click it. AutoHotkey is bundled. Settings live in `%LOCALAPPDATA%\BrainDJ\`, so the exe can sit in any
 folder. On first run, a **setup wizard** walks through VirtualDJ: library, keyboard mapper (installed with one
-click), the five options below, and importing a `.txt` playlist (one `Artist - Title` per line). You can reopen it
+click), the six options below, and importing a `.txt` playlist (one `Artist - Title` per line). You can reopen it
 from ⚙ *Settings*, which also holds:
 
 - **Setlist**: import a `.txt` playlist or clear the setlist.
@@ -128,6 +128,7 @@ Finally, set these in *Settings → Options*:
 | `searchInOnlineCatalogs` | `no` | the search must find local files, not streams |
 | `OnlineCatalogsWhenEmpty` | `no` | keeps streaming results from taking the top of the search: local songs come first |
 | `startVideoOnLoad` | `no` | a video file (`.mp4`) would open VirtualDJ's full-screen video window when loaded |
+| `quantizeLoop` | `yes` | loop blocks start on the beat grid |
 
 **2. BrainDJ.**
 

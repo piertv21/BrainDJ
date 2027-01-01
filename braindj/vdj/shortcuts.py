@@ -286,7 +286,8 @@ def render_doc() -> str:
         "",
         "Per la telemetria imposta anche, in Impostazioni → Opzioni, `os2l` = `yes` e `os2lDirectIp` = "
         "`127.0.0.1:7700`; `searchInOnlineCatalogs` e `OnlineCatalogsWhenEmpty` = `no` (la ricerca trova i tuoi file); "
-        "`startVideoOnLoad` = `no` (un file video non apre la finestra video a schermo intero).",
+        "`startVideoOnLoad` = `no` (un file video non apre la finestra video a schermo intero); "
+        "`quantizeLoop` = `yes` (i loop partono a tempo).",
         "",
         "## Shortcut",
         "",

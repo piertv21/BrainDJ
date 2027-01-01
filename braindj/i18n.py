@@ -309,11 +309,11 @@ EN: dict[str, str] = {
     "Benvenuto in BrainDJ": "Welcome to BrainDJ",
     "BrainDJ suona la tua scaletta in VirtualDJ e fa le transizioni da solo, premendo per te le scorciatoie da "
     "tastiera di VirtualDJ. Ti avvisa e reagisce se intervieni a mano.<br><br>Questa guida prepara VirtualDJ in "
-    "pochi passi: la libreria, la mappatura della tastiera, cinque opzioni e la scaletta. Ogni passo si controlla "
+    "pochi passi: la libreria, la mappatura della tastiera, sei opzioni e la scaletta. Ogni passo si controlla "
     "da solo e diventa verde quando è a posto. Puoi riaprirla quando vuoi da ⚙ Impostazioni.":
         "BrainDJ plays your setlist in VirtualDJ and mixes the transitions by itself, pressing VirtualDJ's keyboard "
         "shortcuts for you. It warns you and follows along when you step in by hand.<br><br>This guide prepares "
-        "VirtualDJ in a few steps: the library, the keyboard mapping, five options and the setlist. Each step checks "
+        "VirtualDJ in a few steps: the library, the keyboard mapping, six options and the setlist. Each step checks "
         "itself and turns green when it is done. You can reopen it any time from ⚙ Settings.",
     "1 · VirtualDJ e la tua musica": "1 · VirtualDJ and your music",
     "Installa <a href='https://www.virtualdj.com/download/'>VirtualDJ</a> (va bene la versione gratuita), aprilo "
@@ -346,11 +346,13 @@ EN: dict[str, str] = {
     "Mappatura aggiornata: apri VirtualDJ per usarla.": "Mapping updated: open VirtualDJ to use it.",
     "3 · Opzioni di VirtualDJ": "3 · VirtualDJ options",
     "In VirtualDJ → Impostazioni → <b>Opzioni</b>, cerca ognuna di queste opzioni e impostala così:{table}Le prime "
-    "due mandano a BrainDJ lo stato dei deck, le altre fanno trovare alla ricerca i tuoi file invece dei brani in "
-    "streaming, l'ultima evita che un file video apra la finestra video a schermo intero. VirtualDJ salva le opzioni quando lo <b>chiudi</b>: il controllo qui sotto si aggiorna dopo.":
+    "due mandano a BrainDJ lo stato dei deck, le due dopo fanno trovare alla ricerca i tuoi file invece dei brani in "
+    "streaming, la quinta evita che un file video apra la finestra video a schermo intero, l'ultima fa partire i loop "
+    "a tempo. VirtualDJ salva le opzioni quando lo <b>chiudi</b>: il controllo qui sotto si aggiorna dopo.":
         "In VirtualDJ → Settings → <b>Options</b>, find each of these options and set it like this:{table}The first "
-        "two send the decks' state to BrainDJ, the others make the search find your files instead of streaming "
-        "tracks, the last one keeps a video file from opening the full-screen video window. VirtualDJ saves its options when you <b>close</b> it: the check below updates after that.",
+        "two send the decks' state to BrainDJ, the next two make the search find your files instead of streaming "
+        "tracks, the fifth keeps a video file from opening the full-screen video window, the last one starts loops on "
+        "the beat. VirtualDJ saves its options when you <b>close</b> it: the check below updates after that.",
     "4 · AutoHotkey": "4 · AutoHotkey",
     "BrainDJ preme i tasti in VirtualDJ con AutoHotkey v2, anche quando VirtualDJ non è in primo piano. La versione "
     ".exe di BrainDJ lo contiene già; se lo avvii dai sorgenti installa <a href='https://www.autohotkey.com/'>"
@@ -392,7 +394,7 @@ EN: dict[str, str] = {
     "{option} (ora: {value})": "{option} (now: {value})",
     "predefinito": "default",
     "Da cambiare: {options}": "To change: {options}",
-    "Tutte e cinque le opzioni sono a posto.": "All five options are set.",
+    "Tutte e sei le opzioni sono a posto.": "All six options are set.",
     "AutoHotkey pronto.": "AutoHotkey ready.",
     "AutoHotkey non trovato in {folder}.": "AutoHotkey not found in {folder}.",
     "In scaletta: {n} brani.": "In the setlist: {n} songs.",
