@@ -226,15 +226,16 @@ def _build() -> dict[str, Shortcut]:
         Shortcut("xf.left", "CTRL+F7", "crossfader 0%", "Crossfader tutto a sinistra"),
         Shortcut("xf.right", "CTRL+F8", "crossfader 100%", "Crossfader tutto a destra"),
     ]
-    # F13-F20 and SHIFT+F13-F21 (keyboard-less). The bank goes first: a sample plays by name only if its bank is the open one.
-    items += [Shortcut(f"sweep.group{g}", f"F{13 + g}", f"sampler_bank '{SWEEP_BANK}' & set '$bdjSweep' {g}",
+    # With CTRL like every other shortcut: while VirtualDJ's search box has the focus (each load leaves it there), keys
+    # without CTRL go to the box. The bank goes first: a sample plays by name only if its bank is the open one.
+    items += [Shortcut(f"sweep.group{g}", f"CTRL+ALT+F{13 + g}", f"sampler_bank '{SWEEP_BANK}' & set '$bdjSweep' {g}",
                        f"Sweep FX: gruppo {g * SWEEP_GROUP + 1}-{(g + 1) * SWEEP_GROUP}")
               for g in range(SWEEPS // SWEEP_GROUP)]
-    items += [Shortcut(f"sweep.play{k}", f"SHIFT+F{13 + k}",
+    items += [Shortcut(f"sweep.play{k}", f"CTRL+ALT+F{5 + k}",
                        " : ".join(f"var_equal '$bdjSweep' {g} ? sampler_play 'FX {g * SWEEP_GROUP + k + 1:02}'"
                                   for g in range(SWEEPS // SWEEP_GROUP)) + " : nothing",
                        f"Sweep FX: suona il n. {k + 1} del gruppo scelto") for k in range(SWEEP_GROUP)]
-    items.append(Shortcut("sweep.stop", "SHIFT+F21", "sampler_stop all", "Sweep FX: ferma il campionatore"))
+    items.append(Shortcut("sweep.stop", "CTRL+ALT+F21", "sampler_stop all", "Sweep FX: ferma il campionatore"))
     return {s.name: s for s in items}
 
 
