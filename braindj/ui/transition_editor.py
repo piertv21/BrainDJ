@@ -14,12 +14,13 @@ from braindj.profiles import CUSTOM, Profile, default_profile
 from braindj.ui import icons, theme
 from braindj.ui.flow import ElidedLabel, FlowLayout
 from braindj.ui.setlist import fmt_time
-from braindj.vdj.shortcuts import LOOPS
+from braindj.vdj.shortcuts import LOOPS, SWEEPS
 
 DEFAULTS = {
     "crossfader": {"to": "center"}, "play_incoming": {"sync": True}, "pause_outgoing": {}, "sync": {"deck": "incoming"},
     "melvox": {"deck": "incoming", "pct": 50}, "filter": {"deck": "incoming", "pct": 50},
     "stems": {"deck": "incoming", "mode": "vocal_only"}, "effect": {"deck": "outgoing", "effect": "echo_out", "on": True},
+    "sweep": {"fx": 1, "on": True},
     "loop": {"deck": "outgoing", "size": 4}, "key": {"deck": "incoming", "action": "up"},
     "pitch": {"deck": "incoming", "reset": False, "pct": 0.0}, "wait": {},
 }
@@ -46,6 +47,8 @@ FIELDS = {
         ("backspin", "Backspin"), ("flanger", "Flanger"), ("cut", "Cut"), ("hp8", "HP 8 (FX Fade)"),
         ("lp8", "LP 8 (FX Fade)"), ("loop_out", "Loop Out (FX Fade)")]),
         ("on", "choice", lambda o, i: [(True, "on"), (False, "off")])],
+    "sweep": [("fx", "choice", lambda o, i: [(k, f"FX {k:02}") for k in range(1, SWEEPS + 1)]),
+              ("on", "choice", lambda o, i: [(True, "on"), (False, "off")])],
     "loop": [("deck", "choice", _deck), ("size", "choice", lambda o, i: [
         *((size, str(size)) for size in LOOPS), ("exit", i18n.tr("disattiva"))])],
     "key": [("deck", "choice", _deck), ("action", "choice", lambda o, i: [("up", "+1"), ("down", "-1"), ("reset", i18n.tr("originale"))])],

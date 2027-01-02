@@ -43,7 +43,8 @@ watches and sends nothing). The UI is in English and Italian.
 ## Main Features
 
 - **Setlist autopilot**: loads the next song on the free deck, waits for its cue, mixes, moves on.
-- **Block-built transitions**: crossfader, play/sync, filter, Mel/Vox knob, stems, effects, loops, key and pitch blocks,
+- **Block-built transitions**: crossfader, play/sync, filter, Mel/Vox knob, stems, effects, *Sweep FX* samples
+  (with that pack installed in VirtualDJ's sampler), loops, key and pitch blocks,
   run in sequence or together, instant ("after X") or ramped ("over X"). Seven built-in profiles (Classic Mix,
   Bass Swap, Quick Mix, Filter Mix, Drop Mix, Vocal Mix, Echo Out), user profiles, a custom transition per song, and
   a **Preview** that loops a transition. Edits wait for *Save* (on a profile they apply to every song using it).

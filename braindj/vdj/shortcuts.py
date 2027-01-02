@@ -42,6 +42,12 @@ EFFECTS = (  # (command suffix, VirtualDJ effect name)
 # Loop block's size -> beats: VirtualDJ's LOOP pads (1/32 to 4), then 8 and 16.
 LOOPS = {"1/32": 1 / 32, "1/16": 1 / 16, "1/8": 1 / 8, "1/4": 1 / 4, "1/2": 1 / 2, 1: 1, 2: 2, 4: 4, 8: 8, 16: 16}
 
+# The "Sweep FX" sampler pack: one-shot samples "FX 01" to "FX 64". Two key presses pick one (its group of 8, then the
+# sample in it): 17 shortcuts instead of 65. Played by name: the slot numbers depend on the bank's layout.
+SWEEP_BANK = "Sweep FX"
+SWEEPS = 64
+SWEEP_GROUP = 8
+
 # os2l_cmd id -> (deck or 0 for global, field, VDJScript query). VirtualDJ sends param = value x 100 with about
 # 6 significant digits, and drains only ~20 messages/s (the excess queues up and lags), so the fast loop carries
 # just the positions; play state is derived from the position moving.
@@ -220,6 +226,15 @@ def _build() -> dict[str, Shortcut]:
         Shortcut("xf.left", "CTRL+F7", "crossfader 0%", "Crossfader tutto a sinistra"),
         Shortcut("xf.right", "CTRL+F8", "crossfader 100%", "Crossfader tutto a destra"),
     ]
+    # F13-F20 and SHIFT+F13-F21 (keyboard-less). The bank goes first: a sample plays by name only if its bank is the open one.
+    items += [Shortcut(f"sweep.group{g}", f"F{13 + g}", f"sampler_bank '{SWEEP_BANK}' & set '$bdjSweep' {g}",
+                       f"Sweep FX: gruppo {g * SWEEP_GROUP + 1}-{(g + 1) * SWEEP_GROUP}")
+              for g in range(SWEEPS // SWEEP_GROUP)]
+    items += [Shortcut(f"sweep.play{k}", f"SHIFT+F{13 + k}",
+                       " : ".join(f"var_equal '$bdjSweep' {g} ? sampler_play 'FX {g * SWEEP_GROUP + k + 1:02}'"
+                                  for g in range(SWEEPS // SWEEP_GROUP)) + " : nothing",
+                       f"Sweep FX: suona il n. {k + 1} del gruppo scelto") for k in range(SWEEP_GROUP)]
+    items.append(Shortcut("sweep.stop", "SHIFT+F21", "sampler_stop all", "Sweep FX: ferma il campionatore"))
     return {s.name: s for s in items}
 
 

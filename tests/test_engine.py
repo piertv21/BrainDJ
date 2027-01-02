@@ -78,6 +78,8 @@ class Sim:
             self.xf = {"left": 0, "center": 50, "right": 100}.get(cmd[3:], self.xf)
             self.xf = min(100, max(0, self.xf + {"up": 5, "down": -5}.get(cmd[3:], 0)))
             return
+        if cmd.startswith("sweep."):  # the sampler: on no deck
+            return
         deck, verb = int(cmd[1]), cmd[3:]
         if verb.startswith("eq_mid_"):
             step = {"up": 5, "down": -5}.get(verb[7:])
@@ -409,6 +411,21 @@ def test_parallel_blocks_run_at_the_same_time():
     assert len(xf) == 20 and len(filt) == 10
     assert filt[0] < 0.3 and filt[-1] == pytest.approx(2.0, abs=0.1) and xf[-1] == pytest.approx(2.0, abs=0.1)
     assert sim.now - t0 == pytest.approx(2.0, abs=0.1)
+
+
+def test_sweeps_that_start_together_keep_their_own_key_pairs():
+    a, b = track("alpha one"), track("bravo two")
+    blocks = [Block("play_incoming", {"sync": False}), Block("crossfader", {"to": "incoming"}, "over", 2),
+              Block("sweep", {"fx": 7, "on": True}, seconds=1, with_prev=True),
+              Block("sweep", {"fx": 64, "on": True}, seconds=1, with_prev=True), Block("sweep", {"fx": 64, "on": False})]
+    sim = Sim([a, b], [Entry(a.path, Transition(CueRef("end_cue"), CueRef("start_cue"), "custom", blocks)), Entry(b.path)])
+    sim.engine.set_auto(True)
+    sim.run(until=lambda: sim.engine.state is State.TRANSITION)
+    t0 = sim.now
+    sim.run(until=lambda: sim.engine.state is State.PLAYING and sim.engine.index == 1)
+    sweeps = [(t - t0, c) for t, c in sim.sent if isinstance(c, str) and c.startswith("sweep.")]
+    assert [c for _, c in sweeps] == ["sweep.group0", "sweep.play6", "sweep.group7", "sweep.play7", "sweep.stop"]
+    assert [t for t, _ in sweeps] == pytest.approx([1, 1, 1, 1, 2], abs=0.1)
 
 
 def _on_deck(e, n, length, bpm, base=None):

@@ -2,7 +2,7 @@ import pytest
 
 from braindj.blocks import Block, describe, duration, expand, upgrade
 from braindj.profiles import STARTER
-from braindj.vdj.shortcuts import SHORTCUTS
+from braindj.vdj.shortcuts import SHORTCUTS, SWEEPS
 
 
 def test_crossfader_instant_uses_anchor_and_steps():
@@ -109,6 +109,19 @@ def test_pitch_absolute_uses_coarse_and_fine_steps():
 def test_fx_fade_effects_have_shortcuts():
     for fx in ("hp8", "lp8", "loop_out"):
         assert all(c in SHORTCUTS for _, c in expand(Block("effect", {"deck": "outgoing", "effect": fx}), 2, {}))
+
+
+def test_every_sweep_plays_its_own_sample():
+    for fx in range(1, SWEEPS + 1):
+        [(t1, group), (t2, play)] = expand(Block("sweep", {"fx": fx, "on": True}, seconds=1.5), 2, {})
+        assert t1 == t2 == 1.5
+        bank, chosen = SHORTCUTS[group].action.split(" & ")
+        assert bank == "sampler_bank 'Sweep FX'"  # the bank first: the sample is then found by name
+        branches = dict(x.split(" ? ") for x in SHORTCUTS[play].action.split(" : ")[:-1])
+        assert branches[chosen.replace("set", "var_equal")] == f"sampler_play 'FX {fx:02}'"
+    off = Block("sweep", {"fx": 7, "on": False})
+    assert expand(off, 1, {}) == [(0, "sweep.stop")] and SHORTCUTS["sweep.stop"].action == "sampler_stop all"
+    assert describe(off, 1) == "Sweep FX off" and describe(Block("sweep", {"fx": 7}), 1) == "Sweep FX 07 on"
 
 
 def test_every_loop_size_has_a_shortcut_that_only_sets_it():

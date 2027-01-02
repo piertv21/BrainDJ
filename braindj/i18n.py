@@ -54,6 +54,7 @@ EN: dict[str, str] = {
     "Filtro": "Filter",
     "Stem": "Stem",
     "Effetto": "Effect",
+    "Sweep FX": "Sweep FX",
     "Loop": "Loop",
     "Key": "Key",
     "Pitch": "Pitch",

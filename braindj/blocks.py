@@ -10,6 +10,7 @@ ramps at once); the next sequential block waits for the longest of the group. De
 from dataclasses import dataclass, field, replace
 
 from .i18n import tr
+from .vdj.shortcuts import SWEEP_GROUP
 
 STEP = {"xf": 5.0, "melvox": 5.0, "filter": 5.0, "pitch": 0.2}
 PITCH_COARSE = 1.0  # d1.pitch_up1/down1: a jump to +15% is 15 + 4 presses, not 75
@@ -41,6 +42,7 @@ BLOCKS = {
     "filter": BlockDef("Filtro", "eq", True),
     "stems": BlockDef("Stem", "fx"),
     "effect": BlockDef("Effetto", "fx"),
+    "sweep": BlockDef("Sweep FX", "fx"),  # a sample of VirtualDJ's sampler, on no deck
     "loop": BlockDef("Loop", "fx"),
     "key": BlockDef("Key", "fx"),
     "pitch": BlockDef("Pitch", "fx", True),
@@ -192,6 +194,11 @@ def expand(b: Block, out_deck: int, levels: dict) -> list[tuple[float, str]]:
         fine = round((abs(target) - coarse * PITCH_COARSE) / STEP["pitch"])
         cmds = [f"d{n}.pitch_reset"] + [f"d{n}.pitch_{sign}1"] * coarse + [f"d{n}.pitch_{sign}"] * fine
         return [(t, c) for c in cmds]
+    if b.type == "sweep":
+        if not p.get("on", True):
+            return [(t, "sweep.stop")]
+        group, k = divmod(p["fx"] - 1, SWEEP_GROUP)
+        return [(t, f"sweep.group{group}"), (t, f"sweep.play{k}")]
     n = deck_of(p["deck"], out_deck)
     if b.type == "stems":
         levels.pop(f"d{n}.eq_mid", None)  # VirtualDJ turns the MEL/VOX knob with the stems: where to is read back
@@ -242,6 +249,8 @@ def describe(b: Block, out_deck: int) -> str:
     if b.type == "effect":
         return tr("Effetto {effect} deck {deck} {state}", effect=p["effect"], deck=d,
                   state="on" if p.get("on", True) else "off")
+    if b.type == "sweep":
+        return f"Sweep FX {p['fx']:02} on" if p.get("on", True) else "Sweep FX off"
     if b.type == "loop":
         return f"Loop deck {d}: {tr('disattiva') if p['size'] == 'exit' else p['size']}"
     if b.type == "key":
